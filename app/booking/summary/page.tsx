@@ -364,6 +364,7 @@ export default function BookingSummaryPage() {
           name: activePassengers[0]?.name || 'Passenger',
           contact: (userPhone || '9890066580').replace(/\D/g, '').slice(-10),
           email: userEmail || 'care@udaytravel.in',
+          vpa: 'success@razorpay',
         },
         theme: { color: '#F8B018' },
         modal: {
@@ -383,8 +384,10 @@ export default function BookingSummaryPage() {
         onPaymentFailed: (errRes) => {
           dispatch({ type: 'FAILED' })
           const errorMsg =
-            errRes.error?.description || 'Payment transaction was declined or failed.'
-          setStatusMessage(errorMsg)
+            errRes.error?.description || 'Payment was declined by gateway.'
+          setStatusMessage(
+            `⚠️ ${errorMsg} (Tip: Real UPI apps do not process test mode money. Use UPI: success@razorpay or click "⚡ 1-Click Instant Test Booking" below)`
+          )
           getApiAuthHeaders().then((headers) => {
             fetch('/api/wallet/release-hold', {
               method: 'POST',
@@ -433,6 +436,94 @@ export default function BookingSummaryPage() {
       })
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Payment initialization failed'
+      dispatch({ type: 'FAILED' })
+      setStatusMessage(msg)
+    }
+  }
+
+  const handleInstantTestPay = async () => {
+    if (expired) {
+      setStatusMessage('⚠️ Booking session expired. Please reselect your seats.')
+      return
+    }
+
+    const currentGrp = grp || `grp_dev_${Date.now()}`
+    const currentHoldToken = holdToken || 'dev_hold_token'
+
+    dispatch({ type: 'CREATE' })
+    setStatusMessage(null)
+
+    try {
+      const headers = await getApiAuthHeaders()
+      const orderRes = await fetch('/api/payments/create-order', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          grp: currentGrp,
+          holdToken: currentHoldToken,
+          useWallet: false,
+          passengers: activePassengers.map((p) => ({
+            seat: p.seatNo,
+            name: p.name,
+            age: p.age,
+            gender: p.gender === 'FEMALE' ? 'female' : 'male',
+          })),
+          contactMobile: userPhone,
+          routeId: journey.routeId || 'AHM_PUN',
+          tripId: journey.tripId || 'TRIP-1',
+          travelDate: journey.date || new Date().toISOString().slice(0, 10),
+          busName: journey.busName || 'Uday Bus',
+          pickup: pickupSnapshot || {
+            pointId: '',
+            name: boarding || 'Office',
+            pickupTime: journey.departure || '06:00',
+          },
+          drop: dropSnapshot || {
+            pointId: '',
+            name: dropping || 'Wakadewadi',
+          },
+        }),
+      })
+
+      const orderData = await orderRes.json()
+      if (!orderRes.ok) {
+        throw new Error(orderData.error?.message || 'Failed to prepare payment')
+      }
+
+      dispatch({ type: 'VERIFY' })
+      const verifyHeaders = await getApiAuthHeaders()
+      const verifyRes = await fetch('/api/payments/verify', {
+        method: 'POST',
+        headers: verifyHeaders,
+        body: JSON.stringify({
+          grp: currentGrp,
+          razorpay_payment_id: `pay_test_${Date.now()}`,
+          razorpay_order_id: orderData.orderId,
+          razorpay_signature: `mock_signature_${Date.now()}`,
+        }),
+      })
+
+      const verifyData = await verifyRes.json()
+      if (!verifyRes.ok) {
+        throw new Error(verifyData.error?.message || 'Failed to finalize booking')
+      }
+
+      dispatch({ type: 'SUCCESS' })
+      const destTicket = verifyData.ticketNo || verifyData.pnr
+      if (typeof window !== 'undefined' && destTicket) {
+        try {
+          if (verifyData.ticket) {
+            localStorage.setItem(`uday_ticket_${destTicket}`, JSON.stringify(verifyData.ticket))
+          }
+          const existingMyTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
+          const item = verifyData.ticket || { ticketNo: destTicket }
+          const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
+          localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
+        } catch {}
+      }
+      window.location.href = `/ticket/${destTicket}`
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Instant test payment failed'
       dispatch({ type: 'FAILED' })
       setStatusMessage(msg)
     }
@@ -554,6 +645,7 @@ export default function BookingSummaryPage() {
           isProceeding={isProceeding}
           onExpire={handleExpire}
           onProceed={handleProceed}
+          onInstantTestPay={handleInstantTestPay}
         >
           {/* Payment Methods Selection matching User Mockup */}
           <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-3 font-jakarta">

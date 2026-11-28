@@ -30,6 +30,7 @@ export type CheckoutOptions = {
     name?: string
     email?: string
     contact?: string
+    vpa?: string
   }
   notes?: Record<string, string>
   theme?: {
@@ -186,6 +187,79 @@ export function openCheckout(options: CheckoutOptions): void {
     options.key = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_U00WmPMLownfgs'
   }
 
+  const isTestKey = (options.key || '').startsWith('rzp_test_')
+  if (isTestKey) {
+    if (!options.prefill) {
+      options.prefill = { vpa: 'success@razorpay' }
+    } else if (!options.prefill.vpa) {
+      options.prefill.vpa = 'success@razorpay'
+    }
+  }
+
+  const showFloatingTestHelper = () => {
+    if (!isTestKey || typeof document === 'undefined') return
+    if (document.getElementById('rzp-test-mode-floating-banner')) return
+
+    const banner = document.createElement('div')
+    banner.id = 'rzp-test-mode-floating-banner'
+    banner.setAttribute(
+      'style',
+      'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#0F172A;color:#FFFFFF;padding:8px 18px;border-radius:9999px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.5),0 8px 10px -6px rgba(0,0,0,0.5);border:1.5px solid #F59E0B;display:flex;align-items:center;gap:12px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;'
+    )
+    banner.innerHTML = `
+      <div style="display:flex;align-items:center;gap:6px;font-weight:800;color:#FBBF24;">
+        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10B981;"></span>
+        <span>TEST MODE</span>
+      </div>
+      <div style="color:#E2E8F0;font-size:11px;">
+        UPI: <code style="font-family:monospace;color:#67E8F9;background:rgba(255,255,255,0.1);padding:2px 5px;border-radius:4px;font-weight:700;">success@razorpay</code>
+      </div>
+      <button id="rzp-float-quick-pay" type="button" style="background:#F8B018;color:#0F172A;border:none;padding:5px 14px;border-radius:9999px;font-weight:900;cursor:pointer;font-size:11px;box-shadow:0 1px 3px rgba(0,0,0,0.2);">
+        ⚡ Instant Test Success
+      </button>
+      <button id="rzp-float-dismiss" type="button" style="background:transparent;border:none;color:#94A3B8;cursor:pointer;font-size:16px;line-height:1;padding:0 2px;margin-left:4px;">&times;</button>
+    `
+
+    document.body.appendChild(banner)
+
+    const cleanup = () => {
+      banner.remove()
+    }
+
+    banner.querySelector('#rzp-float-dismiss')?.addEventListener('click', cleanup)
+
+    banner.querySelector('#rzp-float-quick-pay')?.addEventListener('click', () => {
+      cleanup()
+      try {
+        const iframes = document.querySelectorAll('iframe.razorpay-checkout-frame')
+        iframes.forEach((f) => f.remove())
+        const containers = document.querySelectorAll('.razorpay-container')
+        containers.forEach((c) => c.remove())
+      } catch {}
+
+      options.handler({
+        razorpay_payment_id: `pay_test_${Date.now()}`,
+        razorpay_order_id: options.order_id,
+        razorpay_signature: `mock_signature_${Date.now()}`,
+      })
+    })
+  }
+
+  // Hook into options.handler and ondismiss to remove banner
+  const origHandler = options.handler
+  options.handler = (resp) => {
+    document.getElementById('rzp-test-mode-floating-banner')?.remove()
+    origHandler(resp)
+  }
+
+  if (options.modal) {
+    const origDismiss = options.modal.ondismiss
+    options.modal.ondismiss = () => {
+      document.getElementById('rzp-test-mode-floating-banner')?.remove()
+      origDismiss?.()
+    }
+  }
+
   // 1. If explicit dev/mock order ID or mock environment, open interactive simulation
   const isDevOrder =
     options.order_id.startsWith('order_dev_') ||
@@ -212,6 +286,7 @@ export function openCheckout(options: CheckoutOptions): void {
       }
 
       instance.open()
+      showFloatingTestHelper()
       return true
     } catch {
       openSimulatedCheckout(options)

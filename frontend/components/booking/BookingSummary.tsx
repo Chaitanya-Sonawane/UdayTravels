@@ -5,7 +5,7 @@ import { FareSection } from './FareSection'
 import { TripTimeline } from './TripTimeline'
 import { PassengerList, Passenger } from './PassengerList'
 import { formatCurrency } from '@/lib/formatCurrency'
-import { Lock, AlertTriangle } from 'lucide-react'
+import { Lock, AlertTriangle, Zap } from 'lucide-react'
 
 export type BookingSummaryProps = {
   holdSeconds: number
@@ -36,6 +36,7 @@ export type BookingSummaryProps = {
   children?: React.ReactNode
   onExpire?: () => void
   onProceed?: () => void
+  onInstantTestPay?: () => void
 }
 
 export function BookingSummary({
@@ -50,6 +51,7 @@ export function BookingSummary({
   children,
   onExpire,
   onProceed,
+  onInstantTestPay,
 }: BookingSummaryProps) {
   const [timeLeft, setTimeLeft] = useState(holdSeconds)
   const expiredRef = useRef(holdSeconds <= 0)
@@ -177,9 +179,31 @@ export function BookingSummary({
                       : `Proceed to Pay ${formatCurrency(payableTotal)}`)}
                 </span>
               </button>
-              <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 font-medium pt-0.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Razorpay Test Mode Active · Simulated / Sandbox Cards</span>
+
+              {onInstantTestPay && (
+                <button
+                  type="button"
+                  onClick={onInstantTestPay}
+                  disabled={isExpired || isProceeding}
+                  className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-black active:scale-[0.98] transition-all text-amber-400 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer border border-amber-400/40 shadow-xs"
+                >
+                  <Zap size={16} className="text-amber-400 fill-amber-400 shrink-0" />
+                  <span>⚡ 1-Click Instant Test Booking (Demo / Sandbox)</span>
+                </button>
+              )}
+
+              {/* Razorpay Test Mode Helper Box */}
+              <div className="bg-amber-50/90 border border-amber-200/90 rounded-xl p-3 text-left space-y-1.5 text-xs text-amber-950 font-medium">
+                <div className="font-bold flex items-center gap-1.5 text-amber-900">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>Razorpay Test Sandbox Guide:</span>
+                </div>
+                <div className="text-[11px] text-amber-900/90 space-y-1 pl-1">
+                  <div>• <strong>Fastest:</strong> Click the black <strong>1-Click Instant Test Booking</strong> button above.</div>
+                  <div>• <strong>Razorpay UPI:</strong> In the payment popup, enter <code className="bg-amber-200/70 font-mono font-bold px-1 rounded text-amber-950">success@razorpay</code>.</div>
+                  <div>• <strong>Netbanking:</strong> Select any test bank &rarr; click <strong>Success</strong>.</div>
+                  <div className="text-rose-700 font-semibold">• <em>Real UPI apps (GPay, PhonePe) are rejected by Razorpay in Test Mode.</em></div>
+                </div>
               </div>
             </div>
           )}
