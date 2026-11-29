@@ -14,6 +14,7 @@ export async function GET(req: Request) {
   const route = searchParams.get('route') as RouteId
   const date = searchParams.get('date')
   const tripId = searchParams.get('tripId')
+  const queryGrp = searchParams.get('grp')
 
   if (!route || !date || !tripId) {
     return NextResponse.json(
@@ -140,18 +141,17 @@ export async function GET(req: Request) {
         callerUid = idToken
       }
 
-      if (callerUid) {
-        const busDoc = await SeatsRepository.getBusSeats(tripId, date)
-        const now = Date.now()
-        for (const [sId, entry] of Object.entries(busDoc.seats || {})) {
-          if (
-            entry.state === 'HELD' &&
-            entry.heldBy === callerUid &&
-            entry.holdExpiresAt &&
-            entry.holdExpiresAt > now
-          ) {
-            myHeldSeats.push(sId)
-          }
+      const busDoc = await SeatsRepository.getBusSeats(tripId, date)
+      const now = Date.now()
+      for (const [sId, entry] of Object.entries(busDoc.seats || {})) {
+        const isMyHold =
+          entry.state === 'HELD' &&
+          entry.holdExpiresAt &&
+          entry.holdExpiresAt > now &&
+          ((callerUid && entry.heldBy === callerUid) || (queryGrp && entry.grp === queryGrp))
+
+        if (isMyHold) {
+          myHeldSeats.push(sId)
         }
       }
     }

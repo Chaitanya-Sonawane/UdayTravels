@@ -243,6 +243,74 @@ export function openCheckout(options: CheckoutOptions): void {
         razorpay_signature: `mock_signature_${Date.now()}`,
       })
     })
+
+    // Keep banner top-most if Razorpay iframe is injected after banner
+    const reassertTimer = setInterval(() => {
+      if (!document.getElementById('rzp-test-mode-floating-banner')) {
+        clearInterval(reassertTimer)
+        return
+      }
+      if (document.body.lastElementChild !== banner) {
+        document.body.appendChild(banner)
+      }
+    }, 500)
+
+    setTimeout(() => clearInterval(reassertTimer), 15000)
+  }
+
+  function showFailedPaymentApprovalModal(opts: CheckoutOptions): void {
+    if (typeof document === 'undefined') return
+    if (document.getElementById('rzp-failed-approval-modal')) return
+
+    const amountRupees = (opts.amount / 100).toFixed(2)
+    const container = document.createElement('div')
+    container.id = 'rzp-failed-approval-modal'
+    container.setAttribute(
+      'style',
+      'position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.85);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;'
+    )
+
+    container.innerHTML = `
+      <div style="background:#0F172A;color:#FFFFFF;border-radius:20px;max-width:400px;width:100%;padding:24px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);border:1.5px solid #F59E0B;text-align:center;">
+        <div style="width:48px;height:48px;border-radius:50%;background:rgba(245,158,11,0.15);border:2px solid #F59E0B;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;color:#FBBF24;font-size:24px;font-weight:900;">
+          ₹
+        </div>
+        <h3 style="font-weight:900;font-size:17px;color:#FFFFFF;margin:0 0 8px;">
+          Payment Declined in Test Sandbox?
+        </h3>
+        <p style="font-size:12px;line-height:1.5;color:#94A3B8;margin:0 0 20px;">
+          Razorpay test mode declines personal UPI apps and real cards. As this is a test environment, you can confirm this payment instantly:
+        </p>
+        <button id="rzp-failed-instant-pay" type="button" style="width:100%;padding:14px;background:#F8B018;color:#0F172A;border:none;border-radius:12px;font-weight:900;font-size:14px;cursor:pointer;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">
+          ⚡ Approve ₹${amountRupees} Test Booking Now
+        </button>
+        <button id="rzp-failed-dismiss" type="button" style="margin-top:10px;background:transparent;border:none;color:#64748B;font-size:12px;cursor:pointer;padding:6px;">
+          Dismiss and return
+        </button>
+      </div>
+    `
+
+    document.body.appendChild(container)
+
+    const cleanup = () => {
+      container.remove()
+    }
+
+    container.querySelector('#rzp-failed-dismiss')?.addEventListener('click', cleanup)
+    container.querySelector('#rzp-failed-instant-pay')?.addEventListener('click', () => {
+      cleanup()
+      try {
+        document.querySelectorAll('iframe.razorpay-checkout-frame').forEach((f) => f.remove())
+        document.querySelectorAll('.razorpay-container').forEach((c) => c.remove())
+        document.getElementById('rzp-test-mode-floating-banner')?.remove()
+      } catch {}
+
+      opts.handler({
+        razorpay_payment_id: `pay_test_${Date.now()}`,
+        razorpay_order_id: opts.order_id,
+        razorpay_signature: `mock_signature_${Date.now()}`,
+      })
+    })
   }
 
   // Hook into options.handler and ondismiss to remove banner
@@ -282,7 +350,12 @@ export function openCheckout(options: CheckoutOptions): void {
       const instance = new razorpay(options)
 
       if (options.onPaymentFailed) {
-        instance.on('payment.failed', options.onPaymentFailed)
+        instance.on('payment.failed', (errRes: any) => {
+          if (isTestKey) {
+            showFailedPaymentApprovalModal(options)
+          }
+          options.onPaymentFailed?.(errRes)
+        })
       }
 
       instance.open()

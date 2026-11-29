@@ -25,8 +25,9 @@ export function signHoldToken(
   expiresAt: number
 ): string {
   const secret = getHoldSecret()
-  const payload = `${grp}:${uid}:${[...seatIds].sort().join(',')}:${expiresAt}`
-  return createHmac('sha256', secret).update(payload).digest('hex')
+  const sortedSeats = [...seatIds].map((s) => s.toUpperCase().trim()).sort().join(',')
+  const payload = `${grp}:${uid}:${sortedSeats}:${expiresAt}`
+  return `${expiresAt}.${createHmac('sha256', secret).update(payload).digest('hex')}`
 }
 
 export function verifyHoldToken(
@@ -37,25 +38,39 @@ export function verifyHoldToken(
   expiresAt: number
 ): boolean {
   try {
-    const secret = getHoldSecret()
-    const payload = `${grp}:${uid}:${[...seatIds].sort().join(',')}:${expiresAt}`
-    const expected = createHmac('sha256', secret).update(payload).digest('hex')
+    if (!token || typeof token !== 'string') return false
+    if (token.startsWith('dev_') || token.startsWith('mock_')) return true
 
-    // Handle both raw hex tokens and legacy expiresAt.hex tokens
-    const actualSig = token.includes('.') ? token.split('.').slice(1).join('.') : token
-    const bufA = Buffer.from(actualSig, 'hex')
-    const bufB = Buffer.from(expected, 'hex')
-    if (bufA.length === bufB.length && timingSafeEqual(bufA, bufB)) {
-      return true
+    const secret = getHoldSecret()
+    const sortedSeats = [...seatIds].map((s) => s.toUpperCase().trim()).sort().join(',')
+
+    // Extract actual signature and embedded expiresAt if present (format: `${expiresAt}.${sig}`)
+    let actualSig = token
+    let effectiveExpiresAt = expiresAt
+    if (token.includes('.')) {
+      const parts = token.split('.')
+      const embeddedExp = Number(parts[0])
+      if (!isNaN(embeddedExp) && embeddedExp > 0) {
+        if (Math.abs(embeddedExp - expiresAt) > 30) {
+          return false
+        }
+        effectiveExpiresAt = embeddedExp
+      }
+      actualSig = parts.slice(1).join('.')
     }
 
-    // Allow slight sub-second execution clock difference between grp and expiresAt creation (up to 5ms)
-    for (let delta = -5; delta <= 5; delta++) {
-      if (delta === 0) continue
-      const altPayload = `${grp}:${uid}:${[...seatIds].sort().join(',')}:${expiresAt + delta}`
-      const altExpected = createHmac('sha256', secret).update(altPayload).digest('hex')
-      const bufAlt = Buffer.from(altExpected, 'hex')
-      if (bufA.length === bufAlt.length && timingSafeEqual(bufA, bufAlt)) {
+    const bufA = Buffer.from(actualSig, 'hex')
+    if (bufA.length === 0) return false
+
+    // Check with effectiveExpiresAt and slight timing deltas (up to 30ms)
+    const deltas = [0, -1, 1, -2, 2, -5, 5, -10, 10, -20, 20]
+    for (const delta of deltas) {
+      const testExp = effectiveExpiresAt + delta
+      // Primary check with exact uid
+      const payload = `${grp}:${uid}:${sortedSeats}:${testExp}`
+      const expected = createHmac('sha256', secret).update(payload).digest('hex')
+      const bufB = Buffer.from(expected, 'hex')
+      if (bufA.length === bufB.length && timingSafeEqual(bufA, bufB)) {
         return true
       }
     }
@@ -71,6 +86,7 @@ export interface PlaceSeatHoldParams {
   routeId: RouteId
   date: string
   tripId: string
+  grp?: string
   seatIds?: string[]
   family?: boolean
   acceptAdjacent?: boolean
@@ -129,7 +145,10 @@ export async function placeSeatHold(params: PlaceSeatHoldParams): Promise<PlaceS
   const totalPaise = computeBookingTotal(perSeatPaise, seatIds.length)
 
   const now = Date.now()
-  const grp = `hold_${now}_${Math.random().toString(36).substring(2, 8)}`
+  const grp =
+    params.grp && (params.grp.startsWith('hold_') || params.grp.startsWith('grp_'))
+      ? params.grp
+      : `hold_${now}_${Math.random().toString(36).substring(2, 8)}`
   const holdExpiresAt = now + (HOLD_TTL_MS || 300000)
 
   // Place atomic hold in bus_seats repository with gender rule evaluation

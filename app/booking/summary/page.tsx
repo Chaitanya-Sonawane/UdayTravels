@@ -1,9 +1,9 @@
 'use client'
 
-import React, { useState, useEffect, useReducer, useCallback, useMemo } from 'react'
+import React, { useState, useEffect, useReducer, useCallback, useMemo, Suspense } from 'react'
 import Link from 'next/link'
 import Script from 'next/script'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowLeft,
   Wallet,
@@ -54,8 +54,9 @@ function computeTripDuration(dep?: string, arr?: string, fallback = '2h 45m'): s
   }
 }
 
-export default function BookingSummaryPage() {
+function BookingSummaryContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const {
     passengers,
     journey,
@@ -67,6 +68,12 @@ export default function BookingSummaryPage() {
     grp,
     holdToken,
   } = useBookingStore()
+
+  const effectiveRouteId = searchParams?.get('route') || journey.routeId || 'AHM_PUN'
+  const effectiveDate = searchParams?.get('date') || journey.date || todayIST()
+  const effectiveTripId =
+    searchParams?.get('tripId') ||
+    (journey.tripId && journey.tripId !== 'TRIP-1' ? journey.tripId : 'AHM_PUN_0600')
 
   const [paymentState, dispatch] = useReducer(paymentReducer, 'idle')
   const isProceeding = ['creating_order', 'verifying', 'checkout_open', 'success'].includes(paymentState)
@@ -193,25 +200,30 @@ export default function BookingSummaryPage() {
   }, [grp])
 
   // Format date helper
-  const tripDate = journey.date
-    ? new Date(journey.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const tripDate = effectiveDate
+    ? new Date(effectiveDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     : todayIST()
 
   // Map passengers to component format (fallback to default if empty)
+  const selectedList = useBookingStore.getState().selected || []
   const activePassengers: ComponentPassenger[] =
     passengers && passengers.length > 0
-      ? passengers.map((p, idx) => ({
-          name: p.name || `Passenger ${idx + 1}`,
-          gender: (p.gender === 'woman' ? 'FEMALE' : 'MALE') as 'MALE' | 'FEMALE' | 'OTHER',
-          age: parseInt(p.age, 10) || 25,
-          seatNo: p.seatId || `Seat ${idx + 1}`,
-        }))
+      ? passengers.map((p, idx) => {
+          let seat = p.seatId || selectedList[idx] || (idx === 0 ? 'A2' : `A${idx + 2}`)
+          seat = seat.replace(/^Seat\s*/i, '').trim().toUpperCase()
+          return {
+            name: p.name?.trim() || `Passenger ${idx + 1}`,
+            gender: (p.gender === 'woman' ? 'FEMALE' : 'MALE') as 'MALE' | 'FEMALE' | 'OTHER',
+            age: parseInt(p.age, 10) || 25,
+            seatNo: seat,
+          }
+        })
       : [
           {
             name: 'Chaitanya',
             gender: 'MALE',
             age: 21,
-            seatNo: '32',
+            seatNo: selectedList[0] ? selectedList[0].replace(/^Seat\s*/i, '').trim().toUpperCase() : 'A2',
           },
         ]
 
@@ -298,10 +310,10 @@ export default function BookingSummaryPage() {
             gender: p.gender === 'FEMALE' ? 'female' : 'male',
           })),
           contactMobile: userPhone,
-          routeId: journey.routeId || 'AHM_PUN',
-          tripId: journey.tripId || 'TRIP-1',
-          travelDate: journey.date || new Date().toISOString().slice(0, 10),
-          busName: journey.busName || 'Express Coach',
+          routeId: effectiveRouteId,
+          tripId: effectiveTripId,
+          travelDate: effectiveDate,
+          busName: journey.busName && !journey.busName.includes('Uday Express') ? journey.busName : 'Uday Bus',
           pickup: pickupSnapshot || {
             pointId: '',
             name: boarding || 'Office',
@@ -469,10 +481,10 @@ export default function BookingSummaryPage() {
             gender: p.gender === 'FEMALE' ? 'female' : 'male',
           })),
           contactMobile: userPhone,
-          routeId: journey.routeId || 'AHM_PUN',
-          tripId: journey.tripId || 'TRIP-1',
-          travelDate: journey.date || new Date().toISOString().slice(0, 10),
-          busName: journey.busName || 'Uday Bus',
+          routeId: effectiveRouteId,
+          tripId: effectiveTripId,
+          travelDate: effectiveDate,
+          busName: journey.busName && !journey.busName.includes('Uday Express') ? journey.busName : 'Uday Bus',
           pickup: pickupSnapshot || {
             pointId: '',
             name: boarding || 'Office',
@@ -627,6 +639,25 @@ export default function BookingSummaryPage() {
               onDismiss={() => setStatusMessage(null)}
               variant={paymentState === 'failed' ? 'error' : 'warning'}
             />
+            {(statusMessage.toLowerCase().includes('declined') ||
+              statusMessage.toLowerCase().includes('failed') ||
+              paymentState === 'failed') && (
+              <div className="mt-2.5 p-3.5 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-400 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+                <div className="text-xs text-amber-950 font-medium">
+                  <span className="font-extrabold text-amber-900 block text-sm">Testing in Razorpay Sandbox?</span>
+                  Razorpay rejects personal UPI apps in Test Mode. You can complete this test booking right now with 1-click test confirmation:
+                </div>
+                <button
+                  type="button"
+                  onClick={handleInstantTestPay}
+                  disabled={isProceeding}
+                  className="w-full sm:w-auto px-4 py-2.5 bg-[#F8B018] hover:bg-[#E5A010] active:scale-95 text-[#0B0F19] font-black text-xs rounded-xl flex items-center justify-center gap-1.5 shrink-0 shadow-md transition-all cursor-pointer border border-amber-300"
+                >
+                  <Sparkles size={14} className="fill-[#0B0F19]" />
+                  <span>⚡ Complete ₹{totalRupees} Test Booking</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -787,5 +818,19 @@ export default function BookingSummaryPage() {
         theme="light"
       />
     </main>
+  )
+}
+
+export default function BookingSummaryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-4">
+          <div className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <BookingSummaryContent />
+    </Suspense>
   )
 }

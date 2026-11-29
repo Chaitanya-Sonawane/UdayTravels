@@ -40,6 +40,7 @@ export async function POST(req: Request) {
       routeId: parsed.data.routeId as any,
       date: parsed.data.date,
       tripId: parsed.data.tripId,
+      grp: parsed.data.grp,
       seatIds: parsed.data.seatIds,
       family: parsed.data.family,
       acceptAdjacent: parsed.data.acceptAdjacent,

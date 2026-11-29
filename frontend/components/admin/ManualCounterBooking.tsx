@@ -602,7 +602,7 @@ export function ManualCounterBooking({
         for (const [sId, status] of Object.entries(seatsData.seats as Record<string, string>)) {
           if (status === 'female' || status === 'F') takenMap[sId] = 'F'
           else if (status === 'male' || status === 'M') takenMap[sId] = 'M'
-          else if (status === 'held' || status === 'blocked') takenMap[sId] = 'M'
+          else if (status === 'blocked') takenMap[sId] = 'M'
         }
       }
       setTakenSeats(takenMap)

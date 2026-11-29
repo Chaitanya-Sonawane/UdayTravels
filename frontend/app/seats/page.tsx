@@ -363,7 +363,11 @@ export default function SeatsPage() {
 
   // Hold Timer state
   const [holdTimerSeconds, setHoldTimerSeconds] = useState<number | null>(null)
-  const [myHeldSeatIds, setMyHeldSeatIds] = useState<string[]>([])
+  const [myHeldSeatIds, setMyHeldSeatIds] = useState<string[]>(() => {
+    const raw = rawStore.selected || []
+    const paxSeats = (rawStore.passengers || []).map((p) => p.seatId).filter(Boolean) as string[]
+    return Array.from(new Set([...raw, ...paxSeats]))
+  })
   const [sheet, setSheet] = useState(false)
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [userName, setUserName] = useState('')
@@ -477,7 +481,8 @@ export default function SeatsPage() {
     async function loadTripMeta() {
       try {
         const headers = await getApiAuthHeaders()
-        const res = await fetch(`/api/seats?route=${route}&date=${date}&tripId=${tripId}`, {
+        const currentGrp = rawStore.grp ? `&grp=${encodeURIComponent(rawStore.grp)}` : ''
+        const res = await fetch(`/api/seats?route=${route}&date=${date}&tripId=${tripId}${currentGrp}`, {
           headers,
         })
         if (!res.ok) return
@@ -495,9 +500,8 @@ export default function SeatsPage() {
           if (data.publicMap) {
             setPublicDoc(data.publicMap)
           }
-          if (Array.isArray(data.myHeldSeats)) {
-            setMyHeldSeatIds(data.myHeldSeats)
-          }
+          const incomingHeld = Array.isArray(data.myHeldSeats) ? data.myHeldSeats : []
+          setMyHeldSeatIds((prev) => Array.from(new Set([...prev, ...incomingHeld])))
         }
       } catch {
         // Safe catch for trip metadata
@@ -745,7 +749,10 @@ export default function SeatsPage() {
       return
     }
     if (entry && entry.state === 'HELD' && entry.holdExpiresAt && entry.holdExpiresAt > now) {
-      const isMyHold = myHeldSeatIds.includes(seatId)
+      const isMyHold =
+        myHeldSeatIds.includes(seatId) ||
+        passengers.some((p) => p.seatId === seatId) ||
+        (rawStore.selected || []).includes(seatId)
       const otherPax = passengers.find((p) => p.seatId === seatId && p.id !== activePassenger.id)
       if (otherPax) {
         showToast(
@@ -1094,15 +1101,20 @@ export default function SeatsPage() {
       }
     }
 
+    const currentRoute = searchParamsRef.current.route || journey.routeId || 'AHM_PUN'
+    const currentDate = searchParamsRef.current.date || journey.date || todayIST()
+    const currentTripId = searchParamsRef.current.tripId || journey.tripId || 'AHM_PUN_0600'
+
     try {
       setHolding(true)
       setError('')
       const headers = await getApiAuthHeaders()
 
       const payload = {
-        routeId: searchParamsRef.current.route || 'AHM_PUN',
-        date: searchParamsRef.current.date || todayIST(),
-        tripId: searchParamsRef.current.tripId || 'AHM_PUN_0600',
+        routeId: currentRoute,
+        date: currentDate,
+        tripId: currentTripId,
+        grp: rawStore.grp || undefined,
         family: effectiveFamily,
         acceptAdjacent,
         passengers: passengers.map((p) => ({
@@ -1132,8 +1144,19 @@ export default function SeatsPage() {
         setMyHeldSeatIds(data.seatIds)
       }
       setHold(data.grp, data.holdToken, data.holdExpiresAt)
+      setJourney({
+        routeId: currentRoute,
+        date: currentDate,
+        tripId: currentTripId,
+        busName: data.busName || journey.busName || 'Uday Bus',
+        fare: data.perSeatPaise ? Math.round(data.perSeatPaise / 100) : journey.fare || 200,
+      })
       startHold()
-      router.push('/booking/summary')
+      router.push(
+        `/booking/summary?route=${encodeURIComponent(currentRoute)}&date=${encodeURIComponent(
+          currentDate
+        )}&tripId=${encodeURIComponent(currentTripId)}`
+      )
     } catch (err: unknown) {
       const rawMsg = err instanceof Error ? err.message : 'Failed to hold seats'
       let msg = rawMsg
@@ -1169,7 +1192,10 @@ export default function SeatsPage() {
     }
 
     const entry = effectiveMap[seatId]
-    const isMyHold = myHeldSeatIds.includes(seatId)
+    const isMyHold =
+      myHeldSeatIds.includes(seatId) ||
+      passengers.some((p) => p.seatId === seatId) ||
+      (rawStore.selected || []).includes(seatId)
     const isOccupied =
       entry &&
       (entry.state === 'CONFIRMED' ||

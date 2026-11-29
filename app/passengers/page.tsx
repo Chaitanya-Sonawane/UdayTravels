@@ -662,8 +662,12 @@ export default function PassengersPage() {
 
     const route = journey.routeId || 'AHM_PUN'
     const date = journey.date || todayIST()
-    const tripId = journey.tripId || ''
-    router.push(`/seats?route=${route}&date=${date}&tripId=${tripId}`)
+    const tripId = journey.tripId && journey.tripId.trim().length > 0 ? journey.tripId : 'AHM_PUN_0600'
+    router.push(
+      `/seats?route=${encodeURIComponent(route)}&date=${encodeURIComponent(
+        date
+      )}&tripId=${encodeURIComponent(tripId)}`
+    )
   }
 
   return (
