@@ -151,9 +151,9 @@ export function HomeAvailableBuses({
   }
 
   return (
-    <section
+    <div
       id="available-buses-section"
-      className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8 mb-10 sm:mb-14 space-y-4 animate-in fade-in slide-in-from-top-3 duration-300 font-sans"
+      className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-6 sm:pb-8 space-y-4 animate-in fade-in slide-in-from-top-3 duration-300 font-sans relative z-30"
     >
       {/* LOADING STATE - 2 or 3 SKELETON BUS CARDS */}
       {loading && (
@@ -161,7 +161,7 @@ export function HomeAvailableBuses({
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-6 animate-pulse space-y-4 shadow-xs"
+              className="bg-white/95 backdrop-blur-md rounded-3xl border border-white/40 p-5 sm:p-6 animate-pulse space-y-4 shadow-xl"
             >
               <div className="flex justify-between items-center">
                 <div className="h-6 w-36 bg-slate-200 rounded-lg" />
@@ -179,7 +179,7 @@ export function HomeAvailableBuses({
 
       {/* ERROR STATE */}
       {!loading && error && (
-        <div className="bg-white rounded-3xl border border-rose-200 p-6 text-center space-y-3 shadow-xs">
+        <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-rose-200 p-6 text-center space-y-3 shadow-xl">
           <AlertCircle className="mx-auto text-rose-500" size={32} />
           <h4 className="font-extrabold text-base text-slate-900">
             Unable to load real-time bus schedules
@@ -192,7 +192,7 @@ export function HomeAvailableBuses({
 
       {/* NO BUSES FOUND */}
       {!loading && !error && buses.length === 0 && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3 shadow-xs">
+        <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200 p-8 text-center space-y-3 shadow-xl">
           <BusFront className="mx-auto text-slate-400" size={36} />
           <h4 className="font-extrabold text-base text-slate-900">
             No direct bus departures found for this date
@@ -226,7 +226,7 @@ export function HomeAvailableBuses({
             return (
               <article
                 key={bus.tripId}
-                className="bg-white rounded-3xl border border-slate-200/90 hover:border-[#F8B018]/60 p-5 sm:p-6 shadow-xs hover:shadow-md transition-all duration-200 font-jakarta group"
+                className="bg-white rounded-3xl border border-white/80 hover:border-[#F8B018] p-5 sm:p-6 shadow-xl hover:shadow-2xl transition-all duration-200 font-jakarta group backdrop-blur-xs"
               >
                 {/* Top Row: Bus Number in Big Font + Title + AVAILABLE Pill on Left, Price + 'per seat' on Right */}
                 <div className="flex items-start justify-between gap-3">
@@ -354,7 +354,7 @@ export function HomeAvailableBuses({
           })}
         </div>
       )}
-    </section>
+    </div>
   )
 }
 

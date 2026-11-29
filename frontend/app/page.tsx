@@ -113,13 +113,13 @@ export default function Page() {
   return (
     <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-white text-slate-900">
       {/* ------------------------------------------------------------- */}
-      {/* HERO SECTION WITH SCENIC BACKGROUND & TYPOGRAPHY               */}
+      {/* FULL-SCREEN HERO SECTION ENCOMPASSING SEARCH & BUS CARDS       */}
       {/* ------------------------------------------------------------- */}
       <section
         id="top"
-        className="hero-section relative isolate min-h-[420px] sm:min-h-[460px] md:min-h-[500px] lg:min-h-[540px] xl:min-h-[580px] overflow-hidden bg-[#0B0F19]"
+        className="hero-section relative isolate min-h-screen w-full overflow-hidden bg-[#0B0F19] flex flex-col justify-between"
       >
-        {/* Background Image: Highway with lush green mountain trees and purple luxury bus */}
+        {/* Background Image: Scenic Highway with lush mountain trees & purple luxury coach taking over full screen */}
         <img
           src={heroImage}
           alt="Purple luxury coach travelling along highway between Pune and Ahilyanagar"
@@ -127,7 +127,8 @@ export default function Page() {
         />
 
         {/* Ambient Dark Gradient Vignette for Readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-black/10 md:to-transparent pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/45 to-black/85 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/35 to-transparent pointer-events-none" />
 
         {/* TOP NAVIGATION / NAVBAR */}
         <header className="home-header absolute inset-x-0 top-0 z-40 flex items-center justify-between px-4 sm:px-8 md:px-12 xl:px-16 py-3.5 sm:py-4.5">
@@ -472,54 +473,53 @@ export default function Page() {
           </div>
         )}
 
-        {/* HERO TYPOGRAPHY (LEFT SIDE) */}
-        <div className="relative mx-auto flex max-w-[1440px] items-center px-4 sm:px-8 md:px-12 xl:px-16 pt-20 sm:pt-24 md:pt-26 pb-16 sm:pb-20 md:pb-22">
-          <div className="w-full max-w-lg lg:max-w-xl">
-            {/* Subtitle badge: — PUNE ⇄ AHILYANAGAR — */}
-            <div className="flex items-center gap-2.5 sm:gap-3 text-[#F8B018] text-xs sm:text-sm font-black tracking-[0.2em] uppercase mb-2">
-              <span className="w-6 sm:w-8 h-[2px] bg-[#F8B018]" />
-              <span className="hidden">Pune → Ahilyanagar</span>
-              <span>PUNE ⇄ AHILYANAGAR</span>
-              <span className="w-6 sm:w-8 h-[2px] bg-[#F8B018]" />
-            </div>
+        {/* HERO CONTENT: HEADING + SEARCH BAR + AVAILABLE BUS CARDS */}
+        <div className="relative z-30 pt-24 sm:pt-28 md:pt-32 pb-12 sm:pb-16 flex-1 flex flex-col justify-center space-y-6 sm:space-y-8">
+          {/* HEADING (LEFT SIDE) */}
+          <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8 md:px-12 xl:px-16">
+            <div className="w-full max-w-lg lg:max-w-xl">
+              {/* Subtitle badge: — PUNE ⇄ AHILYANAGAR — */}
+              <div className="flex items-center gap-2.5 sm:gap-3 text-[#F8B018] text-xs sm:text-sm font-black tracking-[0.2em] uppercase mb-2">
+                <span className="w-6 sm:w-8 h-[2px] bg-[#F8B018]" />
+                <span className="hidden">Pune → Ahilyanagar</span>
+                <span>PUNE ⇄ AHILYANAGAR</span>
+                <span className="w-6 sm:w-8 h-[2px] bg-[#F8B018]" />
+              </div>
 
-            {/* Reduced length & height headline: MAKE THE ROAD YOURS. */}
-            <h1 className="hero-title font-archivo font-black text-2xl sm:text-3xl md:text-4xl lg:text-[2.65rem] xl:text-[3rem] uppercase leading-[0.98] tracking-tight drop-shadow-md">
-              <span className="text-white block">MAKE THE</span>
-              <span className="text-[#F8B018] block mt-0.5">ROAD YOURS.</span>
-            </h1>
+              {/* Reduced length & height headline: MAKE THE ROAD YOURS. */}
+              <h1 className="hero-title font-archivo font-black text-2xl sm:text-3xl md:text-4xl lg:text-[2.65rem] xl:text-[3rem] uppercase leading-[0.98] tracking-tight drop-shadow-md">
+                <span className="text-white block">MAKE THE</span>
+                <span className="text-[#F8B018] block mt-0.5">ROAD YOURS.</span>
+              </h1>
+            </div>
           </div>
+
+          {/* SEARCH BAR (Directly inside hero section on top of background image) */}
+          <div className="w-full">
+            <UdayHeroSearchBar
+              onSearch={handleHeroSearch}
+              initialFrom={searchParams.fromCity}
+              initialTo={searchParams.toCity}
+              initialDate={searchParams.date}
+              initialPax={searchParams.passengerCount}
+            />
+          </div>
+
+          {/* AVAILABLE BUSES (Only the rectangular cards generated, on top of background image) */}
+          <HomeAvailableBuses
+            route={searchParams.route}
+            date={searchParams.date}
+            passengerCount={searchParams.passengerCount}
+            fromCity={searchParams.fromCity}
+            toCity={searchParams.toCity}
+            isSearched={searchParams.isSearched}
+            onClose={() => setSearchParams((prev) => ({ ...prev, isSearched: false }))}
+          />
         </div>
       </section>
 
       {/* ------------------------------------------------------------- */}
-      {/* FLOATING SEARCH BAR (ELEVATED & COMPACT)                      */}
-      {/* ------------------------------------------------------------- */}
-      <section className="relative z-30 -mt-10 sm:-mt-12 md:-mt-14 lg:-mt-16 mb-8 sm:mb-12">
-        <UdayHeroSearchBar
-          onSearch={handleHeroSearch}
-          initialFrom={searchParams.fromCity}
-          initialTo={searchParams.toCity}
-          initialDate={searchParams.date}
-          initialPax={searchParams.passengerCount}
-        />
-      </section>
-
-      {/* ------------------------------------------------------------- */}
-      {/* AVAILABLE BUSES IN-PLACE DROPDOWN RESULTS (HORIZONTAL CARDS)  */}
-      {/* ------------------------------------------------------------- */}
-      <HomeAvailableBuses
-        route={searchParams.route}
-        date={searchParams.date}
-        passengerCount={searchParams.passengerCount}
-        fromCity={searchParams.fromCity}
-        toCity={searchParams.toCity}
-        isSearched={searchParams.isSearched}
-        onClose={() => setSearchParams((prev) => ({ ...prev, isSearched: false }))}
-      />
-
-      {/* ------------------------------------------------------------- */}
-      {/* DARK THEME STATS SECTION - Live Network Metrics (MOVED BELOW) */}
+      {/* DARK THEME STATS SECTION - Live Network Metrics              */}
       {/* ------------------------------------------------------------- */}
       <DarkThemeStatsSection />
 
