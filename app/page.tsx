@@ -28,8 +28,7 @@ import DarkThemeStatsSection from '@/components/home/DarkThemeStatsSection'
 import UdayHeroSearchBar from '@/components/home/UdayHeroSearchBar'
 import HomeAvailableBuses from '@/components/home/HomeAvailableBuses'
 
-const heroImage =
-  'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
+const heroImage = '/images/uday-travels-hero-clean-hd.jpg'
 
 export default function Page() {
   const router = useRouter()
