@@ -9,6 +9,7 @@ import {
   Users,
   Search,
   ChevronDown,
+  ChevronUp,
   Check,
   Loader2,
 } from 'lucide-react'
@@ -23,11 +24,13 @@ export interface UdayHeroSearchBarProps {
     toCity: 'AHILYANAGAR' | 'PUNE'
     date: string
     passengerCount: number
+    isToggleAction?: boolean
   }) => void
   initialFrom?: 'AHILYANAGAR' | 'PUNE'
   initialTo?: 'AHILYANAGAR' | 'PUNE'
   initialDate?: string
   initialPax?: number
+  isOpen?: boolean
 }
 
 function formatMockupDate(dateStr: string): string {
@@ -66,6 +69,7 @@ export function UdayHeroSearchBar({
   initialTo = 'PUNE',
   initialDate,
   initialPax = 1,
+  isOpen = false,
 }: UdayHeroSearchBarProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -129,7 +133,7 @@ export function UdayHeroSearchBar({
     }
   }
 
-  // Handle Search Submission
+  // Handle Search Submission (toggles dropdown if already open for same search)
   const handleSearch = () => {
     const route = fromCity === 'AHILYANAGAR' ? 'AHM_PUN' : 'PUN_AHM'
     const fromTitle = fromCity === 'AHILYANAGAR' ? 'Ahilyanagar' : 'Pune'
@@ -151,6 +155,7 @@ export function UdayHeroSearchBar({
         toCity,
         date: selectedDate,
         passengerCount,
+        isToggleAction: true,
       })
     } else {
       const targetUrl = `/availability?route=${route}&date=${selectedDate}&pax=${passengerCount}`
@@ -410,7 +415,7 @@ export function UdayHeroSearchBar({
               )}
             </div>
 
-            {/* ACTION BUTTON: SEARCH BUSES (SLEEK PILL BUTTON) */}
+            {/* ACTION BUTTON: SEARCH BUSES (TOGGLES DROPDOWN) */}
             <button
               type="button"
               onClick={handleSearch}
@@ -422,10 +427,17 @@ export function UdayHeroSearchBar({
                   <Loader2 size={16} className="animate-spin text-[#0B0F19]" />
                   <span>SEARCHING...</span>
                 </>
+              ) : isOpen ? (
+                <>
+                  <Search size={16} strokeWidth={2.8} className="text-[#0B0F19]" />
+                  <span className="whitespace-nowrap">SEARCH BUSES</span>
+                  <ChevronUp size={15} strokeWidth={3} className="text-[#0B0F19] ml-0.5" />
+                </>
               ) : (
                 <>
                   <Search size={16} strokeWidth={2.8} className="text-[#0B0F19]" />
                   <span className="whitespace-nowrap">SEARCH BUSES</span>
+                  <ChevronDown size={15} strokeWidth={3} className="text-[#0B0F19] ml-0.5" />
                 </>
               )}
             </button>

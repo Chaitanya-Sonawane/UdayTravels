@@ -95,19 +95,16 @@ export default function Page() {
     toCity: 'AHILYANAGAR' | 'PUNE'
     date: string
     passengerCount: number
+    isToggleAction?: boolean
   }) => {
-    setSearchParams({
-      ...params,
-      isSearched: true,
-    })
-
-    // Smooth scroll down to the available buses section
-    setTimeout(() => {
-      const el = document.getElementById('available-buses-section')
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setSearchParams((prev) => {
+      // If user clicked search button again while already open, reverse/collapse the dropdown
+      const nextIsSearched = params.isToggleAction && prev.isSearched ? false : true
+      return {
+        ...params,
+        isSearched: nextIsSearched,
       }
-    }, 120)
+    })
   }
 
   return (
@@ -485,14 +482,14 @@ export default function Page() {
           </div>
         )}
 
-        {/* HERO CONTENT: SEARCH BAR + AVAILABLE BUS CARDS */}
-        <div className="relative z-30 pt-24 sm:pt-28 md:pt-32 pb-12 sm:pb-16 flex-1 flex flex-col justify-center space-y-6 sm:space-y-8">
+        {/* HERO CONTENT: SEARCH BAR + AVAILABLE BUS CARDS (ANCHORED IN PLACE) */}
+        <div className="relative z-30 pt-28 sm:pt-32 md:pt-36 pb-12 sm:pb-16 flex-1 flex flex-col justify-start space-y-5 sm:space-y-6">
           {/* Accessible Hero Title for SEO & QA Integrity */}
           <h1 className="hero-title sr-only">
             UDAY TRAVELS — Pune → Ahilyanagar Daily Luxury Bus Services
           </h1>
 
-          {/* SEARCH BAR (Directly inside hero section on top of background image) */}
+          {/* SEARCH BAR (Anchored at this exact vertical position; toggles bus dropdown below) */}
           <div className="w-full">
             <UdayHeroSearchBar
               onSearch={handleHeroSearch}
@@ -500,6 +497,7 @@ export default function Page() {
               initialTo={searchParams.toCity}
               initialDate={searchParams.date}
               initialPax={searchParams.passengerCount}
+              isOpen={searchParams.isSearched}
             />
           </div>
 
