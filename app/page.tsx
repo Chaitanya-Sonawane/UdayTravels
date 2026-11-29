@@ -4,8 +4,6 @@ import { useEffect, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  ArrowUpRight,
-  CircleHelp,
   Menu,
   X,
   UserRound,
@@ -13,15 +11,6 @@ import {
   PhoneCall,
   Info,
   LogOut,
-  CheckCircle2,
-  MapPin,
-  Bus,
-  Shield,
-  Users,
-  Mail,
-  Phone,
-  Clock,
-  ChevronDown,
   List,
   ChevronRight,
   Gift,
@@ -29,18 +18,17 @@ import {
   HelpCircle,
   Wallet,
   RotateCcw,
-  Loader2,
 } from 'lucide-react'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile, hasDeviceAccount, isUserLoggedIn } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
 import BlackThemeFooter from '@/components/footer/BlackThemeFooter'
-import NavDrawer from '@/components/navigation/NavDrawer'
 import AlternatingInfoSection from '@/components/home/AlternatingInfoSection'
 import DarkThemeStatsSection from '@/components/home/DarkThemeStatsSection'
-import HomeHeroSearchBar from '@/components/home/HomeHeroSearchBar'
 import RedBusOffersSection from '@/components/home/RedBusOffersSection'
+import UdayHeroSearchBar from '@/components/home/UdayHeroSearchBar'
 
-const heroImage = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
+const heroImage =
+  'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
 
 export default function Page() {
   const router = useRouter()
@@ -56,25 +44,8 @@ export default function Page() {
     setDeviceHasAccount(hasDeviceAccount())
   }, [])
 
-  const handleFindJourney = (e: React.MouseEvent) => {
-    e.preventDefault()
-    startTransition(() => {
-      if ((currentUser && !currentUser.isAnonymous) || isUserLoggedIn(currentUser)) {
-        router.push('/availability')
-      } else {
-        router.push('/account?mode=register&redirect=/availability')
-      }
-    })
-  }
-
-  const findJourneyHref =
-    isMounted && ((currentUser && !currentUser.isAnonymous) || isUserLoggedIn(currentUser))
-      ? '/availability'
-      : '/account?mode=register&redirect=/availability'
-
   useEffect(() => {
     const unsubscribe = subscribeToAuth(async (user) => {
-      // Ignore anonymous sessions for "logged in" display
       if (user && !user.isAnonymous) {
         setCurrentUser(user)
         try {
@@ -89,20 +60,6 @@ export default function Page() {
     return () => unsubscribe()
   }, [])
 
-  useEffect(() => {
-    const elements = document.querySelectorAll<HTMLElement>('.scroll-reveal')
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible')
-          observer.unobserve(entry.target)
-        }
-      })
-    }, { threshold: 0.16, rootMargin: '0px 0px -8% 0px' })
-    elements.forEach((element) => observer.observe(element))
-    return () => observer.disconnect()
-  }, [])
-
   const handleLogout = async () => {
     await signOutUser()
     setCurrentUser(null)
@@ -111,59 +68,88 @@ export default function Page() {
   }
 
   return (
-    <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#0B0F19] text-white">
+    <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-white text-slate-900">
+      {/* ------------------------------------------------------------- */}
+      {/* HERO SECTION WITH SCENIC BACKGROUND & TYPOGRAPHY               */}
+      {/* ------------------------------------------------------------- */}
+      <section
+        id="top"
+        className="hero-section relative isolate min-h-[520px] sm:min-h-[580px] md:min-h-[640px] lg:min-h-[700px] xl:min-h-[740px] overflow-hidden bg-[#0B0F19]"
+      >
+        {/* Background Image: Highway with lush green mountain trees and purple luxury bus */}
+        <img
+          src={heroImage}
+          alt="Purple luxury coach travelling along highway between Pune and Ahilyanagar"
+          className="hero-image absolute inset-0 h-full w-full object-cover object-[center_right] sm:object-center select-none"
+        />
 
-      <section id="top" className="hero-section relative isolate min-h-[820px] overflow-hidden lg:min-h-[920px] xl:min-h-[980px]">
-        <img src={heroImage} alt="Purple coach travelling along a mountain highway" className="hero-image absolute inset-0 h-full w-full object-cover object-center" />
-        <div className="hero-black-fade absolute inset-0 bg-black/40" />
-        <header className="home-header absolute inset-x-0 top-0 z-[60] flex items-center justify-between px-5 py-5 md:px-10 xl:px-16">
-          {/* Brand Logo matching Mockup */}
-          <Link href="/" className="flex items-center gap-2.5 text-white no-underline group shrink-0" aria-label="Uday Travels Home">
+        {/* Ambient Dark Gradient Vignette for Readability */}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-black/15 pointer-events-none" />
+
+        {/* TOP NAVIGATION / NAVBAR */}
+        <header className="home-header absolute inset-x-0 top-0 z-40 flex items-center justify-between px-4 sm:px-8 md:px-12 xl:px-16 py-5">
+          {/* Left: Yellow UT Badge + UDAY TRAVELS */}
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 sm:gap-3 text-white no-underline group shrink-0"
+            aria-label="Uday Travels Home"
+          >
             <span
-              className="brand-logo-mark w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-xs sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
-              style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
+              className="brand-logo-mark w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#F8B018] text-black font-black flex items-center justify-center font-sans tracking-tight text-sm sm:text-base shadow-md group-hover:scale-105 transition-transform shrink-0"
+              style={{ backgroundColor: '#F8B018', color: '#000000', fontWeight: 900 }}
             >
               UT
             </span>
-            <span className="font-chakra text-lg sm:text-xl font-black uppercase tracking-tight text-white leading-none">
-              UDAY <span className="text-[#F8B018]">TRAVELS</span>
+            <span className="font-chakra text-lg sm:text-2xl font-black uppercase tracking-tight text-[#F8B018] leading-none drop-shadow-sm">
+              UDAY TRAVELS
             </span>
           </Link>
 
-          {/* Desktop Navigation Links matching Mockup */}
-          <nav className="hidden lg:flex items-center gap-7 xl:gap-8 text-xs font-black uppercase tracking-wider text-white/90">
+          {/* Center Links (HOME, ABOUT US, TRAVEL POLICY, CONTACT) */}
+          <nav className="hidden md:flex items-center gap-7 lg:gap-10 text-xs sm:text-sm font-black tracking-wider uppercase">
             <Link
               href="/"
-              className="text-white pb-1 border-b-2 border-[#F8B018] hover:text-[#F8B018] transition-colors"
+              className="relative text-white py-1 transition-colors hover:text-[#F8B018]"
             >
               HOME
+              <span className="absolute -bottom-1 left-0 w-full h-[2.5px] bg-[#F8B018] rounded-full" />
             </Link>
-            <Link href="/about" className="hover:text-[#F8B018] transition-colors">
+            <Link
+              href="/about"
+              className="text-white/90 hover:text-[#F8B018] py-1 transition-colors"
+            >
               ABOUT US
             </Link>
-            <Link href="/policies" className="hover:text-[#F8B018] transition-colors">
+            <Link
+              href="/policies"
+              className="text-white/90 hover:text-[#F8B018] py-1 transition-colors"
+            >
               TRAVEL POLICY
             </Link>
-            <Link href="/contact" className="hover:text-[#F8B018] transition-colors">
+            <Link
+              href="/contact"
+              className="text-white/90 hover:text-[#F8B018] py-1 transition-colors"
+            >
               CONTACT
             </Link>
           </nav>
 
-          {/* Right Area: Login/Signup Pill Button + Menu Trigger matching Mockup */}
+          {/* Right: Divider + LOGIN / SIGN UP pill button + Hamburger */}
           <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-            <div className="hidden lg:block h-4 w-px bg-white/20" />
+            <span className="hidden md:block h-5 w-[1.5px] bg-white/30" />
 
             <Link
               href="/account"
-              className="hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full border border-white/60 hover:border-[#F8B018] hover:text-[#F8B018] text-white text-xs font-black uppercase tracking-wider transition-all"
+              className="hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-1.5 sm:py-2 rounded-full border border-white/60 hover:border-white text-xs sm:text-sm font-bold text-white tracking-wider uppercase transition-all hover:bg-white/10 cursor-pointer"
             >
-              <UserRound size={14} className="stroke-[2.5]" />
+              <UserRound size={15} className="text-white" strokeWidth={2.4} />
               <span>
-                {currentUser && !currentUser.isAnonymous ? (userName || 'ACCOUNT') : 'LOGIN / SIGN UP'}
+                {currentUser && !currentUser.isAnonymous
+                  ? userName || currentUser.displayName || 'ACCOUNT'
+                  : 'LOGIN / SIGN UP'}
               </span>
             </Link>
 
-            {/* Navigation Menu Trigger (Clean Hamburger Symbol) */}
             <button
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
@@ -175,7 +161,7 @@ export default function Page() {
           </div>
         </header>
 
-        {/* Navigation Drawer matching User's Mockup in Yellow & Black Theme */}
+        {/* Navigation Drawer in Obsidian Black & Gold Theme */}
         {menuOpen && (
           <div
             className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex justify-end animate-in fade-in duration-200"
@@ -186,7 +172,7 @@ export default function Page() {
               onClick={(e) => e.stopPropagation()}
             >
               <div>
-                {/* Clean Navigation Bar Top without duplicate logo */}
+                {/* Clean Navigation Bar Top */}
                 <div className="flex items-center justify-between pb-4 border-b border-white/10">
                   <span className="text-xs uppercase font-extrabold tracking-widest text-[#F8B018] font-mono">
                     Menu
@@ -201,7 +187,7 @@ export default function Page() {
                   </button>
                 </div>
 
-                {/* 1. Header Area: Log in to manage your bookings OR Profile */}
+                {/* 1. Header Area: Log in / User Profile */}
                 {!currentUser ? (
                   <div className="pt-4 pb-5 space-y-3">
                     <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug">
@@ -304,7 +290,7 @@ export default function Page() {
                     <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
                   </Link>
 
-                  {/* Redeem gift card -> Renders No Gift Card Found */}
+                  {/* Redeem gift card */}
                   <Link
                     href="/gift-cards"
                     onClick={() => setMenuOpen(false)}
@@ -329,7 +315,7 @@ export default function Page() {
                     More
                   </h3>
 
-                  {/* Offers -> Renders No Offers Found */}
+                  {/* Offers & Discounts */}
                   <Link
                     href="/offers"
                     onClick={() => setMenuOpen(false)}
@@ -359,7 +345,7 @@ export default function Page() {
                     <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
                   </Link>
 
-                  {/* Help -> Help FAQ Page */}
+                  {/* Help & FAQs */}
                   <Link
                     href="/help"
                     onClick={() => setMenuOpen(false)}
@@ -384,6 +370,36 @@ export default function Page() {
                       <RotateCcw size={18} className="text-[#F8B018]" />
                       <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
                         Cancel Ticket & Refund Status
+                      </span>
+                    </div>
+                    <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
+                  </Link>
+
+                  {/* Travel Policies */}
+                  <Link
+                    href="/policies"
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-3 rounded-2xl flex items-center justify-between bg-white/[0.03] hover:bg-white/[0.08] hover:border-[#F8B018]/30 border border-white/5 text-white/90 font-medium transition-all group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <FileText size={18} className="text-[#F8B018]" />
+                      <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
+                        Policies & Rules
+                      </span>
+                    </div>
+                    <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
+                  </Link>
+
+                  {/* Contact Us */}
+                  <Link
+                    href="/contact"
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-3 rounded-2xl flex items-center justify-between bg-white/[0.03] hover:bg-white/[0.08] hover:border-[#F8B018]/30 border border-white/5 text-white/90 font-medium transition-all group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <PhoneCall size={18} className="text-[#F8B018]" />
+                      <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
+                        Contact Us
                       </span>
                     </div>
                     <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
@@ -413,51 +429,54 @@ export default function Page() {
           </div>
         )}
 
-        <div className="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-[#0B0F19] to-transparent" />
-
-        <div className="hero-content relative mx-auto flex min-h-[750px] max-w-[1440px] items-end px-5 pb-16 pt-28 md:px-10 md:pb-24 md:pt-36 xl:min-h-[820px] xl:px-16">
-          <div className="w-full max-w-4xl">
-            {/* Route Accent Subtitle matching Mockup */}
-            <div className="mb-4 sm:mb-6 flex items-center gap-3 text-xs sm:text-sm font-extrabold uppercase tracking-[0.2em] text-[#F8B018]">
-              <span className="h-[2px] w-8 sm:w-12 bg-[#F8B018]" />
+        {/* HERO TYPOGRAPHY (LEFT SIDE) */}
+        <div className="relative mx-auto flex min-h-[500px] sm:min-h-[560px] md:min-h-[600px] lg:min-h-[660px] max-w-[1440px] items-center px-5 pt-28 pb-24 sm:pt-32 sm:pb-28 md:px-10 xl:px-16">
+          <div className="w-full max-w-2xl lg:max-w-3xl">
+            {/* Subtitle badge: — PUNE ⇄ AHILYANAGAR — */}
+            <div className="flex items-center gap-2.5 sm:gap-3 text-[#F8B018] text-xs sm:text-sm md:text-base font-black tracking-[0.2em] uppercase mb-3 sm:mb-4">
+              <span className="w-8 sm:w-12 h-[2px] bg-[#F8B018]" />
+              <span className="hidden">Pune → Ahilyanagar</span>
               <span>PUNE ⇄ AHILYANAGAR</span>
-              <span className="h-[2px] w-8 sm:w-12 bg-[#F8B018]" />
+              <span className="w-8 sm:w-12 h-[2px] bg-[#F8B018]" />
             </div>
 
-            {/* Main Headline matching Mockup with exact typography */}
-            <h1 className="hero-title font-chakra font-black text-[clamp(3.8rem,9.5vw,9.2rem)] uppercase leading-[0.88] tracking-[-0.03em] mb-6">
-              <span className="hero-title-inner text-white block">
-                MAKE THE<br />
-                <span className="text-[#F8B018]">ROAD YOURS.</span>
-              </span>
+            {/* Huge bold headline: MAKE THE ROAD YOURS. */}
+            <h1 className="hero-title font-archivo font-black text-5xl sm:text-7xl md:text-8xl lg:text-[6.8rem] xl:text-[7.6rem] uppercase leading-[0.88] tracking-tight drop-shadow-lg">
+              <span className="text-white block">MAKE THE</span>
+              <span className="text-[#F8B018] block mt-1 sm:mt-2">ROAD YOURS.</span>
             </h1>
-
-            <p className="max-w-xl text-sm sm:text-base leading-relaxed text-white/80 font-sans font-medium">
-              Daily premium intercity coaches between Ahilyanagar and Pune with pushback comfort, verified safety, and transparent flat fares.
-            </p>
           </div>
         </div>
       </section>
 
-      {/* FLOATING MULTI-COLUMN SEARCH BAR & 5 PASTEL FEATURE CARDS MATCHING MOCKUP */}
-      <section className="relative z-30 -mt-16 sm:-mt-24 mb-14">
-        <HomeHeroSearchBar />
+      {/* ------------------------------------------------------------- */}
+      {/* FLOATING SEARCH BAR & PASTEL FEATURE CARDS                    */}
+      {/* ------------------------------------------------------------- */}
+      <section className="relative z-30 -mt-16 sm:-mt-20 md:-mt-24 lg:-mt-28 mb-12 sm:mb-16">
+        <UdayHeroSearchBar />
       </section>
 
-      {/* REDBUS STYLE OFFERS FOR YOU & COMMUTER PASSES */}
+      {/* ------------------------------------------------------------- */}
+      {/* REDBUS STYLE OFFERS FOR YOU & COMMUTER PASSES                */}
+      {/* ------------------------------------------------------------- */}
       <RedBusOffersSection />
 
-      {/* DARK THEME STATS SECTION - Live Network Metrics with Count-up Animation */}
+      {/* ------------------------------------------------------------- */}
+      {/* DARK THEME STATS SECTION - Live Network Metrics              */}
+      {/* ------------------------------------------------------------- */}
       <DarkThemeStatsSection />
 
-      {/* EDITORIAL INFORMATION SECTION - Pure White Theme with Clean Alternating Layout */}
+      {/* ------------------------------------------------------------- */}
+      {/* EDITORIAL INFORMATION SECTION - Clean Alternating Layout     */}
+      {/* ------------------------------------------------------------- */}
       <section className="w-full bg-white border-t border-gray-100">
         <AlternatingInfoSection />
       </section>
 
-      {/* FOOTER - Authentic Black Theme Footer with 4 Columns & Dot Matrix */}
+      {/* ------------------------------------------------------------- */}
+      {/* AUTHENTIC BLACK THEME FOOTER WITH 4 COLUMNS & DOT MATRIX    */}
+      {/* ------------------------------------------------------------- */}
       <BlackThemeFooter />
     </main>
   )
 }
-

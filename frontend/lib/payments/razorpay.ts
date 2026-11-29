@@ -329,6 +329,7 @@ export async function listRazorpayPayments(params?: {
       headers: {
         Authorization: authHeader,
       },
+      signal: AbortSignal.timeout(3000),
     })
 
     if (!res.ok) {

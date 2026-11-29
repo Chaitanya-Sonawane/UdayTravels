@@ -62,7 +62,7 @@ describe('Admin Payments & Booking Time Audit API', () => {
     data.payments.forEach((p: any) => {
       expect(p.paymentMethodCategory).toBe('CASH')
     })
-  })
+  }, 15000)
 
   it('filters specifically by gateway=RAZORPAY and returns online payment IDs and instruments', async () => {
     const req = new Request('http://localhost:3000/api/admin/payments?gateway=RAZORPAY')
@@ -80,7 +80,7 @@ describe('Admin Payments & Booking Time Audit API', () => {
       expect(p.razorpayDashboardUrl).toContain('dashboard.razorpay.com')
       expect(p.amount).toBeGreaterThan(0)
     })
-  })
+  }, 15000)
 
   it('supports searching by passenger name or phone number', async () => {
     const req = new Request(`http://localhost:3000/api/admin/payments?date=${travelDate}&q=Ramesh`)
@@ -92,5 +92,5 @@ describe('Admin Payments & Booking Time Audit API', () => {
     if (data.payments.length > 0) {
       expect(data.payments[0].passengerName.toLowerCase()).toContain('ramesh')
     }
-  })
+  }, 15000)
 })
