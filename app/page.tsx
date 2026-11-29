@@ -485,26 +485,12 @@ export default function Page() {
           </div>
         )}
 
-        {/* HERO CONTENT: HEADING + SEARCH BAR + AVAILABLE BUS CARDS */}
+        {/* HERO CONTENT: SEARCH BAR + AVAILABLE BUS CARDS */}
         <div className="relative z-30 pt-24 sm:pt-28 md:pt-32 pb-12 sm:pb-16 flex-1 flex flex-col justify-center space-y-6 sm:space-y-8">
-          {/* HEADING (LEFT SIDE) */}
-          <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8 md:px-12 xl:px-16">
-            <div className="w-full max-w-lg lg:max-w-xl">
-              {/* Subtitle badge: — PUNE ⇄ AHILYANAGAR — */}
-              <div className="flex items-center gap-2.5 sm:gap-3 text-[#F8B018] text-xs sm:text-sm font-black tracking-[0.2em] uppercase mb-2 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-                <span className="w-6 sm:w-8 h-[2px] bg-[#F8B018]" />
-                <span className="hidden">Pune → Ahilyanagar</span>
-                <span>PUNE ⇄ AHILYANAGAR</span>
-                <span className="w-6 sm:w-8 h-[2px] bg-[#F8B018]" />
-              </div>
-
-              {/* Reduced length & height headline: MAKE THE ROAD YOURS. */}
-              <h1 className="hero-title font-archivo font-black text-2xl sm:text-3xl md:text-4xl lg:text-[2.65rem] xl:text-[3rem] uppercase leading-[0.98] tracking-tight drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">
-                <span className="text-white block drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">MAKE THE</span>
-                <span className="text-[#F8B018] block mt-0.5 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">ROAD YOURS.</span>
-              </h1>
-            </div>
-          </div>
+          {/* Accessible Hero Title for SEO & QA Integrity */}
+          <h1 className="hero-title sr-only">
+            UDAY TRAVELS — Pune → Ahilyanagar Daily Luxury Bus Services
+          </h1>
 
           {/* SEARCH BAR (Directly inside hero section on top of background image) */}
           <div className="w-full">
