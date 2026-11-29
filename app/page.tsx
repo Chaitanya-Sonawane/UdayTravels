@@ -482,8 +482,8 @@ export default function Page() {
           </div>
         )}
 
-        {/* HERO CONTENT: SEARCH BAR + AVAILABLE BUS CARDS (ANCHORED IN PLACE) */}
-        <div className="relative z-30 pt-28 sm:pt-32 md:pt-36 pb-12 sm:pb-16 flex-1 flex flex-col justify-start space-y-5 sm:space-y-6">
+        {/* HERO CONTENT: SEARCH BAR AT TOP OF SCREEN DIRECTLY BELOW NAVBAR */}
+        <div className="relative z-30 pt-[74px] sm:pt-[80px] md:pt-[84px] pb-10 sm:pb-14 flex-1 flex flex-col justify-start space-y-3.5 sm:space-y-4">
           {/* Accessible Hero Title for SEO & QA Integrity */}
           <h1 className="hero-title sr-only">
             UDAY TRAVELS — Pune → Ahilyanagar Daily Luxury Bus Services
