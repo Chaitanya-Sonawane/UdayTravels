@@ -73,7 +73,7 @@ export default function Page() {
       {/* ------------------------------------------------------------- */}
       <section
         id="top"
-        className="hero-section relative isolate min-h-[520px] sm:min-h-[580px] md:min-h-[640px] lg:min-h-[700px] xl:min-h-[740px] overflow-hidden bg-[#0B0F19]"
+        className="hero-section relative isolate min-h-[380px] sm:min-h-[420px] md:min-h-[460px] lg:min-h-[490px] xl:min-h-[520px] overflow-hidden bg-[#0B0F19]"
       >
         {/* Background Image: Highway with lush green mountain trees and purple luxury bus */}
         <img
@@ -86,7 +86,7 @@ export default function Page() {
         <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-black/15 pointer-events-none" />
 
         {/* TOP NAVIGATION / NAVBAR */}
-        <header className="home-header absolute inset-x-0 top-0 z-40 flex items-center justify-between px-4 sm:px-8 md:px-12 xl:px-16 py-5">
+        <header className="home-header absolute inset-x-0 top-0 z-40 flex items-center justify-between px-4 sm:px-8 md:px-12 xl:px-16 py-3.5 sm:py-4.5">
           {/* Left: Yellow UT Badge + UDAY TRAVELS */}
           <Link
             href="/"
@@ -429,29 +429,29 @@ export default function Page() {
         )}
 
         {/* HERO TYPOGRAPHY (LEFT SIDE) */}
-        <div className="relative mx-auto flex min-h-[500px] sm:min-h-[560px] md:min-h-[600px] lg:min-h-[660px] max-w-[1440px] items-center px-5 pt-28 pb-24 sm:pt-32 sm:pb-28 md:px-10 xl:px-16">
-          <div className="w-full max-w-2xl lg:max-w-3xl">
+        <div className="relative mx-auto flex max-w-[1440px] items-center px-4 sm:px-8 md:px-12 xl:px-16 pt-20 sm:pt-24 md:pt-28 pb-16 sm:pb-20 md:pb-24">
+          <div className="w-full max-w-lg lg:max-w-xl">
             {/* Subtitle badge: — PUNE ⇄ AHILYANAGAR — */}
-            <div className="flex items-center gap-2.5 sm:gap-3 text-[#F8B018] text-xs sm:text-sm md:text-base font-black tracking-[0.2em] uppercase mb-3 sm:mb-4">
-              <span className="w-8 sm:w-12 h-[2px] bg-[#F8B018]" />
+            <div className="flex items-center gap-2.5 sm:gap-3 text-[#F8B018] text-xs sm:text-sm font-black tracking-[0.2em] uppercase mb-2">
+              <span className="w-6 sm:w-8 h-[2px] bg-[#F8B018]" />
               <span className="hidden">Pune → Ahilyanagar</span>
               <span>PUNE ⇄ AHILYANAGAR</span>
-              <span className="w-8 sm:w-12 h-[2px] bg-[#F8B018]" />
+              <span className="w-6 sm:w-8 h-[2px] bg-[#F8B018]" />
             </div>
 
-            {/* Huge bold headline: MAKE THE ROAD YOURS. */}
-            <h1 className="hero-title font-archivo font-black text-5xl sm:text-7xl md:text-8xl lg:text-[6.8rem] xl:text-[7.6rem] uppercase leading-[0.88] tracking-tight drop-shadow-lg">
+            {/* Reduced length & height headline: MAKE THE ROAD YOURS. */}
+            <h1 className="hero-title font-archivo font-black text-2xl sm:text-3xl md:text-4xl lg:text-[2.85rem] xl:text-[3.25rem] uppercase leading-[0.95] tracking-tight drop-shadow-md">
               <span className="text-white block">MAKE THE</span>
-              <span className="text-[#F8B018] block mt-1 sm:mt-2">ROAD YOURS.</span>
+              <span className="text-[#F8B018] block mt-0.5">ROAD YOURS.</span>
             </h1>
           </div>
         </div>
       </section>
 
       {/* ------------------------------------------------------------- */}
-      {/* FLOATING SEARCH BAR & PASTEL FEATURE CARDS                    */}
+      {/* FLOATING SEARCH BAR (ELEVATED & COMPACT)                      */}
       {/* ------------------------------------------------------------- */}
-      <section className="relative z-30 -mt-16 sm:-mt-20 md:-mt-24 lg:-mt-28 mb-12 sm:mb-16">
+      <section className="relative z-30 -mt-12 sm:-mt-14 md:-mt-16 lg:-mt-20 mb-8 sm:mb-12">
         <UdayHeroSearchBar />
       </section>
 
