@@ -126,19 +126,19 @@ export default function Page() {
           className="hero-image absolute inset-0 h-full w-full object-cover object-[75%_center] sm:object-[70%_center] md:object-center select-none"
         />
 
-        {/* Subtle 5% to 7% Black Fade Overlay */}
+        {/* Full Image Black Fade: +5% increase (approx 11% to 12% total across full image) */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(to bottom, rgba(0, 0, 0, 0.07) 0%, rgba(0, 0, 0, 0.05) 50%, rgba(0, 0, 0, 0.07) 100%)',
+              'linear-gradient(to bottom, rgba(0, 0, 0, 0.12) 0%, rgba(0, 0, 0, 0.10) 50%, rgba(0, 0, 0, 0.12) 100%)',
           }}
         />
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(to right, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.02) 60%, transparent 100%)',
+              'linear-gradient(to right, rgba(0, 0, 0, 0.11) 0%, rgba(0, 0, 0, 0.07) 60%, rgba(0, 0, 0, 0.05) 100%)',
           }}
         />
 
