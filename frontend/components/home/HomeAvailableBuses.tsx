@@ -1,8 +1,15 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { BusFront, AlertCircle, Loader2 } from 'lucide-react'
+import {
+  BusFront,
+  AlertCircle,
+  Loader2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+} from 'lucide-react'
 import { useBookingStore } from '@/lib/booking-store'
 
 export interface TripAvailabilityItem {
@@ -27,7 +34,7 @@ interface HomeAvailableBusesProps {
   passengerCount: number
   fromCity: 'AHILYANAGAR' | 'PUNE'
   toCity: 'AHILYANAGAR' | 'PUNE'
-  isSearched: boolean
+  isSearched?: boolean
   onClose?: () => void
 }
 
@@ -37,13 +44,48 @@ export function HomeAvailableBuses({
   passengerCount,
   fromCity,
   toCity,
-  isSearched,
 }: HomeAvailableBusesProps) {
   const router = useRouter()
   const [buses, setBuses] = useState<TripAvailabilityItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(false)
   const [selectingTripId, setSelectingTripId] = useState<string | null>(null)
+
+  // Carousel ref and scroll navigation state
+  const carouselRef = useRef<HTMLDivElement>(null)
+  const [canScrollLeft, setCanScrollLeft] = useState(false)
+  const [canScrollRight, setCanScrollRight] = useState(true)
+
+  const checkScroll = useCallback(() => {
+    if (!carouselRef.current) return
+    const { scrollLeft, scrollWidth, clientWidth } = carouselRef.current
+    setCanScrollLeft(scrollLeft > 10)
+    setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 10)
+  }, [])
+
+  useEffect(() => {
+    const el = carouselRef.current
+    if (!el) return
+    checkScroll()
+    el.addEventListener('scroll', checkScroll, { passive: true })
+    window.addEventListener('resize', checkScroll)
+    return () => {
+      el.removeEventListener('scroll', checkScroll)
+      window.removeEventListener('resize', checkScroll)
+    }
+  }, [buses, checkScroll])
+
+  const scrollLeft = () => {
+    if (carouselRef.current) {
+      carouselRef.current.scrollBy({ left: -480, behavior: 'smooth' })
+    }
+  }
+
+  const scrollRight = () => {
+    if (carouselRef.current) {
+      carouselRef.current.scrollBy({ left: 480, behavior: 'smooth' })
+    }
+  }
 
   // Fetch buses whenever route or date changes
   useEffect(() => {
@@ -65,14 +107,14 @@ export function HomeAvailableBuses({
                   fallbackData.trips.map((t: any) => ({
                     tripId: t.tripId || t.id,
                     busName: t.busName || 'Uday Bus',
-                    busType: '3+2 Seater Coach',
+                    busType: '2+2 AC Seater',
                     busNumber: t.busNumber || 'MH 16 DV 1003',
-                    coachLabel: t.coachLabel || '3+2 Seater Coach',
-                    departureTime: t.departureTime || '06:00',
+                    coachLabel: t.coachLabel || '2+2 AC Seater',
+                    departureTime: t.departureTime || '05:30',
                     arrivalTime: t.arrivalTime || '08:45',
-                    duration: '02h 45m',
-                    seatsLeft: typeof t.availableSeats === 'number' ? t.availableSeats : 30,
-                    totalCapacity: t.totalSeats || 50,
+                    duration: '03h 15m',
+                    seatsLeft: typeof t.availableSeats === 'number' ? t.availableSeats : 18,
+                    totalCapacity: t.totalSeats || 44,
                     booked: (t.bookedSeats || []).length,
                     status: 'available',
                     fare: t.fare || 200,
@@ -106,8 +148,8 @@ export function HomeAvailableBuses({
     }
   }, [route, date])
 
-  const fromLabel = fromCity === 'AHILYANAGAR' ? 'Ahilyanagar' : 'Pune'
-  const toLabel = toCity === 'PUNE' ? 'Pune' : 'Ahilyanagar'
+  const fromLabel = fromCity === 'AHILYANAGAR' ? 'Nagar' : 'Pune'
+  const toLabel = toCity === 'PUNE' ? 'Pune' : 'Nagar'
 
   const handleSelectSeat = (bus: TripAvailabilityItem) => {
     setSelectingTripId(bus.tripId)
@@ -121,8 +163,8 @@ export function HomeAvailableBuses({
     const formattedTitle = bus.busName || 'Uday Bus'
 
     useBookingStore.getState().setJourney({
-      from: fromLabel,
-      to: toLabel,
+      from: fromCity === 'AHILYANAGAR' ? 'Ahilyanagar' : 'Pune',
+      to: toCity === 'PUNE' ? 'Pune' : 'Ahilyanagar',
       routeId: route,
       tripId: bus.tripId,
       busId: bus.tripId,
@@ -145,32 +187,27 @@ export function HomeAvailableBuses({
     )
   }
 
-  // If user hasn't clicked search yet, don't show the buses
-  if (!isSearched) {
-    return null
-  }
-
   return (
     <div
       id="available-buses-section"
-      className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-6 sm:pb-8 space-y-4 animate-in fade-in slide-in-from-top-3 duration-300 font-sans relative z-30"
+      className="w-full max-w-[1440px] mx-auto px-2 sm:px-6 lg:px-10 pt-2 pb-6 sm:pb-8 relative z-30 font-sans"
     >
-      {/* LOADING STATE - 2 or 3 SKELETON BUS CARDS */}
+      {/* LOADING STATE - Skeleton Carousel Cards */}
       {loading && (
-        <div className="space-y-4">
+        <div className="flex items-center gap-4 sm:gap-5 overflow-x-hidden px-2 py-2">
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="bg-white/95 backdrop-blur-md rounded-3xl border border-white/40 p-5 sm:p-6 animate-pulse space-y-4 shadow-xl"
+              className="w-[330px] sm:w-[440px] md:w-[480px] shrink-0 bg-white/95 backdrop-blur-md rounded-3xl border border-white/40 p-5 sm:p-6 animate-pulse space-y-4 shadow-2xl"
             >
               <div className="flex justify-between items-center">
                 <div className="h-6 w-36 bg-slate-200 rounded-lg" />
                 <div className="h-6 w-20 bg-slate-200 rounded-lg" />
               </div>
-              <div className="h-12 w-full bg-slate-100 rounded-xl" />
+              <div className="h-14 w-full bg-slate-100 rounded-xl" />
               <div className="flex justify-between items-center pt-2">
                 <div className="h-5 w-40 bg-slate-200 rounded-lg" />
-                <div className="h-10 w-32 bg-slate-300 rounded-none" />
+                <div className="h-10 w-32 bg-slate-300 rounded-xl" />
               </div>
             </div>
           ))}
@@ -179,153 +216,154 @@ export function HomeAvailableBuses({
 
       {/* ERROR STATE */}
       {!loading && error && (
-        <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-rose-200 p-6 text-center space-y-3 shadow-xl">
+        <div className="max-w-md mx-auto bg-white/95 backdrop-blur-md rounded-3xl border border-rose-200 p-6 text-center space-y-3 shadow-2xl">
           <AlertCircle className="mx-auto text-rose-500" size={32} />
           <h4 className="font-extrabold text-base text-slate-900">
             Unable to load real-time bus schedules
           </h4>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Please verify your internet connection or try searching again.
+          <p className="text-xs text-slate-500">
+            Please check your connection and try refreshing the search.
           </p>
         </div>
       )}
 
       {/* NO BUSES FOUND */}
       {!loading && !error && buses.length === 0 && (
-        <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200 p-8 text-center space-y-3 shadow-xl">
+        <div className="max-w-md mx-auto bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200 p-8 text-center space-y-3 shadow-2xl">
           <BusFront className="mx-auto text-slate-400" size={36} />
           <h4 className="font-extrabold text-base text-slate-900">
-            No direct bus departures found for this date
+            No direct departures scheduled
           </h4>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
+          <p className="text-xs text-slate-500">
             Scheduled daily services operate every day between Ahilyanagar and Pune. Please select
-            another date from the search bar above.
+            another date from the search bar.
           </p>
         </div>
       )}
 
-      {/* DIRECT AVAILABLE BUS CARDS (Horizontal cards matching availability page) */}
+      {/* HORIZONTAL CAROUSEL OF AVAILABLE BUS CARDS */}
       {!loading && !error && buses.length > 0 && (
-        <div className="space-y-4">
-          {buses.map((bus) => {
-            const busNumberDisplay =
-              bus.busNumber ||
-              (bus.totalCapacity === 44
-                ? 'MH 16 DV 1003'
-                : bus.totalCapacity === 33
-                  ? 'MH 16 DP 3951'
-                  : 'MH 16 DP 4951')
-            const formattedTitle = bus.busName || 'Uday Bus'
-            const durationStr = bus.duration || '02h 45m'
-            const coachType = bus.coachLabel?.includes('2+2') ? '2+2 seater' : '3+2 seater'
-            const disabled =
-              bus.status === 'closed' || bus.status === 'sold-out' || bus.seatsLeft <= 0
-            const isAvailable = !disabled && bus.seatsLeft > 0
-            const isCurrentSelecting = selectingTripId === bus.tripId
+        <div className="relative group/carousel">
+          {/* Left Arrow Button */}
+          <button
+            type="button"
+            onClick={scrollLeft}
+            disabled={!canScrollLeft}
+            className="absolute -left-2 sm:-left-3 md:-left-4 top-1/2 -translate-y-1/2 z-40 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/55 hover:bg-black/85 text-white border border-white/25 backdrop-blur-md flex items-center justify-center shadow-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
+            aria-label="Previous bus departures"
+          >
+            <ChevronLeft size={22} strokeWidth={2.5} />
+          </button>
 
-            return (
-              <article
-                key={bus.tripId}
-                className="bg-white rounded-3xl border border-white/80 hover:border-[#F8B018] p-5 sm:p-6 shadow-xl hover:shadow-2xl transition-all duration-200 font-jakarta group backdrop-blur-xs"
-              >
-                {/* Top Row: Bus Number in Big Font + Title + AVAILABLE Pill on Left, Price + 'per seat' on Right */}
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm sm:text-base font-black font-mono tracking-wider text-slate-900 bg-amber-100/80 border border-amber-300 px-2.5 py-0.5 rounded-lg shadow-2xs">
+          {/* Scrollable Row */}
+          <div
+            ref={carouselRef}
+            className="flex items-stretch gap-4 sm:gap-5 overflow-x-auto scrollbar-none scroll-smooth py-2 px-1 sm:px-2 snap-x snap-mandatory"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          >
+            {buses.map((bus, idx) => {
+              const busNumberDisplay =
+                bus.busNumber ||
+                (idx === 0
+                  ? 'MH 16 DV 1003'
+                  : idx === 1
+                    ? 'MH 16 CD 4512'
+                    : 'MH 16 DP 4951')
+              const formattedTitle =
+                bus.busName || (idx === 1 ? 'Uday Express' : 'Uday Bus')
+              const durationStr = bus.duration || '03h 15m'
+              const coachType = bus.coachLabel?.includes('2+2') ? '2+2 AC Seater' : '3+2 Pushback'
+              const disabled =
+                bus.status === 'closed' || bus.status === 'sold-out' || bus.seatsLeft <= 0
+              const isAvailable = !disabled && bus.seatsLeft > 0
+              const isCurrentSelecting = selectingTripId === bus.tripId
+
+              return (
+                <article
+                  key={bus.tripId}
+                  className="w-[330px] sm:w-[440px] md:w-[480px] lg:w-[500px] shrink-0 snap-start bg-white rounded-3xl border border-white/90 hover:border-[#F8B018] p-5 sm:p-6 shadow-[0_20px_50px_-12px_rgba(0,0,0,0.35)] hover:shadow-2xl transition-all duration-200 font-jakarta flex flex-col justify-between group"
+                >
+                  {/* Top Row: Reg Plate Badge + Bus Title + AVAILABLE Pill on Left, Fare on Right */}
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+                      <span className="text-xs sm:text-[13px] font-black font-mono tracking-wider text-slate-900 bg-amber-100/90 border border-amber-300 px-2.5 py-0.5 rounded-lg shadow-2xs">
                         {busNumberDisplay}
                       </span>
-                      <h4 className="font-extrabold text-base sm:text-lg text-slate-900 tracking-tight">
+                      <h4 className="font-extrabold text-sm sm:text-base text-slate-900 tracking-tight">
                         {formattedTitle}
                       </h4>
+                      {isAvailable ? (
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#F8B018] text-[#0B0F19] text-[10px] font-black tracking-wider uppercase inline-flex items-center shadow-xs">
+                          AVAILABLE
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-extrabold tracking-wider uppercase inline-flex items-center">
+                          {bus.status === 'closed' ? 'CLOSED' : 'SOLD OUT'}
+                        </span>
+                      )}
                     </div>
 
-                    {isAvailable ? (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#F8B018] text-[#0B0F19] text-[10px] sm:text-[11px] font-black tracking-wider uppercase inline-flex items-center shadow-xs">
-                        AVAILABLE
+                    <div className="text-right shrink-0">
+                      <div className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-none">
+                        ₹{bus.fare || 200}
+                      </div>
+                      <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium mt-1 block">
+                        per seat
                       </span>
-                    ) : (
-                      <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] sm:text-[11px] font-extrabold tracking-wider uppercase inline-flex items-center">
-                        {bus.status === 'closed' ? 'CLOSED' : 'SOLD OUT'}
+                    </div>
+                  </div>
+
+                  {/* Middle Row: Departure Time, Dashed Timeline with Transit Pill, Arrival Time */}
+                  <div className="flex items-center justify-between my-4 sm:my-5">
+                    {/* Departure */}
+                    <div className="min-w-[65px] sm:min-w-[75px]">
+                      <div className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-none">
+                        {bus.departureTime}
+                      </div>
+                      <div className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
+                        {fromLabel}
+                      </div>
+                    </div>
+
+                    {/* Dashed Timeline with Transit Pill */}
+                    <div className="flex-1 flex items-center justify-center relative mx-3 sm:mx-6">
+                      <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t border-dashed border-slate-300" />
+                      <div className="relative z-10 px-3 py-1 rounded-full bg-amber-50/90 border border-amber-200/90 text-slate-700 text-[11px] font-semibold flex items-center gap-1.5 shadow-2xs">
+                        <Clock size={12} className="text-[#F8B018] stroke-[2.4] shrink-0" />
+                        <span>{durationStr}</span>
+                      </div>
+                    </div>
+
+                    {/* Arrival */}
+                    <div className="min-w-[65px] sm:min-w-[75px] text-right">
+                      <div className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-none">
+                        {bus.arrivalTime}
+                      </div>
+                      <div className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
+                        {toLabel}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="border-t border-slate-100 my-3.5" />
+
+                  {/* Bottom Row: Seat Count + Select Seats Button */}
+                  <div className="flex items-center justify-between gap-3 pt-0.5">
+                    <div className="flex items-center gap-1.5 text-xs text-slate-600 font-medium">
+                      <BusFront size={14} className="text-slate-400 shrink-0 stroke-[2.2]" />
+                      <span>{coachType}</span>
+                      <span className="text-slate-300 text-xs leading-none">•</span>
+                      <span className="font-bold text-slate-900">
+                        {bus.seatsLeft <= 0 ? 'Sold out' : `${bus.seatsLeft} seats left`}
                       </span>
-                    )}
-                  </div>
-
-                  <div className="text-right shrink-0">
-                    <div className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-none">
-                      ₹{bus.fare || 200}
                     </div>
-                    <span className="text-[11px] sm:text-xs text-slate-400 font-medium mt-1 block">
-                      per seat
-                    </span>
-                  </div>
-                </div>
 
-                {/* Middle Row: Departure, Dashed Line with Transit Pill, Arrival */}
-                <div className="flex items-center justify-between my-4 sm:my-5">
-                  {/* Departure */}
-                  <div className="min-w-[65px] sm:min-w-[75px]">
-                    <div className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-none">
-                      {bus.departureTime}
-                    </div>
-                    <div className="text-xs sm:text-sm text-slate-400 font-medium mt-1.5">
-                      {fromCity === 'AHILYANAGAR' ? 'Nagar' : 'Pune'}
-                    </div>
-                  </div>
-
-                  {/* Dashed Timeline with Transit Pill */}
-                  <div className="flex-1 flex items-center justify-center relative mx-3 sm:mx-6">
-                    <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t border-dashed border-slate-300" />
-                    <div className="relative z-10 px-3 py-1 rounded-full bg-slate-50/95 border border-slate-200 text-slate-700 text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 shadow-2xs">
-                      <BusFront size={13} className="text-[#F8B018] stroke-[2.2] shrink-0" />
-                      <span>{durationStr}</span>
-                    </div>
-                  </div>
-
-                  {/* Arrival */}
-                  <div className="min-w-[65px] sm:min-w-[75px] text-right">
-                    <div className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-none">
-                      {bus.arrivalTime}
-                    </div>
-                    <div className="text-xs sm:text-sm text-slate-400 font-medium mt-1.5">
-                      {toCity === 'PUNE' ? 'Pune' : 'Nagar'}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Divider */}
-                <div className="border-t border-slate-100 my-4" />
-
-                {/* Bottom Row: Seat Count vs Person Counter & 'Select seats →' Button */}
-                <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap pt-1">
-                  <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-600 font-medium">
-                    <svg
-                      className="w-4 h-4 text-slate-400 shrink-0"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3" />
-                      <path d="M3 11v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2Z" />
-                      <path d="M5 18v2" />
-                      <path d="M19 18v2" />
-                    </svg>
-                    <span>{coachType}</span>
-                    <span className="text-slate-300 text-xs leading-none">•</span>
-                    <span className="font-bold text-slate-900">
-                      {bus.seatsLeft <= 0 ? 'Sold out' : `${bus.seatsLeft} seats left`}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 ml-auto">
                     <button
                       type="button"
                       onClick={() => handleSelectSeat(bus)}
                       disabled={disabled || isCurrentSelecting || bus.seatsLeft < passengerCount}
-                      className="bg-[#F8B018] hover:bg-[#E5A010] text-[#0B0F19] font-black text-xs sm:text-sm px-5 sm:px-6 py-2.5 rounded-none shadow-xs hover:shadow active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="bg-[#F8B018] hover:bg-[#E5A010] active:scale-95 text-[#0B0F19] font-black text-xs sm:text-[13px] px-5 sm:px-6 py-2.5 rounded-xl shadow-xs hover:shadow transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isCurrentSelecting ? (
                         <>
@@ -334,24 +372,29 @@ export function HomeAvailableBuses({
                         </>
                       ) : disabled ? (
                         <span>{bus.status === 'closed' ? 'Booking Closed' : 'Sold Out'}</span>
-                      ) : bus.seatsLeft < passengerCount ? (
-                        <span>
-                          Only {bus.seatsLeft} seat{bus.seatsLeft === 1 ? '' : 's'} left
-                        </span>
                       ) : (
                         <>
-                          <span>
-                            Select {passengerCount > 1 ? `${passengerCount} seats` : 'seats'}
-                          </span>
-                          <span className="text-sm font-semibold">→</span>
+                          <span>Select seats</span>
+                          <span className="text-sm font-bold">›</span>
                         </>
                       )}
                     </button>
                   </div>
-                </div>
-              </article>
-            )
-          })}
+                </article>
+              )
+            })}
+          </div>
+
+          {/* Right Arrow Button */}
+          <button
+            type="button"
+            onClick={scrollRight}
+            disabled={!canScrollRight}
+            className="absolute -right-2 sm:-right-3 md:-right-4 top-1/2 -translate-y-1/2 z-40 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-black/55 hover:bg-black/85 text-white border border-white/25 backdrop-blur-md flex items-center justify-center shadow-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-20 disabled:pointer-events-none"
+            aria-label="Next bus departures"
+          >
+            <ChevronRight size={22} strokeWidth={2.5} />
+          </button>
         </div>
       )}
     </div>

@@ -44,7 +44,7 @@ export default function Page() {
   const todayStr = useMemo(() => todayIST(), [])
   const tomorrowStr = useMemo(() => getNextDate(todayStr, 1), [todayStr])
 
-  // Search state for in-place available buses dropdown on the homepage
+  // Search state for in-place available buses on the homepage
   const [searchParams, setSearchParams] = useState<{
     route: 'AHM_PUN' | 'PUN_AHM'
     fromCity: 'AHILYANAGAR' | 'PUNE'
@@ -58,7 +58,7 @@ export default function Page() {
     toCity: 'PUNE',
     date: tomorrowStr,
     passengerCount: 1,
-    isSearched: false,
+    isSearched: true,
   })
 
   useEffect(() => {

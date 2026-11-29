@@ -165,15 +165,11 @@ export function UdayHeroSearchBar({
   return (
     <div className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8">
       {/* ------------------------------------------------------------- */}
-      {/* FLOATING WHITE SEARCH BAR CONTAINER                           */}
+      {/* PILL-SHAPED WHITE SEARCH BAR CONTAINER                        */}
       {/* ------------------------------------------------------------- */}
-      <div className="bg-white rounded-3xl sm:rounded-[2rem] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.22)] p-2.5 sm:p-3.5 md:p-4 border border-slate-100 relative z-30 font-sans">
-        {/* On xl (1280px+): 1 clean unified row.
-            On md to lg (768px-1279px): 2 clean rows (FROM/TO row + DATE/PAX/SEARCH row).
-            On sm/xs (< 768px): Stacked comfortably with zero text truncation.
-        */}
-        <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-2.5 sm:gap-3">
-          {/* GROUP 1: FROM + SWAP + TO */}
+      <div className="bg-white rounded-3xl xl:rounded-full shadow-[0_20px_50px_-12px_rgba(0,0,0,0.35)] p-2 sm:p-2.5 md:p-3 border border-white/60 relative z-30 font-sans">
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-2 sm:gap-2.5">
+          {/* GROUP 1: FROM + CIRCULAR SWAP + TO */}
           <div className="flex items-center gap-2 sm:gap-2.5 flex-1 w-full">
             {/* FIELD 1: FROM */}
             <div ref={fromRef} className="relative flex-1 min-w-0">
@@ -183,7 +179,7 @@ export function UdayHeroSearchBar({
                   setShowToDropdown(false)
                   setShowPaxDropdown(false)
                 }}
-                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
+                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl xl:rounded-full px-3.5 sm:px-4 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <MapPin className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.5} />
@@ -238,17 +234,17 @@ export function UdayHeroSearchBar({
               )}
             </div>
 
-            {/* SWAP BUTTON (YELLOW ROUNDED SQUARE) */}
+            {/* CIRCULAR SWAP BUTTON (GOLD OUTLINE PILL AS IN MOCKUP) */}
             <div className="flex justify-center shrink-0">
               <button
                 type="button"
                 onClick={handleSwap}
                 aria-label="Swap departure and destination"
-                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-90 text-[#0B0F19] flex items-center justify-center font-black shadow-xs shrink-0 cursor-pointer transition-transform duration-300 ${
+                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full border-2 border-[#F8B018] bg-white hover:bg-amber-50/80 active:scale-90 text-[#F8B018] flex items-center justify-center font-black shadow-xs shrink-0 cursor-pointer transition-transform duration-300 ${
                   isRotated ? 'rotate-180' : 'rotate-0'
                 }`}
               >
-                <ArrowLeftRight size={17} strokeWidth={2.8} />
+                <ArrowLeftRight size={16} strokeWidth={2.8} />
               </button>
             </div>
 
@@ -260,7 +256,7 @@ export function UdayHeroSearchBar({
                   setShowFromDropdown(false)
                   setShowPaxDropdown(false)
                 }}
-                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
+                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl xl:rounded-full px-3.5 sm:px-4 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <MapPin className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.5} />
@@ -316,13 +312,16 @@ export function UdayHeroSearchBar({
             </div>
           </div>
 
+          {/* DIVIDER 1 */}
+          <span className="hidden xl:block h-8 w-[1.5px] bg-slate-200/90 shrink-0" />
+
           {/* GROUP 2: TRAVEL DATE + PASSENGERS + SEARCH BUTTON */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 flex-1 xl:flex-initial w-full xl:w-auto">
             {/* FIELD 3: TRAVEL DATE */}
             <div className="relative flex-1 sm:min-w-[170px] xl:w-52">
               <div
                 onClick={() => setIsDatePickerOpen(true)}
-                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
+                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl xl:rounded-full px-3.5 sm:px-4 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <CalendarDays className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.4} />
@@ -339,6 +338,9 @@ export function UdayHeroSearchBar({
               </div>
             </div>
 
+            {/* DIVIDER 2 */}
+            <span className="hidden xl:block h-8 w-[1.5px] bg-slate-200/90 shrink-0" />
+
             {/* FIELD 4: PASSENGERS */}
             <div ref={paxRef} className="relative flex-1 sm:min-w-[155px] xl:w-48">
               <div
@@ -347,7 +349,7 @@ export function UdayHeroSearchBar({
                   setShowFromDropdown(false)
                   setShowToDropdown(false)
                 }}
-                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
+                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl xl:rounded-full px-3.5 sm:px-4 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Users className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.4} />
@@ -405,12 +407,12 @@ export function UdayHeroSearchBar({
               )}
             </div>
 
-            {/* ACTION BUTTON: SEARCH BUSES */}
+            {/* ACTION BUTTON: SEARCH BUSES (PILL BUTTON AS IN MOCKUP) */}
             <button
               type="button"
               onClick={handleSearch}
               disabled={isPending}
-              className="w-full sm:w-auto px-6 sm:px-8 h-[54px] sm:h-[58px] rounded-2xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-[#0B0F19] font-black text-xs sm:text-sm tracking-wider uppercase flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 shrink-0 cursor-pointer transition-all"
+              className="w-full sm:w-auto px-7 sm:px-8 h-[54px] sm:h-[58px] rounded-2xl xl:rounded-full bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-[#0B0F19] font-black text-xs sm:text-sm tracking-wider uppercase flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 shrink-0 cursor-pointer transition-all"
             >
               {isPending ? (
                 <>
