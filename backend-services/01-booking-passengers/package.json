@@ -1,0 +1,19 @@
+{
+  "name": "@uday-travels/booking-passengers-service",
+  "version": "1.0.0",
+  "description": "Uday Travels Booking, Passenger Lifecycle & Digital Pass PDF Generation Service",
+  "main": "app/api/bookings/route.ts",
+  "scripts": {
+    "dev": "next dev -p 3001",
+    "build": "next build",
+    "start": "next start -p 3001"
+  },
+  "dependencies": {
+    "@react-pdf/renderer": "^4.3.2",
+    "firebase": "^11.9.0",
+    "firebase-admin": "^13.4.0",
+    "lucide-react": "^1.16.0",
+    "qrcode": "^1.5.4",
+    "zod": "^3.25.1"
+  }
+}

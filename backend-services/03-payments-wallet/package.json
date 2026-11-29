@@ -1,0 +1,17 @@
+{
+  "name": "@uday-travels/payments-wallet-service",
+  "version": "1.0.0",
+  "description": "Uday Travels Payment Gateway, Razorpay Checkout & Uday Wallet Service",
+  "main": "app/api/create-order/route.ts",
+  "scripts": {
+    "dev": "next dev -p 3003",
+    "build": "next build",
+    "start": "next start -p 3003"
+  },
+  "dependencies": {
+    "firebase": "^11.9.0",
+    "firebase-admin": "^13.4.0",
+    "razorpay": "^2.9.6",
+    "zod": "^3.25.1"
+  }
+}

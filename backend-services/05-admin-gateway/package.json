@@ -1,0 +1,18 @@
+{
+  "name": "@uday-travels/admin-gateway-service",
+  "version": "1.0.0",
+  "description": "Uday Travels Admin Operations Console, Dispatch Manifest & Core API Gateway",
+  "main": "gateway/server.ts",
+  "scripts": {
+    "dev": "next dev -p 3005",
+    "gateway": "tsx gateway/server.ts",
+    "build": "next build",
+    "start": "next start -p 3005"
+  },
+  "dependencies": {
+    "@react-pdf/renderer": "^4.3.2",
+    "firebase": "^11.9.0",
+    "firebase-admin": "^13.4.0",
+    "zod": "^3.25.1"
+  }
+}

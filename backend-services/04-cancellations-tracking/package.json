@@ -1,0 +1,16 @@
+{
+  "name": "@uday-travels/cancellations-tracking-service",
+  "version": "1.0.0",
+  "description": "Uday Travels Ticket Cancellations, 25/75 Split Refund & Live Bus GPS Tracking Service",
+  "main": "app/api/tickets/[ticketNo]/cancel/route.ts",
+  "scripts": {
+    "dev": "next dev -p 3004",
+    "build": "next build",
+    "start": "next start -p 3004"
+  },
+  "dependencies": {
+    "firebase": "^11.9.0",
+    "firebase-admin": "^13.4.0",
+    "zod": "^3.25.1"
+  }
+}

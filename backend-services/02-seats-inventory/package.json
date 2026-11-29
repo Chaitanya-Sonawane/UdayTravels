@@ -1,0 +1,16 @@
+{
+  "name": "@uday-travels/seats-inventory-service",
+  "version": "1.0.0",
+  "description": "Uday Travels Real-time Seat Engine, Bus Inventory & Corridor Schedule Catalog",
+  "main": "app/api/availability/route.ts",
+  "scripts": {
+    "dev": "next dev -p 3002",
+    "build": "next build",
+    "start": "next start -p 3002"
+  },
+  "dependencies": {
+    "firebase": "^11.9.0",
+    "firebase-admin": "^13.4.0",
+    "zod": "^3.25.1"
+  }
+}
