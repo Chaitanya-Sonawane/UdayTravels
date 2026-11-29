@@ -126,8 +126,21 @@ export default function Page() {
           className="hero-image absolute inset-0 h-full w-full object-cover object-[75%_center] sm:object-[70%_center] md:object-center select-none"
         />
 
-        {/* 10% Black Fade Overlay */}
-        <div className="absolute inset-0 bg-black/10 pointer-events-none" />
+        {/* Subtle 5% to 7% Black Fade Overlay */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(to bottom, rgba(0, 0, 0, 0.07) 0%, rgba(0, 0, 0, 0.05) 50%, rgba(0, 0, 0, 0.07) 100%)',
+          }}
+        />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(to right, rgba(0, 0, 0, 0.06) 0%, rgba(0, 0, 0, 0.02) 60%, transparent 100%)',
+          }}
+        />
 
         {/* TOP NAVIGATION / NAVBAR */}
         <header className="home-header absolute inset-x-0 top-0 z-40 flex items-center justify-between px-4 sm:px-8 md:px-12 xl:px-16 py-3.5 sm:py-4.5">
