@@ -1,0 +1,9 @@
+# Vercel Ignore file to keep deployments fast and prevent upload timeouts
+*.zip
+*.tar.gz
+*.pdf
+screenshots/
+archive/
+.system_generated/
+frontend/
+.gemini/
