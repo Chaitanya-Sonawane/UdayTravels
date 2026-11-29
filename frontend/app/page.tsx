@@ -28,7 +28,8 @@ import DarkThemeStatsSection from '@/components/home/DarkThemeStatsSection'
 import UdayHeroSearchBar from '@/components/home/UdayHeroSearchBar'
 import HomeAvailableBuses from '@/components/home/HomeAvailableBuses'
 
-const heroImage = '/images/uday-travels-mainpage-bg.jpg'
+const heroImage =
+  'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
 
 export default function Page() {
   const router = useRouter()
@@ -43,7 +44,7 @@ export default function Page() {
   const todayStr = useMemo(() => todayIST(), [])
   const tomorrowStr = useMemo(() => getNextDate(todayStr, 1), [todayStr])
 
-  // Search state for in-place available buses on the homepage
+  // Search state for in-place available buses dropdown on the homepage
   const [searchParams, setSearchParams] = useState<{
     route: 'AHM_PUN' | 'PUN_AHM'
     fromCity: 'AHILYANAGAR' | 'PUNE'
@@ -57,7 +58,7 @@ export default function Page() {
     toCity: 'PUNE',
     date: tomorrowStr,
     passengerCount: 1,
-    isSearched: true,
+    isSearched: false,
   })
 
   useEffect(() => {
@@ -122,8 +123,12 @@ export default function Page() {
         <img
           src={heroImage}
           alt="Purple luxury coach travelling along highway between Pune and Ahilyanagar"
-          className="hero-image absolute inset-0 h-full w-full object-cover object-center select-none"
+          className="hero-image absolute inset-0 h-full w-full object-cover object-[75%_center] sm:object-[70%_center] md:object-center select-none"
         />
+
+        {/* Ambient Dark Gradient Vignette for Readability */}
+        <div className="absolute inset-0 bg-gradient-to-b from-black/85 via-black/45 to-black/85 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/35 to-transparent pointer-events-none" />
 
         {/* TOP NAVIGATION / NAVBAR */}
         <header className="home-header absolute inset-x-0 top-0 z-40 flex items-center justify-between px-4 sm:px-8 md:px-12 xl:px-16 py-3.5 sm:py-4.5">
@@ -469,7 +474,7 @@ export default function Page() {
         )}
 
         {/* HERO CONTENT: HEADING + SEARCH BAR + AVAILABLE BUS CARDS */}
-        <div className="relative z-30 pt-20 sm:pt-24 md:pt-28 pb-8 sm:pb-12 flex-1 flex flex-col justify-center space-y-4 sm:space-y-5">
+        <div className="relative z-30 pt-24 sm:pt-28 md:pt-32 pb-12 sm:pb-16 flex-1 flex flex-col justify-center space-y-6 sm:space-y-8">
           {/* HEADING (LEFT SIDE) */}
           <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-8 md:px-12 xl:px-16">
             <div className="w-full max-w-lg lg:max-w-xl">

@@ -163,14 +163,18 @@ export function UdayHeroSearchBar({
   const formattedDate = formatMockupDate(selectedDate)
 
   return (
-    <div className="w-full max-w-[1160px] mx-auto px-3 sm:px-6 lg:px-8">
+    <div className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8">
       {/* ------------------------------------------------------------- */}
-      {/* PILL-SHAPED WHITE SEARCH BAR CONTAINER (SLEEK COMPACT)        */}
+      {/* FLOATING WHITE SEARCH BAR CONTAINER                           */}
       {/* ------------------------------------------------------------- */}
-      <div className="bg-white rounded-3xl xl:rounded-full shadow-[0_16px_40px_-10px_rgba(0,0,0,0.35)] p-1.5 sm:p-2 border border-white/60 relative z-30 font-sans">
-        <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-1.5 sm:gap-2">
-          {/* GROUP 1: FROM + CIRCULAR SWAP + TO */}
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-1 w-full">
+      <div className="bg-white rounded-3xl sm:rounded-[2rem] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.22)] p-2.5 sm:p-3.5 md:p-4 border border-slate-100 relative z-30 font-sans">
+        {/* On xl (1280px+): 1 clean unified row.
+            On md to lg (768px-1279px): 2 clean rows (FROM/TO row + DATE/PAX/SEARCH row).
+            On sm/xs (< 768px): Stacked comfortably with zero text truncation.
+        */}
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-center gap-2.5 sm:gap-3">
+          {/* GROUP 1: FROM + SWAP + TO */}
+          <div className="flex items-center gap-2 sm:gap-2.5 flex-1 w-full">
             {/* FIELD 1: FROM */}
             <div ref={fromRef} className="relative flex-1 min-w-0">
               <div
@@ -179,20 +183,20 @@ export function UdayHeroSearchBar({
                   setShowToDropdown(false)
                   setShowPaxDropdown(false)
                 }}
-                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl xl:rounded-full px-3 sm:px-3.5 py-1.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[44px] sm:h-[48px]"
+                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <MapPin className="text-[#F8B018] shrink-0" size={17} strokeWidth={2.5} />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <MapPin className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.5} />
                   <div className="text-left min-w-0">
-                    <span className="text-[9px] sm:text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
+                    <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
                       FROM
                     </span>
-                    <span className="text-xs sm:text-[13px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
+                    <span className="text-xs sm:text-[13px] xl:text-[14px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
                       {fromCity}
                     </span>
                   </div>
                 </div>
-                <ChevronDown size={14} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
+                <ChevronDown size={15} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
               </div>
 
               {/* From Dropdown */}
@@ -234,17 +238,17 @@ export function UdayHeroSearchBar({
               )}
             </div>
 
-            {/* CIRCULAR SWAP BUTTON (COMPACT GOLD OUTLINE) */}
+            {/* SWAP BUTTON (YELLOW ROUNDED SQUARE) */}
             <div className="flex justify-center shrink-0">
               <button
                 type="button"
                 onClick={handleSwap}
                 aria-label="Swap departure and destination"
-                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 border-[#F8B018] bg-white hover:bg-amber-50/80 active:scale-90 text-[#F8B018] flex items-center justify-center font-black shadow-xs shrink-0 cursor-pointer transition-transform duration-300 ${
+                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-90 text-[#0B0F19] flex items-center justify-center font-black shadow-xs shrink-0 cursor-pointer transition-transform duration-300 ${
                   isRotated ? 'rotate-180' : 'rotate-0'
                 }`}
               >
-                <ArrowLeftRight size={14} strokeWidth={2.6} />
+                <ArrowLeftRight size={17} strokeWidth={2.8} />
               </button>
             </div>
 
@@ -256,20 +260,20 @@ export function UdayHeroSearchBar({
                   setShowFromDropdown(false)
                   setShowPaxDropdown(false)
                 }}
-                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl xl:rounded-full px-3 sm:px-3.5 py-1.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[44px] sm:h-[48px]"
+                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <MapPin className="text-[#F8B018] shrink-0" size={17} strokeWidth={2.5} />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <MapPin className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.5} />
                   <div className="text-left min-w-0">
-                    <span className="text-[9px] sm:text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
+                    <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
                       TO
                     </span>
-                    <span className="text-xs sm:text-[13px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
+                    <span className="text-xs sm:text-[13px] xl:text-[14px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
                       {toCity}
                     </span>
                   </div>
                 </div>
-                <ChevronDown size={14} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
+                <ChevronDown size={15} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
               </div>
 
               {/* To Dropdown */}
@@ -312,57 +316,51 @@ export function UdayHeroSearchBar({
             </div>
           </div>
 
-          {/* DIVIDER 1 */}
-          <span className="hidden xl:block h-6 w-[1.5px] bg-slate-200/90 shrink-0" />
-
           {/* GROUP 2: TRAVEL DATE + PASSENGERS + SEARCH BUTTON */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 flex-1 xl:flex-initial w-full xl:w-auto">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-2.5 flex-1 xl:flex-initial w-full xl:w-auto">
             {/* FIELD 3: TRAVEL DATE */}
-            <div className="relative flex-1 sm:min-w-[150px] xl:w-44">
+            <div className="relative flex-1 sm:min-w-[170px] xl:w-52">
               <div
                 onClick={() => setIsDatePickerOpen(true)}
-                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl xl:rounded-full px-3 sm:px-3.5 py-1.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[44px] sm:h-[48px]"
+                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <CalendarDays className="text-[#F8B018] shrink-0" size={17} strokeWidth={2.4} />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CalendarDays className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.4} />
                   <div className="text-left min-w-0">
-                    <span className="text-[9px] sm:text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
+                    <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
                       TRAVEL DATE
                     </span>
-                    <span className="text-xs sm:text-[13px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
+                    <span className="text-xs sm:text-[13px] xl:text-[14px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
                       {formattedDate}
                     </span>
                   </div>
                 </div>
-                <ChevronDown size={14} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
+                <ChevronDown size={15} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
               </div>
             </div>
 
-            {/* DIVIDER 2 */}
-            <span className="hidden xl:block h-6 w-[1.5px] bg-slate-200/90 shrink-0" />
-
             {/* FIELD 4: PASSENGERS */}
-            <div ref={paxRef} className="relative flex-1 sm:min-w-[140px] xl:w-40">
+            <div ref={paxRef} className="relative flex-1 sm:min-w-[155px] xl:w-48">
               <div
                 onClick={() => {
                   setShowPaxDropdown((v) => !v)
                   setShowFromDropdown(false)
                   setShowToDropdown(false)
                 }}
-                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl xl:rounded-full px-3 sm:px-3.5 py-1.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[44px] sm:h-[48px]"
+                className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-3.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[54px] sm:h-[58px]"
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Users className="text-[#F8B018] shrink-0" size={17} strokeWidth={2.4} />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Users className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.4} />
                   <div className="text-left min-w-0">
-                    <span className="text-[9px] sm:text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
+                    <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
                       PASSENGERS
                     </span>
-                    <span className="text-xs sm:text-[13px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
+                    <span className="text-xs sm:text-[13px] xl:text-[14px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
                       {passengerCount} {passengerCount === 1 ? 'Passenger' : 'Passengers'}
                     </span>
                   </div>
                 </div>
-                <ChevronDown size={14} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
+                <ChevronDown size={15} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
               </div>
 
               {/* Passenger Dropdown */}
@@ -407,21 +405,21 @@ export function UdayHeroSearchBar({
               )}
             </div>
 
-            {/* ACTION BUTTON: SEARCH BUSES (SLEEK PILL BUTTON AS IN MOCKUP) */}
+            {/* ACTION BUTTON: SEARCH BUSES */}
             <button
               type="button"
               onClick={handleSearch}
               disabled={isPending}
-              className="w-full sm:w-auto px-5 sm:px-6 h-[44px] sm:h-[48px] rounded-2xl xl:rounded-full bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-[#0B0F19] font-black text-xs tracking-wider uppercase flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20 shrink-0 cursor-pointer transition-all"
+              className="w-full sm:w-auto px-6 sm:px-8 h-[54px] sm:h-[58px] rounded-2xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-[#0B0F19] font-black text-xs sm:text-sm tracking-wider uppercase flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 shrink-0 cursor-pointer transition-all"
             >
               {isPending ? (
                 <>
-                  <Loader2 size={16} className="animate-spin text-[#0B0F19]" />
+                  <Loader2 size={18} className="animate-spin text-[#0B0F19]" />
                   <span>SEARCHING...</span>
                 </>
               ) : (
                 <>
-                  <Search size={16} strokeWidth={2.8} className="text-[#0B0F19]" />
+                  <Search size={18} strokeWidth={3} className="text-[#0B0F19]" />
                   <span className="whitespace-nowrap">SEARCH BUSES</span>
                 </>
               )}
