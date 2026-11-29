@@ -24,7 +24,6 @@ import { User } from 'firebase/auth'
 import BlackThemeFooter from '@/components/footer/BlackThemeFooter'
 import AlternatingInfoSection from '@/components/home/AlternatingInfoSection'
 import DarkThemeStatsSection from '@/components/home/DarkThemeStatsSection'
-import RedBusOffersSection from '@/components/home/RedBusOffersSection'
 import UdayHeroSearchBar from '@/components/home/UdayHeroSearchBar'
 
 const heroImage =
@@ -455,11 +454,6 @@ export default function Page() {
       <section className="relative z-30 -mt-16 sm:-mt-20 md:-mt-24 lg:-mt-28 mb-12 sm:mb-16">
         <UdayHeroSearchBar />
       </section>
-
-      {/* ------------------------------------------------------------- */}
-      {/* REDBUS STYLE OFFERS FOR YOU & COMMUTER PASSES                */}
-      {/* ------------------------------------------------------------- */}
-      <RedBusOffersSection />
 
       {/* ------------------------------------------------------------- */}
       {/* DARK THEME STATS SECTION - Live Network Metrics              */}
