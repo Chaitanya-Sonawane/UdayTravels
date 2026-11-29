@@ -37,7 +37,7 @@ import BlackThemeFooter from '@/components/footer/BlackThemeFooter'
 import NavDrawer from '@/components/navigation/NavDrawer'
 import AlternatingInfoSection from '@/components/home/AlternatingInfoSection'
 import DarkThemeStatsSection from '@/components/home/DarkThemeStatsSection'
-import RedBusSearchBar from '@/components/home/RedBusSearchBar'
+import HomeHeroSearchBar from '@/components/home/HomeHeroSearchBar'
 import RedBusOffersSection from '@/components/home/RedBusOffersSection'
 
 const heroImage = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
@@ -117,7 +117,8 @@ export default function Page() {
         <img src={heroImage} alt="Purple coach travelling along a mountain highway" className="hero-image absolute inset-0 h-full w-full object-cover object-center" />
         <div className="hero-black-fade absolute inset-0 bg-black/40" />
         <header className="home-header absolute inset-x-0 top-0 z-[60] flex items-center justify-between px-5 py-5 md:px-10 xl:px-16">
-          <Link href="/" className="flex items-center gap-2.5 text-white no-underline group" aria-label="Uday Travels Home">
+          {/* Brand Logo matching Mockup */}
+          <Link href="/" className="flex items-center gap-2.5 text-white no-underline group shrink-0" aria-label="Uday Travels Home">
             <span
               className="brand-logo-mark w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-xs sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
               style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
@@ -129,15 +130,49 @@ export default function Page() {
             </span>
           </Link>
 
-          {/* Navigation Menu Trigger (Clean Hamburger Symbol) */}
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            className="flex items-center justify-center p-2 text-white hover:text-[#F8B018] bg-transparent border-0 cursor-pointer transition-colors shadow-none"
-            aria-label="Open navigation menu"
-          >
-            <Menu size={28} className="text-white hover:text-[#F8B018] stroke-[2.5] transition-colors" />
-          </button>
+          {/* Desktop Navigation Links matching Mockup */}
+          <nav className="hidden lg:flex items-center gap-7 xl:gap-8 text-xs font-black uppercase tracking-wider text-white/90">
+            <Link
+              href="/"
+              className="text-white pb-1 border-b-2 border-[#F8B018] hover:text-[#F8B018] transition-colors"
+            >
+              HOME
+            </Link>
+            <Link href="/about" className="hover:text-[#F8B018] transition-colors">
+              ABOUT US
+            </Link>
+            <Link href="/policies" className="hover:text-[#F8B018] transition-colors">
+              TRAVEL POLICY
+            </Link>
+            <Link href="/contact" className="hover:text-[#F8B018] transition-colors">
+              CONTACT
+            </Link>
+          </nav>
+
+          {/* Right Area: Login/Signup Pill Button + Menu Trigger matching Mockup */}
+          <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+            <div className="hidden lg:block h-4 w-px bg-white/20" />
+
+            <Link
+              href="/account"
+              className="hidden sm:inline-flex items-center gap-2 px-4 sm:px-5 py-2 rounded-full border border-white/60 hover:border-[#F8B018] hover:text-[#F8B018] text-white text-xs font-black uppercase tracking-wider transition-all"
+            >
+              <UserRound size={14} className="stroke-[2.5]" />
+              <span>
+                {currentUser && !currentUser.isAnonymous ? (userName || 'ACCOUNT') : 'LOGIN / SIGN UP'}
+              </span>
+            </Link>
+
+            {/* Navigation Menu Trigger (Clean Hamburger Symbol) */}
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="flex items-center justify-center p-2 text-white hover:text-[#F8B018] bg-transparent border-0 cursor-pointer transition-colors shadow-none"
+              aria-label="Open navigation menu"
+            >
+              <Menu size={28} className="text-white hover:text-[#F8B018] stroke-[2.5] transition-colors" />
+            </button>
+          </div>
         </header>
 
         {/* Navigation Drawer matching User's Mockup in Yellow & Black Theme */}
@@ -380,61 +415,33 @@ export default function Page() {
 
         <div className="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-[#0B0F19] to-transparent" />
 
-        <div className="hero-content relative mx-auto flex min-h-[820px] max-w-[1440px] items-end px-5 pb-14 pt-32 md:px-10 md:pb-20 md:pt-40 xl:min-h-[980px] xl:px-16">
-          <div className="grid w-full grid-cols-1 gap-12 lg:grid-cols-12 lg:items-end">
-            <div className="lg:col-span-8">
-              <p className="mb-7 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#FF9D00]"><span className="h-px w-9 bg-[#FF9D00]" /> Pune → Ahilyanagar</p>
-              <h1 className="hero-title max-w-5xl font-chakra font-black text-[clamp(4.2rem,10.2vw,10.5rem)] uppercase leading-[.84] tracking-[-.03em]">
-                <span className="hero-title-inner">
-                  MAKE THE<br /><span className="text-[#FF9D00]">ROAD</span><br /><span className="text-[#FF9D00]">YOURS.</span>
-                </span>
-              </h1>
-              <p className="mt-8 max-w-md text-base leading-7 text-white/70 md:text-lg">Thoughtfully timed, quietly comfortable, always moving.</p>
-              <a
-                href={findJourneyHref}
-                onClick={handleFindJourney}
-                suppressHydrationWarning
-                className="relative z-20 mt-10 inline-flex h-16 items-center gap-7 rounded-none bg-[#FF9D00] hover:bg-[#FFAE26] px-8 text-base sm:text-lg font-black uppercase tracking-wider text-[#0B0F19] shadow-[0_12px_36px_rgba(255,157,0,0.35)] transition-all hover:-translate-y-1 hover:shadow-[0_16px_40px_rgba(255,157,0,0.45)] active:scale-[0.98] cursor-pointer"
-                style={{ fontFamily: "'Chakra Petch', sans-serif" }}
-              >
-                {isPending ? (
-                  <>
-                    <Loader2 size={22} className="animate-spin text-[#0B0F19]" />
-                    <span>Loading journey...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Find your journey</span>
-                    <ArrowUpRight size={22} className="stroke-[3]" />
-                  </>
-                )}
-              </a>
+        <div className="hero-content relative mx-auto flex min-h-[750px] max-w-[1440px] items-end px-5 pb-16 pt-28 md:px-10 md:pb-24 md:pt-36 xl:min-h-[820px] xl:px-16">
+          <div className="w-full max-w-4xl">
+            {/* Route Accent Subtitle matching Mockup */}
+            <div className="mb-4 sm:mb-6 flex items-center gap-3 text-xs sm:text-sm font-extrabold uppercase tracking-[0.2em] text-[#F8B018]">
+              <span className="h-[2px] w-8 sm:w-12 bg-[#F8B018]" />
+              <span>PUNE ⇄ AHILYANAGAR</span>
+              <span className="h-[2px] w-8 sm:w-12 bg-[#F8B018]" />
             </div>
 
-            <div className="hidden lg:col-span-4 lg:flex flex-col justify-end items-end text-right border-l border-white/10 pl-8 pb-3">
-              <div className="space-y-4">
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 block">Next departure</span>
-                  <div className="font-mono text-2xl font-black text-white mt-0.5">
-                    06:40 <span className="text-xs font-normal text-white/60">AM</span>
-                  </div>
-                </div>
-                <div className="pt-3 border-t border-white/10">
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 block">Travel time</span>
-                  <div className="text-xs text-white/80 mt-0.5 font-medium">
-                    02h 45m <span className="text-white/40">/</span> <span className="text-white/60 text-[11px]">via NH60</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* Main Headline matching Mockup with exact typography */}
+            <h1 className="hero-title font-chakra font-black text-[clamp(3.8rem,9.5vw,9.2rem)] uppercase leading-[0.88] tracking-[-0.03em] mb-6">
+              <span className="hero-title-inner text-white block">
+                MAKE THE<br />
+                <span className="text-[#F8B018]">ROAD YOURS.</span>
+              </span>
+            </h1>
+
+            <p className="max-w-xl text-sm sm:text-base leading-relaxed text-white/80 font-sans font-medium">
+              Daily premium intercity coaches between Ahilyanagar and Pune with pushback comfort, verified safety, and transparent flat fares.
+            </p>
           </div>
         </div>
-        <div className="absolute bottom-8 right-5 hidden items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-white/50 md:flex xl:right-16"><CircleHelp size={14} /> Need a hand?</div>
       </section>
 
-      {/* REDBUS STYLE FLOATING MULTI-COLUMN SEARCH BAR */}
-      <section className="relative z-30 -mt-10 sm:-mt-14 mb-12">
-        <RedBusSearchBar />
+      {/* FLOATING MULTI-COLUMN SEARCH BAR & 5 PASTEL FEATURE CARDS MATCHING MOCKUP */}
+      <section className="relative z-30 -mt-16 sm:-mt-24 mb-14">
+        <HomeHeroSearchBar />
       </section>
 
       {/* REDBUS STYLE OFFERS FOR YOU & COMMUTER PASSES */}
