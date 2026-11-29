@@ -28,7 +28,7 @@ import DarkThemeStatsSection from '@/components/home/DarkThemeStatsSection'
 import UdayHeroSearchBar from '@/components/home/UdayHeroSearchBar'
 import HomeAvailableBuses from '@/components/home/HomeAvailableBuses'
 
-const heroImage = '/images/uday-travels-twilight-hero.jpg'
+const heroImage = '/images/uday-travels-mainpage-bg.jpg'
 
 export default function Page() {
   const router = useRouter()
@@ -122,7 +122,7 @@ export default function Page() {
         <img
           src={heroImage}
           alt="Purple luxury coach travelling along highway between Pune and Ahilyanagar"
-          className="hero-image absolute inset-0 h-full w-full object-cover object-[75%_center] sm:object-[70%_center] md:object-center select-none"
+          className="hero-image absolute inset-0 h-full w-full object-cover object-center select-none"
         />
 
         {/* TOP NAVIGATION / NAVBAR */}
