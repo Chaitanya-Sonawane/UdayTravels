@@ -26,7 +26,7 @@ import { todayIST, weekdayLabel } from '@/lib/time/ist'
 import { TripAvailabilityItem, AvailabilityResponse } from '@/lib/schema/availability'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { useBookingStore } from '@/lib/booking-store'
-import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
+import { subscribeToAuth, signOutUser, fetchCurrentProfile, isUserLoggedIn } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
 import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { ThemedDatePickerModal } from '@/components/ui/ThemedDatePickerModal'
@@ -308,6 +308,7 @@ function AvailabilityContent() {
                       index={idx}
                       passengerCount={passengerCount}
                       isWomenBooking={isWomenBooking}
+                      currentUser={currentUser}
                     />
                   ))}
                 </div>
@@ -655,6 +656,7 @@ function BusCard({
   index = 0,
   passengerCount = 1,
   isWomenBooking = false,
+  currentUser = null,
 }: {
   bus: TripAvailabilityItem
   route: UserRoute
@@ -662,6 +664,7 @@ function BusCard({
   index?: number
   passengerCount?: number
   isWomenBooking?: boolean
+  currentUser?: User | null
 }) {
   const router = useRouter()
   const [selecting, setSelecting] = useState(false)
@@ -676,7 +679,6 @@ function BusCard({
   const toCity = route === 'AHM_PUN' ? 'Pune' : 'Nagar'
 
   const durationStr = bus.duration || '02h 45m'
-  const coachType = bus.coachLabel?.includes('2+2') ? '2+2 seater' : '3+2 seater'
   const isAvailable = !disabled && bus.seatsLeft > 0
 
   const select = () => {
@@ -695,13 +697,20 @@ function BusCard({
       fare: bus.fare,
     })
     useBookingStore.getState().setPassengerCount(passengerCount)
-    router.push(
-      `/passengers?busId=${bus.tripId}&tripId=${bus.tripId}&date=${date}&route=${route}&busName=${encodeURIComponent(
-        formattedTitle
-      )}&busNumber=${encodeURIComponent(busNumberDisplay)}&departure=${encodeURIComponent(bus.departureTime)}&arrival=${encodeURIComponent(
-        bus.arrivalTime
-      )}&fare=${bus.fare}&count=${passengerCount}&step=details${isWomenBooking ? '&women=true' : ''}`
-    )
+
+    const passengerUrl = `/passengers?busId=${bus.tripId}&tripId=${bus.tripId}&date=${date}&route=${route}&busName=${encodeURIComponent(
+      formattedTitle
+    )}&busNumber=${encodeURIComponent(busNumberDisplay)}&departure=${encodeURIComponent(bus.departureTime)}&arrival=${encodeURIComponent(
+      bus.arrivalTime
+    )}&fare=${bus.fare}&count=${passengerCount}&step=details${isWomenBooking ? '&women=true' : ''}`
+
+    // Check if the Account is logged in: if not, redirect to login page; otherwise proceed to passenger page
+    const loggedIn = isUserLoggedIn(currentUser)
+    if (!loggedIn) {
+      router.push(`/login?redirect=${encodeURIComponent(passengerUrl)}`)
+    } else {
+      router.push(passengerUrl)
+    }
   }
 
   return (
@@ -793,8 +802,6 @@ function BusCard({
             <path d="M5 18v2" />
             <path d="M19 18v2" />
           </svg>
-          <span>{coachType}</span>
-          <span className="text-slate-300 text-xs leading-none">•</span>
           <span className="font-bold text-slate-900">
             {bus.seatsLeft <= 0 ? 'Sold out' : `${bus.seatsLeft} seats left`}
           </span>
