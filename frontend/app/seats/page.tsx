@@ -1467,21 +1467,12 @@ export default function SeatsPage() {
             </div>
           </div>
 
-          {/* Prominent Dark Bus Registration Pill matching PDF */}
-          <div className="bg-[#0F172A] text-center py-3.5 px-6 rounded-2xl shadow-md mb-4 max-w-[380px] mx-auto">
-            <div className="text-2xl sm:text-3xl font-black text-[#FACC15] tracking-wider font-mono">
-              {busTemplate.busNumber}
+          {loadingPublicMap && (
+            <div className="flex items-center justify-center gap-1.5 text-xs text-amber-600 font-bold mb-3">
+              <Loader2 size={12} className="animate-spin text-amber-600" />
+              <span>Syncing live seat map...</span>
             </div>
-            <div className="text-xs sm:text-sm font-semibold text-white/90 mt-0.5">
-              {`${busTemplate.capacity} seats`}
-            </div>
-            {loadingPublicMap && (
-              <div className="flex items-center justify-center gap-1.5 text-[10px] text-[#F8B018] font-bold mt-1">
-                <Loader2 size={11} className="animate-spin text-[#F8B018]" />
-                <span>Syncing live seat map...</span>
-              </div>
-            )}
-          </div>
+          )}
 
           {/* Coach Cabin Container matching PDF structure */}
           <div className="flow-bus-shell flow-seat-map" role="group" aria-label="Choose bus seats">
