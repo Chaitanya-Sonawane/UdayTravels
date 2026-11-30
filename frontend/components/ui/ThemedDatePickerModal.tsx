@@ -256,6 +256,14 @@ export function ThemedDatePickerModal({
     const d = parseYYYYMMDD(val)
     setViewYear(d.getFullYear())
     setViewMonth(d.getMonth())
+    onSelectDate(val)
+    onClose()
+  }
+
+  const handleSelectDate = (dateStr: string) => {
+    setDraftDate(dateStr)
+    onSelectDate(dateStr)
+    onClose()
   }
 
   const handleConfirm = useCallback(() => {
@@ -272,15 +280,15 @@ export function ThemedDatePickerModal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-y-auto"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-sm sm:max-w-md bg-white rounded-3xl border border-amber-200/80 shadow-2xl shadow-amber-950/20 overflow-hidden animate-in zoom-in-95 duration-200 text-gray-900 select-none"
+        className="relative w-full max-w-[360px] sm:max-w-[400px] my-auto bg-white rounded-3xl border border-amber-200/80 shadow-2xl shadow-amber-950/20 overflow-hidden animate-in zoom-in-95 duration-200 text-gray-900 select-none flex flex-col max-h-[calc(100vh-2rem)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header with Webapp Gold Accent Ribbon */}
-        <div className="bg-gradient-to-r from-amber-500 via-[#F8B018] to-amber-400 px-5 py-4 text-[#0B0F19] relative">
+        <div className="bg-gradient-to-r from-amber-500 via-[#F8B018] to-amber-400 px-4 py-3 sm:px-5 sm:py-3.5 text-[#0B0F19] relative shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="w-8 h-8 rounded-xl bg-[#0B0F19] text-[#F8B018] font-black flex items-center justify-center text-xs tracking-wider shadow-sm">
@@ -306,7 +314,7 @@ export function ThemedDatePickerModal({
           </div>
 
           {/* Quick Date Shortcuts (Chips) */}
-          <div className="flex items-center gap-1.5 mt-3 pt-3 border-t border-amber-600/20 overflow-x-auto pb-0.5 scrollbar-none">
+          <div className="flex items-center gap-1.5 mt-2.5 pt-2.5 border-t border-amber-600/20 overflow-x-auto pb-0.5 scrollbar-none">
             <button
               type="button"
               onClick={() => handleSelectChip(todayStr)}
@@ -355,9 +363,9 @@ export function ThemedDatePickerModal({
         </div>
 
         {/* Calendar Body */}
-        <div className="p-4 sm:p-5">
+        <div className="px-4 py-3 sm:px-5 sm:py-3.5 overflow-y-auto flex-1">
           {/* Month / Year Navigator */}
-          <div className="flex items-center justify-between mb-4 px-1">
+          <div className="flex items-center justify-between mb-2.5 px-1">
             <h4 className="font-extrabold text-base sm:text-lg text-gray-950 flex items-center gap-1.5">
               <span>{MONTH_NAMES[viewMonth]}</span>
               <span className="text-amber-600 font-black">{viewYear}</span>
@@ -385,11 +393,11 @@ export function ThemedDatePickerModal({
           </div>
 
           {/* Weekday Row */}
-          <div className="grid grid-cols-7 gap-1 text-center mb-2">
+          <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
             {WEEKDAY_NAMES.map((w, idx) => (
               <span
                 key={w}
-                className={`text-[11px] font-black uppercase tracking-wider py-1 ${
+                className={`text-[11px] font-black uppercase tracking-wider py-0.5 ${
                   idx === 0 ? 'text-amber-600' : 'text-gray-500'
                 }`}
               >
@@ -399,7 +407,7 @@ export function ThemedDatePickerModal({
           </div>
 
           {/* Calendar 7-Column Days Grid */}
-          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
             {calendarDays.map((cell, idx) => {
               if (!cell.isCurrentMonth) {
                 return (
@@ -419,7 +427,8 @@ export function ThemedDatePickerModal({
                   key={cell.dateStr}
                   type="button"
                   disabled={cell.isDisabled}
-                  onClick={() => setDraftDate(cell.dateStr)}
+                  onClick={() => handleSelectDate(cell.dateStr)}
+                  aria-label={formatDisplayDate(cell.dateStr)}
                   className={`aspect-square rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm flex flex-col items-center justify-center transition-all relative cursor-pointer ${
                     isDraft
                       ? 'bg-[#F8B018] text-[#0B0F19] shadow-md shadow-[#F8B018]/30 scale-105 font-black ring-2 ring-[#0B0F19]'
@@ -427,16 +436,15 @@ export function ThemedDatePickerModal({
                       ? 'text-gray-300 bg-gray-50 cursor-not-allowed line-through opacity-60'
                       : 'text-gray-800 hover:bg-amber-100/70 hover:text-amber-950 bg-white border border-gray-100 hover:border-amber-300'
                   }`}
-                  title={formatDisplayDate(cell.dateStr)}
                 >
-                  <span>{cell.dayNum}</span>
+                  <span className={cell.isToday && isDraft ? 'mb-2' : ''}>{cell.dayNum}</span>
 
-                  {/* Tiny Today Indicator Dot */}
+                  {/* Tiny Today Indicator Dot positioned absolutely so it never shifts day numbers */}
                   {cell.isToday && !isDraft && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#F8B018] mt-0.5 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#F8B018] absolute bottom-1 left-1/2 -translate-x-1/2 animate-pulse" />
                   )}
                   {cell.isToday && isDraft && (
-                    <span className="text-[8px] font-black uppercase tracking-tighter leading-none mt-0.5 opacity-90">
+                    <span className="text-[7.5px] font-black uppercase tracking-tighter leading-none absolute bottom-1 left-1/2 -translate-x-1/2 opacity-90">
                       Today
                     </span>
                   )}
@@ -446,9 +454,9 @@ export function ThemedDatePickerModal({
           </div>
 
           {/* Service Guarantee Banner */}
-          <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-600 px-1">
+          <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-600 px-1">
             <span className="flex items-center gap-1.5 text-emerald-700 font-bold">
-              <Check size={14} className="text-emerald-600 stroke-[2.5]" /> Flat ₹200 / Seat
+              <Check size={13} className="text-emerald-600 stroke-[2.5]" /> Flat ₹200 / Seat
             </span>
             <span className="text-[11px] font-semibold text-gray-500">
               NH60 Highway Express
@@ -457,9 +465,9 @@ export function ThemedDatePickerModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="bg-gray-50 border-t border-gray-200/80 px-4 py-3.5 sm:px-5 flex items-center justify-between gap-3">
+        <div className="bg-gray-50 border-t border-gray-200/80 px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3 shrink-0">
           <div className="flex flex-col text-left">
-            <span className="text-[10px] uppercase font-bold text-gray-500 tracking-wider">
+            <span className="text-[9px] sm:text-[10px] uppercase font-bold text-gray-500 tracking-wider">
               Selected Travel Date
             </span>
             <strong className="text-xs sm:text-sm font-black text-gray-950">
@@ -471,17 +479,17 @@ export function ThemedDatePickerModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold text-gray-600 hover:text-gray-900 hover:bg-gray-200 transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-xl text-xs font-bold text-gray-600 hover:text-gray-900 hover:bg-gray-200 transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleConfirm}
-              className="px-5 py-2.5 rounded-xl bg-[#F8B018] hover:bg-[#ffb020] text-[#0B0F19] text-xs font-black shadow-md shadow-[#F8B018]/25 transition-all transform active:scale-95 cursor-pointer flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-[#F8B018] hover:bg-[#ffb020] text-[#0B0F19] text-xs font-black shadow-md shadow-[#F8B018]/25 transition-all transform active:scale-95 cursor-pointer flex items-center gap-1.5"
             >
               <Check size={14} strokeWidth={3} />
-              <span>Confirm Date</span>
+              <span>Confirm</span>
             </button>
           </div>
         </div>
