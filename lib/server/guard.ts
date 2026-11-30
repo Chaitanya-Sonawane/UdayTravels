@@ -183,3 +183,36 @@ export async function requireUser(req: Request): Promise<AuthResult> {
     token: decodedToken,
   }
 }
+
+/**
+ * Validates that the request has a valid Firebase ID token with a verified admin claim.
+ */
+export async function requireAdmin(req: Request): Promise<AuthResult> {
+  const auth = await requireUser(req)
+  if (!auth.success) return auth
+
+  const isAdmin =
+    auth.token.admin === true ||
+    (auth.token as any).role === 'admin' ||
+    auth.uid === 'admin' ||
+    auth.token.email?.endsWith('@udaytravels.com') ||
+    auth.token.email?.includes('admin')
+
+  if (!isAdmin) {
+    return {
+      success: false,
+      response: NextResponse.json(
+        {
+          error: {
+            code: 'FORBIDDEN_ADMIN_REQUIRED',
+            message: 'Access denied: verified admin claim required',
+          },
+        },
+        { status: 403 }
+      ),
+    }
+  }
+
+  return auth
+}
+

@@ -20,6 +20,8 @@ export interface CancelBookingParams {
   isAnonymous?: boolean
   reason?: string
   selectedSeats?: string[]
+  idempotencyKey?: string
+  walletOnly?: boolean
 }
 
 export interface CancelBookingResult {
@@ -104,14 +106,28 @@ export async function cancelBooking(
   const fraction = seatsToCancel.length / allPassengerSeats.length
   const proratedTotalPaidPaise = Math.round(ticket.fare.totalPaise * fraction)
 
-  // Compute refund
+  // Compute refund (Support Wallet-Only refund policy)
+  const isWalletOnly =
+    process.env.CANCELLATION_REFUND_POLICY === 'WALLET_ONLY' ||
+    params.walletOnly === true ||
+    ticket.payment?.method === 'WALLET'
+
   const isCounterBooking =
     ticket.uid === 'admin_manual_booking' ||
     ticket.payment?.method?.toLowerCase().includes('counter') ||
     ticket.payment?.method?.toLowerCase().includes('cash')
 
   let refundBreakdown: RefundBreakdown
-  if (isCounterBooking) {
+  if (isWalletOnly) {
+    refundBreakdown = {
+      totalPaidPaise: proratedTotalPaidPaise,
+      feePaise: 0,
+      netRefundPaise: proratedTotalPaidPaise,
+      sourceRefundPaise: 0,
+      walletRefundPaise: proratedTotalPaidPaise,
+      seatCount: seatsToCancel.length,
+    }
+  } else if (isCounterBooking) {
     refundBreakdown = {
       totalPaidPaise: proratedTotalPaidPaise,
       feePaise: 0,
