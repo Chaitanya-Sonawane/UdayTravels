@@ -1114,7 +1114,7 @@ export default function SeatsPage() {
         routeId: currentRoute,
         date: currentDate,
         tripId: currentTripId,
-        grp: rawStore.grp || undefined,
+        grp: undefined, // Always initiate a fresh, secure hold group for this seat hold
         family: effectiveFamily,
         acceptAdjacent,
         passengers: passengers.map((p) => ({

@@ -98,7 +98,9 @@ export default function BookingsPage() {
           const myTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
           if (Array.isArray(myTickets)) {
             for (const localT of myTickets) {
-              if (localT?.ticketNo && !fetchedTickets.some((ft) => ft.ticketNo === localT.ticketNo)) {
+              const ticketOwnerUid = localT.uid || localT.userId
+              const isOwner = !user || !ticketOwnerUid || ticketOwnerUid === user.uid
+              if (isOwner && localT?.ticketNo && !fetchedTickets.some((ft) => ft.ticketNo === localT.ticketNo)) {
                 fetchedTickets.push(localT)
               }
             }

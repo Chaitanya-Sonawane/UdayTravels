@@ -20,33 +20,24 @@ export function syncAccountToBookingStore(
   try {
     const store = useBookingStore.getState()
     if (!profile || !profile.name) {
-      // User logged out: clear passenger info from booking store
-      const p1 = store.passengers?.[0]
-      if (p1) {
-        store.updatePassenger(p1.id, {
-          name: '',
-          age: '',
-          gender: undefined,
-        })
-      }
-      if (store.passengers && store.passengers.length > 1) {
-        for (let i = 1; i < store.passengers.length; i++) {
-          const p = store.passengers[i]
-          if (p) {
-            store.updatePassenger(p.id, {
-              name: '',
-              age: '',
-              gender: undefined,
-            })
-          }
-        }
-      }
+      // User logged out: fully clear entire booking store, hold tokens, and session storage
+      store.clear()
       localStorage.removeItem('uday_last_synced_pax_mobile')
       localStorage.removeItem('uday_last_synced_account_uid')
+      localStorage.removeItem('uday_my_tickets')
       try {
         sessionStorage.removeItem('uday-booking-store')
       } catch {}
       return
+    }
+
+    const lastSyncedUid = localStorage.getItem('uday_last_synced_account_uid')
+    if (profile.uid && lastSyncedUid && lastSyncedUid !== profile.uid) {
+      // Account switched: fully clear previous account's booking, hold, and companion data
+      store.clear()
+    } else {
+      // Clear any hold tokens from prior sessions
+      store.setHold('', '', 0)
     }
 
     const normalizedGender =
@@ -404,8 +395,26 @@ export async function signOutUser(): Promise<void> {
       localStorage.removeItem('uday_user_profile')
       localStorage.removeItem('uday_last_synced_pax_mobile')
       localStorage.removeItem('uday_last_synced_account_uid')
+      localStorage.removeItem('uday_my_tickets')
       localStorage.removeItem('uday-booking-store')
+      localStorage.removeItem('uday_guest_token')
+      localStorage.removeItem('uday_account_created')
+      localStorage.removeItem('uday_has_account')
+      localStorage.removeItem('uday_user_mobile')
+      localStorage.removeItem('uday_user_name')
+
+      // Purge any cached ticket keys from localStorage
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i)
+        if (key && (key.startsWith('uday_ticket_') || key.startsWith('uday_route_') || key.startsWith('uday_cancelled_'))) {
+          localStorage.removeItem(key)
+        }
+      }
+
+      sessionStorage.removeItem('uday-booking-store')
+      sessionStorage.clear()
       document.cookie = 'uday_auth_token=; path=/; max-age=0; SameSite=Lax'
+      useBookingStore.getState().clear()
       syncAccountToBookingStore(null)
       window.dispatchEvent(new CustomEvent('uday_auth_changed', { detail: null }))
     } catch {}

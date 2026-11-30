@@ -190,6 +190,12 @@ function BookingSummaryContent() {
           const data = await res.json()
           const matched = (data.tickets || []).find((t: any) => t.grp === currentGrp && t.status === 'CONFIRMED')
           if (matched && matched.ticketNo && active) {
+            const ticketUid = matched.uid || matched.userId
+            // Strictly guard: only redirect if the confirmed ticket belongs to the current user
+            if (ticketUid && (!currentUser || ticketUid !== currentUser.uid)) {
+              return
+            }
+            useBookingStore.getState().clear()
             window.location.href = `/ticket/${matched.ticketNo}`
           }
         }
@@ -197,7 +203,7 @@ function BookingSummaryContent() {
     }
     checkConfirmed()
     return () => { active = false }
-  }, [grp])
+  }, [grp, currentUser])
 
   // Format date helper
   const tripDate = effectiveDate
@@ -344,6 +350,7 @@ function BookingSummaryContent() {
         }
         dispatch({ type: 'SUCCESS' })
         const destTicket = verifyData.ticketNo || verifyData.pnr
+        useBookingStore.getState().clear()
         if (typeof window !== 'undefined' && destTicket) {
           try {
             if (verifyData.ticket) {
@@ -426,6 +433,7 @@ function BookingSummaryContent() {
             }
             dispatch({ type: 'SUCCESS' })
             const destTicket = verifyResult.ticketNo || verifyResult.pnr
+            useBookingStore.getState().clear()
             if (typeof window !== 'undefined' && destTicket) {
               try {
                 if (verifyResult.ticket) {
@@ -521,6 +529,7 @@ function BookingSummaryContent() {
 
       dispatch({ type: 'SUCCESS' })
       const destTicket = verifyData.ticketNo || verifyData.pnr
+      useBookingStore.getState().clear()
       if (typeof window !== 'undefined' && destTicket) {
         try {
           if (verifyData.ticket) {
