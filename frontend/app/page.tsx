@@ -27,7 +27,6 @@ import AlternatingInfoSection from '@/components/home/AlternatingInfoSection'
 import DarkThemeStatsSection from '@/components/home/DarkThemeStatsSection'
 import HomeBookingCard from '@/components/home/HomeBookingCard'
 import PremiumTravelExperienceSection from '@/components/home/PremiumTravelExperienceSection'
-import BusHireSection from '@/components/home/BusHireSection'
 
 const heroImage =
   'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
@@ -417,9 +416,6 @@ export default function Page() {
 
       {/* PREMIUM TRAVEL EXPERIENCE SECTION (3 CARDS DIRECTLY BELOW THE HERO BACKGROUND IMAGE) */}
       <PremiumTravelExperienceSection />
-
-      {/* DEDICATED BUS HIRE & CHARTER SECTION */}
-      <BusHireSection />
 
       {/* DARK THEME STATS SECTION - Live Network Metrics with Count-up Animation */}
       <DarkThemeStatsSection />

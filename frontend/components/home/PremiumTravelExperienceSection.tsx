@@ -21,7 +21,7 @@ const FEATURE_CARDS: FeatureCardItem[] = [
     description:
       'Book our dedicated luxury buses for family vacations, wedding events, corporate retreats, and group pilgrimages. Clean coaches with professional drivers and customized travel routes.',
     image: '/images/features/fleet-bus.jpg',
-    link: '#bus-hire',
+    link: '/availability',
     icon: Bus,
   },
   {
