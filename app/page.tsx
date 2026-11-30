@@ -380,9 +380,9 @@ export default function Page() {
         )}
 
         {/* HERO CONTENT: LEFT TYPOGRAPHY + BOTTOM SEARCH COLUMN (FULL IMAGE PAGE) */}
-        <div className="relative z-30 pt-24 sm:pt-28 md:pt-32 pb-8 sm:pb-12 px-5 md:px-10 xl:px-16 flex-1 flex flex-col justify-between max-w-[1440px] mx-auto w-full">
+        <div className="relative z-30 pt-24 sm:pt-28 md:pt-32 pb-8 sm:pb-12 md:pb-16 px-4 sm:px-6 md:px-10 lg:px-14 xl:px-20 flex-1 flex flex-col justify-between max-w-[1440px] mx-auto w-full gap-8 sm:gap-10 md:gap-12">
           {/* LEFT SIDE: MAKE THE ROAD YOURS */}
-          <div className="w-full max-w-xl lg:max-w-2xl pt-6 sm:pt-10">
+          <div className="w-full max-w-xl lg:max-w-2xl pt-4 sm:pt-8 md:pt-10">
             {/* Route Accent Subtitle */}
             <div className="flex items-center gap-2.5 sm:gap-3 text-[#F8B018] text-xs sm:text-sm font-black tracking-[0.2em] uppercase mb-2.5 sm:mb-3 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
               <span className="w-6 sm:w-10 h-[2px] bg-[#F8B018]" />
@@ -405,8 +405,8 @@ export default function Page() {
             </p>
           </div>
 
-          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - MOVED 10% UPWARD */}
-          <div className="w-full pt-4 sm:pt-6 pb-6 sm:pb-8 -translate-y-[10vh]">
+          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - RESPONSIVE & LIFTED 10% ON DESKTOP */}
+          <div className="w-full pt-2 sm:pt-4 pb-2 sm:pb-4 md:-translate-y-8 lg:-translate-y-[8vh] xl:-translate-y-[10vh]">
             <HomeBookingCard />
           </div>
         </div>
