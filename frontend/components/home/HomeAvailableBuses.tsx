@@ -27,6 +27,7 @@ export interface TripAvailabilityItem {
   booked: number
   status: string
   fare: number
+  layoutType?: string
 }
 
 interface HomeAvailableBusesProps {
@@ -35,8 +36,22 @@ interface HomeAvailableBusesProps {
   passengerCount?: number
   fromCity?: 'AHILYANAGAR' | 'PUNE'
   toCity?: 'AHILYANAGAR' | 'PUNE'
+  searchTrigger?: number
   isSearched?: boolean
   onClose?: () => void
+}
+
+function format12Hour(timeStr?: string): string {
+  if (!timeStr) return '06:40 AM'
+  if (timeStr.includes('AM') || timeStr.includes('PM')) return timeStr
+  const parts = timeStr.split(':')
+  let hh = parseInt(parts[0] ?? '0', 10)
+  const mm = parts[1] || '00'
+  if (isNaN(hh)) return timeStr
+  const period = hh >= 12 ? 'PM' : 'AM'
+  hh = hh % 12 || 12
+  const hhPadded = hh < 10 ? `0${hh}` : `${hh}`
+  return `${hhPadded}:${mm} ${period}`
 }
 
 // Default realistic departures matching the user's mockup design
@@ -124,6 +139,7 @@ export function HomeAvailableBuses({
   passengerCount = 1,
   fromCity = 'AHILYANAGAR',
   toCity = 'PUNE',
+  searchTrigger = 0,
 }: HomeAvailableBusesProps) {
   const router = useRouter()
   const [buses, setBuses] = useState<TripAvailabilityItem[]>(MOCKUP_DEFAULT_TRIPS)
@@ -173,13 +189,14 @@ export function HomeAvailableBuses({
     }
   }
 
-  // Fetch real-time buses whenever route or date changes, with seamless fallback
+  // Fetch real-time buses from /api/availability whenever route, date, or searchTrigger changes
   useEffect(() => {
     let active = true
 
     async function loadBuses() {
+      setLoading(true)
       try {
-        const res = await fetch(`/api/availability?route=${route}&date=${date}`)
+        const res = await fetch(`/api/availability?route=${route}&date=${date}&t=${Date.now()}`)
         if (res.ok) {
           const data = await res.json()
           if (active && Array.isArray(data.trips) && data.trips.length > 0) {
@@ -187,23 +204,26 @@ export function HomeAvailableBuses({
               data.trips.map((t: any) => ({
                 tripId: t.tripId || t.id,
                 busName: t.busName || 'Uday Bus',
-                busType: t.busType || '3+2 Seater Coach',
+                busType: t.busType || (t.layoutType === '2+2' ? '2+2 Coach (44 Seats)' : '3+2 Seater Coach'),
                 busNumber: t.busNumber || 'MH 16 DV 1003',
-                coachLabel: t.coachLabel || '3+2 Seater Coach',
-                departureTime: t.departureTime?.includes('M') ? t.departureTime : `${t.departureTime || '06:40'} AM`,
-                arrivalTime: t.arrivalTime?.includes('M') ? t.arrivalTime : `${t.arrivalTime || '09:25'} AM`,
-                duration: t.duration || '2h 45m',
+                coachLabel: t.coachLabel || (t.layoutType === '2+2' ? '2+2 Coach' : '3+2 Seater Coach'),
+                departureTime: format12Hour(t.departureTime),
+                arrivalTime: format12Hour(t.arrivalTime),
+                duration: t.duration ? t.duration.replace(/^0(\d)h/, '$1h') : '2h 45m',
                 seatsLeft: typeof t.availableSeats === 'number' ? t.availableSeats : (typeof t.seatsLeft === 'number' ? t.seatsLeft : 32),
                 totalCapacity: t.totalSeats || 50,
                 booked: (t.bookedSeats || []).length,
                 status: t.status || 'available',
                 fare: t.fare || 200,
+                layoutType: t.layoutType || '3+2',
               }))
             )
           }
         }
-      } catch {
-        // Retain standard realistic departures matching mockup
+      } catch (err) {
+        console.error('Error fetching live availability:', err)
+      } finally {
+        if (active) setLoading(false)
       }
     }
 
@@ -212,7 +232,7 @@ export function HomeAvailableBuses({
     return () => {
       active = false
     }
-  }, [route, date])
+  }, [route, date, searchTrigger])
 
   const fromTitle = fromCity === 'AHILYANAGAR' ? 'Ahilyanagar' : 'Pune'
   const toTitle = toCity === 'PUNE' ? 'Pune' : 'Ahilyanagar'
@@ -339,7 +359,7 @@ export function HomeAvailableBuses({
                     {/* Seating Layout */}
                     <div className="flex items-center gap-1.5 text-slate-700">
                       <Armchair size={14} className="text-[#F8B018] stroke-[2.4]" />
-                      <span>3 + 2</span>
+                      <span>{bus.layoutType === '2+2' ? '2 + 2' : '3 + 2'}</span>
                     </div>
                   </div>
 

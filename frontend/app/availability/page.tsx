@@ -53,7 +53,22 @@ const formatDate = (value: string) => {
 }
 
 function AvailabilityContent() {
+  const router = useRouter()
   const searchParams = useSearchParams()
+
+  // Redirect to main page where search & live availability are integrated in-place
+  useEffect(() => {
+    const r = searchParams.get('route')
+    const d = searchParams.get('date')
+    const p = searchParams.get('pax')
+    const query = new URLSearchParams()
+    if (r) query.set('route', r)
+    if (d) query.set('date', d)
+    if (p) query.set('pax', p)
+    const qStr = query.toString()
+    router.replace(qStr ? `/?${qStr}` : '/')
+  }, [router, searchParams])
+
   const today = useMemo(() => todayIST(), [])
   const tomorrow = useMemo(() => getNextDate(today, 1), [today])
   const maxDate = useMemo(() => getNextDate(today, 30), [today])

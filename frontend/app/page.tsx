@@ -25,8 +25,7 @@ import { todayIST, getNextDate } from '@/lib/time/ist'
 import BlackThemeFooter from '@/components/footer/BlackThemeFooter'
 import AlternatingInfoSection from '@/components/home/AlternatingInfoSection'
 import DarkThemeStatsSection from '@/components/home/DarkThemeStatsSection'
-import UdayHeroSearchBar from '@/components/home/UdayHeroSearchBar'
-import HomeAvailableBuses from '@/components/home/HomeAvailableBuses'
+import HomeBookingCard from '@/components/home/HomeBookingCard'
 
 const heroImage =
   'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
@@ -58,10 +57,32 @@ export default function Page() {
     date: tomorrowStr,
     passengerCount: 1,
   })
+  const [searchTrigger, setSearchTrigger] = useState(0)
 
   useEffect(() => {
     setIsMounted(true)
     setDeviceHasAccount(hasDeviceAccount())
+
+    // Read URL search params if navigated with query params
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search)
+      const r = urlParams.get('route')
+      const d = urlParams.get('date')
+      const p = urlParams.get('pax')
+      if (r === 'AHM_PUN' || r === 'PUN_AHM') {
+        const fromCity = r === 'AHM_PUN' ? 'AHILYANAGAR' : 'PUNE'
+        const toCity = r === 'AHM_PUN' ? 'PUNE' : 'AHILYANAGAR'
+        setSearchParams((prev) => ({
+          ...prev,
+          route: r,
+          fromCity,
+          toCity,
+          date: d || prev.date,
+          passengerCount: p ? Number(p) || prev.passengerCount : prev.passengerCount,
+        }))
+        setSearchTrigger((prev) => prev + 1)
+      }
+    }
   }, [])
 
   useEffect(() => {
@@ -119,7 +140,7 @@ export default function Page() {
       {/* ------------------------------------------------------------- */}
       <section
         id="top"
-        className="hero-section relative isolate min-h-screen w-full overflow-hidden bg-[#0B0F19] flex flex-col justify-between"
+        className="hero-section relative isolate w-full min-h-[440px] sm:min-h-[500px] md:min-h-[560px] overflow-hidden bg-[#0B0F19]"
       >
         {/* Background Image: Purple coach travelling along highway */}
         <img
@@ -359,31 +380,13 @@ export default function Page() {
         <h1 className="hero-title sr-only">
           UDAY TRAVELS — Pune → Ahilyanagar Daily Luxury Bus Services
         </h1>
+      </section>
 
-        {/* HERO CONTENT: TOP SEARCH PILL + LOWER SCROLLING CARDS */}
-        <div className="relative z-30 pt-20 sm:pt-24 md:pt-26 pb-5 sm:pb-7 flex-1 flex flex-col justify-between w-full">
-          {/* SEARCH COLUMN / PILL */}
-          <div className="w-full">
-            <UdayHeroSearchBar
-              onSearch={handleHeroSearch}
-              initialFrom={searchParams.fromCity}
-              initialTo={searchParams.toCity}
-              initialDate={searchParams.date}
-              initialPax={searchParams.passengerCount}
-            />
-          </div>
-
-          {/* LOWER SCROLLING BUS CARDS */}
-          <div className="w-full">
-            <HomeAvailableBuses
-              route={searchParams.route}
-              date={searchParams.date}
-              passengerCount={searchParams.passengerCount}
-              fromCity={searchParams.fromCity}
-              toCity={searchParams.toCity}
-            />
-          </div>
-        </div>
+      {/* ------------------------------------------------------------- */}
+      {/* WHITE BOOKING & BUS AVAILABILITY CARD (EXACT MOCKUP MATCH)    */}
+      {/* ------------------------------------------------------------- */}
+      <section className="relative z-30 -mt-20 sm:-mt-28 md:-mt-36 pb-12 sm:pb-16 bg-gradient-to-b from-transparent via-[#F8FAFC] to-[#0B0F19]">
+        <HomeBookingCard />
       </section>
 
       {/* DARK THEME STATS SECTION - Live Network Metrics with Count-up Animation */}
