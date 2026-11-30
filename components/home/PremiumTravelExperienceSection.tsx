@@ -2,7 +2,7 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { ArrowRight, Sparkles, Bus, ShieldCheck, HeartHandshake } from 'lucide-react'
+import { ArrowRight, Bus, ShieldCheck, HeartHandshake } from 'lucide-react'
 
 interface FeatureCardItem {
   id: string
@@ -22,7 +22,7 @@ const FEATURE_CARDS: FeatureCardItem[] = [
     title: 'Premium Buses & Luxury Coaches',
     description:
       'Travel in style with our state-of-the-art Uday Travels premium fleet, offering top-tier comfort, safety, and reliability for every journey.',
-    image: '/images/features/our-fleet.png',
+    image: '/images/features/fleet-bus.jpg',
     link: '/availability',
     buttonText: 'Read More',
     icon: Bus,
@@ -33,7 +33,7 @@ const FEATURE_CARDS: FeatureCardItem[] = [
     title: 'Seamless Booking & Journey',
     description:
       'Planning your next getaway is easier than ever. Book your tickets on the go and embark on hassle-free trips with loved ones.',
-    image: '/images/features/travel-companion.png',
+    image: '/images/features/travel-companion.jpg',
     link: '/availability',
     buttonText: 'Read More',
     icon: HeartHandshake,
@@ -44,7 +44,7 @@ const FEATURE_CARDS: FeatureCardItem[] = [
     title: 'Unmatched Comfort on Board',
     description:
       'Relax and enjoy scenic views while snacking and listening to your favorite tunes in our spacious, modern, and air-conditioned interiors.',
-    image: '/images/features/in-bus-comfort.png',
+    image: '/images/features/in-bus-comfort.jpg',
     link: '/availability',
     buttonText: 'Read More',
     icon: ShieldCheck,
@@ -55,30 +55,23 @@ export default function PremiumTravelExperienceSection() {
   return (
     <section
       id="premium-experience"
-      className="w-full bg-[#FAF9F6] text-stone-900 py-16 sm:py-20 md:py-24 relative border-t border-stone-200/80 overflow-hidden font-sans"
+      className="w-full bg-[#0B0F19] text-white py-16 sm:py-20 md:py-24 relative border-t border-white/10 overflow-hidden font-sans"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 relative z-10">
-        {/* SECTION HEADER */}
-        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200/80 text-[#B45309] text-xs font-black tracking-widest uppercase mb-3.5 shadow-2xs">
-            <Sparkles size={13} className="text-[#F8B018] stroke-[2.5]" />
-            <span>Pune ⇄ Ahilyanagar Highway Express</span>
-          </div>
-
+        {/* SECTION HEADER MATCHING "MAKE THE ROAD YOURS" FONT & DESIGN COLOR SCHEME */}
+        <div className="text-center max-w-4xl mx-auto mb-12 sm:mb-16">
           <h2
-            className="font-chakra font-black uppercase text-2xl sm:text-3xl md:text-4xl lg:text-5xl leading-[1.1] tracking-[-0.03em] text-stone-950"
+            className="font-chakra font-black uppercase text-3xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-[4.75rem] leading-[0.88] tracking-[-0.03em] drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]"
             style={{ fontFamily: "'Chakra Petch', sans-serif" }}
           >
-            EXPERIENCE PREMIUM TRAVEL{' '}
-            <span className="text-[#D97706] sm:text-[#F8B018] drop-shadow-xs">WITH UDAY TRAVELS</span>
+            <span className="text-white block">
+              EXPERIENCE PREMIUM<br />
+              <span className="text-[#F8B018]">TRAVEL WITH UDAY TRAVELS.</span>
+            </span>
           </h2>
-
-          <p className="mt-3.5 sm:mt-4 text-stone-600 text-sm sm:text-base md:text-lg font-medium leading-relaxed">
-            Your ultimate journey starts here with comfort, convenience, and luxury.
-          </p>
         </div>
 
-        {/* 3 CARDS RESPONSIVE GRID */}
+        {/* 3 CARDS IN HORIZONTAL FORMAT (3 COLUMNS ACROSS) */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7 lg:gap-8 items-stretch">
           {FEATURE_CARDS.map((card) => {
             const Icon = card.icon
@@ -86,11 +79,11 @@ export default function PremiumTravelExperienceSection() {
             return (
               <div
                 key={card.id}
-                className="group bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-stone-200/90 shadow-[0_10px_30px_-15px_rgba(0,0,0,0.07)] hover:shadow-[0_24px_50px_-12px_rgba(248,176,24,0.22)] hover:border-[#F8B018] hover:-translate-y-2 transition-all duration-500 ease-out flex flex-col justify-between"
+                className="group bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-stone-200/90 shadow-[0_10px_30px_-15px_rgba(0,0,0,0.25)] hover:shadow-[0_24px_50px_-12px_rgba(248,176,24,0.3)] hover:border-[#F8B018] hover:-translate-y-2 transition-all duration-500 ease-out flex flex-col justify-between"
               >
-                {/* TOP IMAGE WITH FLOATING BRAND BADGE */}
+                {/* TOP 16:9 HORIZONTAL PHOTO WITH BRAND GOLD BADGE */}
                 <div>
-                  <div className="relative rounded-xl sm:rounded-2xl overflow-hidden aspect-[4/3] bg-stone-100 shadow-xs mb-4 sm:mb-5">
+                  <div className="relative rounded-xl sm:rounded-2xl overflow-hidden aspect-[16/10] sm:aspect-[16/9] bg-stone-100 shadow-xs mb-4 sm:mb-5">
                     <img
                       src={card.image}
                       alt={card.title}
