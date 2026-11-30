@@ -201,18 +201,22 @@ export function HomeBookingCard() {
     fetchBuses(route, selectedDate)
   }, [route, selectedDate])
 
-  // Handle Find a bus button click - toggles bus listing dropdown smoothly
+  // Handle Find a bus button click - navigates directly to the availability page
   const handleSearchClick = () => {
-    setShowBusListing((prev) => {
-      const next = !prev
-      if (next) {
-        setTimeout(() => {
-          listingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-        }, 150)
-      }
-      return next
+    setLoading(true)
+    useBookingStore.getState().setJourney({
+      from: fromCity,
+      to: toCity,
+      routeId: route,
+      tripId: '',
+      busId: '',
+      busName: '',
+      date: selectedDate,
+      departure: '',
+      arrival: '',
+      fare: 200,
     })
-    fetchBuses(route, selectedDate)
+    router.push(`/availability?route=${route}&date=${selectedDate}`)
   }
 
   // Handle Choose seats click
@@ -392,22 +396,16 @@ export function HomeBookingCard() {
                 <button
                   type="button"
                   onClick={handleSearchClick}
-                  disabled={loading && !showBusListing}
+                  disabled={loading}
                   className="w-full sm:w-auto h-[42px] sm:h-[48px] px-3.5 sm:px-7 rounded-xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-stone-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 shadow-xs cursor-pointer transition-all whitespace-nowrap"
                 >
-                  {loading && !showBusListing ? (
+                  {loading ? (
                     <Loader2 size={15} className="animate-spin text-stone-950" />
                   ) : (
                     <Search size={15} strokeWidth={2.6} className="text-stone-950" />
                   )}
                   <span>Find a bus</span>
-                  <ChevronDown
-                    size={14}
-                    strokeWidth={2.5}
-                    className={`text-stone-950 transition-transform duration-300 ${
-                      showBusListing ? 'rotate-180' : ''
-                    }`}
-                  />
+                  <ArrowRight size={15} strokeWidth={2.6} className="text-stone-950" />
                 </button>
               </div>
             </div>
