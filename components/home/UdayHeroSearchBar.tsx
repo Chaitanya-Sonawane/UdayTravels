@@ -9,7 +9,6 @@ import {
   Users,
   Search,
   ChevronDown,
-  ChevronUp,
   Check,
   Loader2,
 } from 'lucide-react'
@@ -69,7 +68,6 @@ export function UdayHeroSearchBar({
   initialTo = 'PUNE',
   initialDate,
   initialPax = 1,
-  isOpen = false,
 }: UdayHeroSearchBarProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -133,7 +131,7 @@ export function UdayHeroSearchBar({
     }
   }
 
-  // Handle Search Submission (toggles dropdown if already open for same search)
+  // Handle Search Submission
   const handleSearch = () => {
     const route = fromCity === 'AHILYANAGAR' ? 'AHM_PUN' : 'PUN_AHM'
     const fromTitle = fromCity === 'AHILYANAGAR' ? 'Ahilyanagar' : 'Pune'
@@ -168,269 +166,271 @@ export function UdayHeroSearchBar({
   const formattedDate = formatMockupDate(selectedDate)
 
   return (
-    <div className="w-full max-w-[1040px] mx-auto px-3 sm:px-6">
+    <div className="w-full max-w-[1280px] mx-auto px-3 sm:px-6 lg:px-8">
       {/* ------------------------------------------------------------- */}
-      {/* 2-ROW WHITE FLOATING SEARCH CARD CONTAINER                   */}
+      {/* FROSTED GLASS PILL SEARCH BAR (EXACT MOCKUP MATCH)            */}
       {/* ------------------------------------------------------------- */}
-      <div className="bg-white rounded-[24px] sm:rounded-[28px] shadow-[0_20px_50px_-12px_rgba(0,0,0,0.22)] p-2.5 sm:p-3.5 md:p-4 border border-slate-100 relative z-30 font-sans flex flex-col gap-2.5 sm:gap-3">
-        {/* ROW 1: FROM + SWAP + TO */}
-        <div className="flex items-center gap-2 sm:gap-3 w-full">
-          {/* FIELD 1: FROM */}
-          <div ref={fromRef} className="relative flex-1 min-w-0">
-            <div
-              onClick={() => {
-                setShowFromDropdown((v) => !v)
-                setShowToDropdown(false)
-                setShowPaxDropdown(false)
-              }}
-              className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[52px] sm:h-[58px]"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <MapPin className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.5} />
-                <div className="text-left min-w-0">
-                  <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
-                    FROM
-                  </span>
-                  <span className="text-xs sm:text-[14px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
-                    {fromCity}
-                  </span>
+      <div className="bg-black/35 backdrop-blur-md border border-white/25 rounded-full shadow-[0_20px_50px_-12px_rgba(0,0,0,0.5)] p-1.5 sm:p-2 relative z-30 font-sans">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-1.5 sm:gap-2">
+          {/* GROUP 1: FROM + CIRCULAR SWAP + TO */}
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-1 w-full lg:w-auto">
+            {/* FIELD 1: FROM */}
+            <div ref={fromRef} className="relative flex-1 min-w-0">
+              <div
+                onClick={() => {
+                  setShowFromDropdown((v) => !v)
+                  setShowToDropdown(false)
+                  setShowPaxDropdown(false)
+                }}
+                className="w-full bg-white/10 hover:bg-white/15 border border-white/10 rounded-full px-3.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[48px] sm:h-[52px]"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <MapPin className="text-[#F8B018] shrink-0" size={18} strokeWidth={2.5} />
+                  <div className="text-left min-w-0">
+                    <span className="text-[9px] sm:text-[10px] font-bold text-slate-300 uppercase tracking-wider block leading-tight">
+                      FROM
+                    </span>
+                    <span className="text-xs sm:text-[13px] font-black text-white tracking-tight block whitespace-nowrap mt-0.5">
+                      {fromCity}
+                    </span>
+                  </div>
                 </div>
+                <ChevronDown size={14} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
               </div>
-              <ChevronDown size={15} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
+
+              {/* From Dropdown */}
+              {showFromDropdown && (
+                <div className="absolute left-0 top-full mt-2 w-60 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 py-1">
+                    Select Departure City
+                  </div>
+                  {(['AHILYANAGAR', 'PUNE'] as const).map((city) => (
+                    <button
+                      key={city}
+                      type="button"
+                      onClick={() => {
+                        setFromCity(city)
+                        setToCity(city === 'AHILYANAGAR' ? 'PUNE' : 'AHILYANAGAR')
+                        setShowFromDropdown(false)
+                        if (onSearch) {
+                          const route = city === 'AHILYANAGAR' ? 'AHM_PUN' : 'PUN_AHM'
+                          onSearch({
+                            route,
+                            fromCity: city,
+                            toCity: city === 'AHILYANAGAR' ? 'PUNE' : 'AHILYANAGAR',
+                            date: selectedDate,
+                            passengerCount,
+                          })
+                        }
+                      }}
+                      className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center justify-between cursor-pointer transition-colors ${
+                        fromCity === city
+                          ? 'bg-amber-50 text-amber-900 font-extrabold'
+                          : 'hover:bg-slate-100 text-slate-800'
+                      }`}
+                    >
+                      <span>{city}</span>
+                      {fromCity === city && <Check size={15} className="text-[#F8B018]" strokeWidth={3} />}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* From Dropdown */}
-            {showFromDropdown && (
-              <div className="absolute left-0 top-full mt-2 w-60 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 py-1">
-                  Select Departure City
+            {/* SWAP BUTTON (CIRCULAR GOLDEN ACCENT) */}
+            <div className="flex justify-center shrink-0">
+              <button
+                type="button"
+                onClick={handleSwap}
+                aria-label="Swap departure and destination"
+                className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#F8B018] hover:bg-[#E5A010] active:scale-90 text-[#0B0F19] flex items-center justify-center font-black shadow-md shrink-0 cursor-pointer transition-transform duration-300 ${
+                  isRotated ? 'rotate-180' : 'rotate-0'
+                }`}
+              >
+                <ArrowLeftRight size={16} strokeWidth={2.6} />
+              </button>
+            </div>
+
+            {/* FIELD 2: TO */}
+            <div ref={toRef} className="relative flex-1 min-w-0">
+              <div
+                onClick={() => {
+                  setShowToDropdown((v) => !v)
+                  setShowFromDropdown(false)
+                  setShowPaxDropdown(false)
+                }}
+                className="w-full bg-white/10 hover:bg-white/15 border border-white/10 rounded-full px-3.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[48px] sm:h-[52px]"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <MapPin className="text-[#F8B018] shrink-0" size={18} strokeWidth={2.5} />
+                  <div className="text-left min-w-0">
+                    <span className="text-[9px] sm:text-[10px] font-bold text-slate-300 uppercase tracking-wider block leading-tight">
+                      TO
+                    </span>
+                    <span className="text-xs sm:text-[13px] font-black text-white tracking-tight block whitespace-nowrap mt-0.5">
+                      {toCity}
+                    </span>
+                  </div>
                 </div>
-                {(['AHILYANAGAR', 'PUNE'] as const).map((city) => (
-                  <button
-                    key={city}
-                    type="button"
-                    onClick={() => {
-                      setFromCity(city)
-                      setToCity(city === 'AHILYANAGAR' ? 'PUNE' : 'AHILYANAGAR')
-                      setShowFromDropdown(false)
-                      if (onSearch) {
-                        const route = city === 'AHILYANAGAR' ? 'AHM_PUN' : 'PUN_AHM'
-                        onSearch({
-                          route,
-                          fromCity: city,
-                          toCity: city === 'AHILYANAGAR' ? 'PUNE' : 'AHILYANAGAR',
-                          date: selectedDate,
-                          passengerCount,
-                        })
-                      }
-                    }}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center justify-between cursor-pointer transition-colors ${
-                      fromCity === city
-                        ? 'bg-amber-50 text-amber-900 font-extrabold'
-                        : 'hover:bg-slate-100 text-slate-800'
-                    }`}
-                  >
-                    <span>{city}</span>
-                    {fromCity === city && <Check size={15} className="text-[#F8B018]" strokeWidth={3} />}
-                  </button>
-                ))}
+                <ChevronDown size={14} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
               </div>
-            )}
+
+              {/* To Dropdown */}
+              {showToDropdown && (
+                <div className="absolute right-0 top-full mt-2 w-60 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 py-1">
+                    Select Destination City
+                  </div>
+                  {(['AHILYANAGAR', 'PUNE'] as const).map((city) => (
+                    <button
+                      key={city}
+                      type="button"
+                      onClick={() => {
+                        setToCity(city)
+                        setFromCity(city === 'PUNE' ? 'AHILYANAGAR' : 'PUNE')
+                        setShowToDropdown(false)
+                        if (onSearch) {
+                          const route = city === 'PUNE' ? 'AHM_PUN' : 'PUN_AHM'
+                          onSearch({
+                            route,
+                            fromCity: city === 'PUNE' ? 'AHILYANAGAR' : 'PUNE',
+                            toCity: city,
+                            date: selectedDate,
+                            passengerCount,
+                          })
+                        }
+                      }}
+                      className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center justify-between cursor-pointer transition-colors ${
+                        toCity === city
+                          ? 'bg-amber-50 text-amber-900 font-extrabold'
+                          : 'hover:bg-slate-100 text-slate-800'
+                      }`}
+                    >
+                      <span>{city}</span>
+                      {toCity === city && <Check size={15} className="text-[#F8B018]" strokeWidth={3} />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* SWAP BUTTON (YELLOW ROUNDED RECTANGLE AS IN SCREENSHOT) */}
-          <div className="flex justify-center shrink-0">
+          {/* DIVIDER 1 */}
+          <span className="hidden lg:block h-7 w-[1px] bg-white/20 shrink-0 mx-1" />
+
+          {/* GROUP 2: TRAVEL DATE + PASSENGERS + SEARCH BUTTON */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 flex-1 w-full lg:w-auto">
+            {/* FIELD 3: TRAVEL DATE */}
+            <div className="relative flex-1 sm:min-w-[155px] lg:w-44">
+              <div
+                onClick={() => setIsDatePickerOpen(true)}
+                className="w-full bg-white/10 hover:bg-white/15 border border-white/10 rounded-full px-3.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[48px] sm:h-[52px]"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <CalendarDays className="text-[#F8B018] shrink-0" size={18} strokeWidth={2.5} />
+                  <div className="text-left min-w-0">
+                    <span className="text-[9px] sm:text-[10px] font-bold text-slate-300 uppercase tracking-wider block leading-tight">
+                      TRAVEL DATE
+                    </span>
+                    <span className="text-xs sm:text-[13px] font-black text-white tracking-tight block whitespace-nowrap mt-0.5">
+                      {formattedDate}
+                    </span>
+                  </div>
+                </div>
+                <ChevronDown size={14} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
+              </div>
+            </div>
+
+            {/* DIVIDER 2 */}
+            <span className="hidden lg:block h-7 w-[1px] bg-white/20 shrink-0 mx-1" />
+
+            {/* FIELD 4: PASSENGERS */}
+            <div ref={paxRef} className="relative flex-1 sm:min-w-[145px] lg:w-40">
+              <div
+                onClick={() => {
+                  setShowPaxDropdown((v) => !v)
+                  setShowFromDropdown(false)
+                  setShowToDropdown(false)
+                }}
+                className="w-full bg-white/10 hover:bg-white/15 border border-white/10 rounded-full px-3.5 sm:px-4 py-1.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[48px] sm:h-[52px]"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Users className="text-[#F8B018] shrink-0" size={18} strokeWidth={2.5} />
+                  <div className="text-left min-w-0">
+                    <span className="text-[9px] sm:text-[10px] font-bold text-slate-300 uppercase tracking-wider block leading-tight">
+                      PASSENGERS
+                    </span>
+                    <span className="text-xs sm:text-[13px] font-black text-white tracking-tight block whitespace-nowrap mt-0.5">
+                      {passengerCount} {passengerCount === 1 ? 'Passenger' : 'Passengers'}
+                    </span>
+                  </div>
+                </div>
+                <ChevronDown size={14} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
+              </div>
+
+              {/* Passenger Dropdown */}
+              {showPaxDropdown && (
+                <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 py-1">
+                    Select Passengers
+                  </div>
+                  {[1, 2, 3, 4, 5, 6].map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => {
+                        setPassengerCount(num)
+                        setShowPaxDropdown(false)
+                        if (onSearch) {
+                          const route = fromCity === 'AHILYANAGAR' ? 'AHM_PUN' : 'PUN_AHM'
+                          onSearch({
+                            route,
+                            fromCity,
+                            toCity,
+                            date: selectedDate,
+                            passengerCount: num,
+                          })
+                        }
+                      }}
+                      className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center justify-between cursor-pointer transition-colors ${
+                        passengerCount === num
+                          ? 'bg-amber-50 text-amber-900 font-extrabold'
+                          : 'hover:bg-slate-100 text-slate-800'
+                      }`}
+                    >
+                      <span>
+                        {num} {num === 1 ? 'Passenger' : 'Passengers'}
+                      </span>
+                      {passengerCount === num && (
+                        <Check size={15} className="text-[#F8B018]" strokeWidth={3} />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* ACTION BUTTON: SEARCH BUSES (SLEEK GOLD PILL) */}
             <button
               type="button"
-              onClick={handleSwap}
-              aria-label="Swap departure and destination"
-              className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-90 text-[#0B0F19] flex items-center justify-center font-black shadow-xs shrink-0 cursor-pointer transition-transform duration-300 ${
-                isRotated ? 'rotate-180' : 'rotate-0'
-              }`}
+              onClick={handleSearch}
+              disabled={isPending}
+              className="w-full sm:w-auto px-6 lg:px-7 h-[48px] sm:h-[52px] rounded-full bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-[#0B0F19] font-black text-xs tracking-wider uppercase flex items-center justify-center gap-2 shadow-md hover:scale-[1.02] shrink-0 cursor-pointer transition-all"
             >
-              <ArrowLeftRight size={18} strokeWidth={2.8} />
+              {isPending ? (
+                <>
+                  <Loader2 size={16} className="animate-spin text-[#0B0F19]" />
+                  <span>SEARCHING...</span>
+                </>
+              ) : (
+                <>
+                  <Search size={16} strokeWidth={2.8} className="text-[#0B0F19]" />
+                  <span className="whitespace-nowrap">SEARCH BUSES</span>
+                  <ChevronDown size={15} strokeWidth={3} className="text-[#0B0F19] ml-0.5" />
+                </>
+              )}
             </button>
           </div>
-
-          {/* FIELD 2: TO */}
-          <div ref={toRef} className="relative flex-1 min-w-0">
-            <div
-              onClick={() => {
-                setShowToDropdown((v) => !v)
-                setShowFromDropdown(false)
-                setShowPaxDropdown(false)
-              }}
-              className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[52px] sm:h-[58px]"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <MapPin className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.5} />
-                <div className="text-left min-w-0">
-                  <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
-                    TO
-                  </span>
-                  <span className="text-xs sm:text-[14px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
-                    {toCity}
-                  </span>
-                </div>
-              </div>
-              <ChevronDown size={15} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
-            </div>
-
-            {/* To Dropdown */}
-            {showToDropdown && (
-              <div className="absolute left-0 top-full mt-2 w-60 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 py-1">
-                  Select Destination City
-                </div>
-                {(['PUNE', 'AHILYANAGAR'] as const).map((city) => (
-                  <button
-                    key={city}
-                    type="button"
-                    onClick={() => {
-                      setToCity(city)
-                      setFromCity(city === 'PUNE' ? 'AHILYANAGAR' : 'PUNE')
-                      setShowToDropdown(false)
-                      if (onSearch) {
-                        const route = city === 'PUNE' ? 'AHM_PUN' : 'PUN_AHM'
-                        onSearch({
-                          route,
-                          fromCity: city === 'PUNE' ? 'AHILYANAGAR' : 'PUNE',
-                          toCity: city,
-                          date: selectedDate,
-                          passengerCount,
-                        })
-                      }
-                    }}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center justify-between cursor-pointer transition-colors ${
-                      toCity === city
-                        ? 'bg-amber-50 text-amber-900 font-extrabold'
-                        : 'hover:bg-slate-100 text-slate-800'
-                    }`}
-                  >
-                    <span>{city}</span>
-                    {toCity === city && <Check size={15} className="text-[#F8B018]" strokeWidth={3} />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ROW 2: TRAVEL DATE + PASSENGERS + SEARCH BUTTON */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full">
-          {/* FIELD 3: TRAVEL DATE */}
-          <div className="relative flex-1 min-w-0">
-            <div
-              onClick={() => setIsDatePickerOpen(true)}
-              className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[52px] sm:h-[58px]"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <CalendarDays className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.4} />
-                <div className="text-left min-w-0">
-                  <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
-                    TRAVEL DATE
-                  </span>
-                  <span className="text-xs sm:text-[14px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
-                    {formattedDate}
-                  </span>
-                </div>
-              </div>
-              <ChevronDown size={15} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
-            </div>
-          </div>
-
-          {/* FIELD 4: PASSENGERS */}
-          <div ref={paxRef} className="relative flex-1 min-w-0">
-            <div
-              onClick={() => {
-                setShowPaxDropdown((v) => !v)
-                setShowFromDropdown(false)
-                setShowToDropdown(false)
-              }}
-              className="w-full bg-[#F8F9FA] hover:bg-[#F1F3F5] border border-slate-200/90 rounded-2xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[52px] sm:h-[58px]"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Users className="text-[#F8B018] shrink-0" size={19} strokeWidth={2.4} />
-                <div className="text-left min-w-0">
-                  <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block leading-tight">
-                    PASSENGERS
-                  </span>
-                  <span className="text-xs sm:text-[14px] font-black text-slate-900 tracking-tight block whitespace-nowrap mt-0.5">
-                    {passengerCount} {passengerCount === 1 ? 'Passenger' : 'Passengers'}
-                  </span>
-                </div>
-              </div>
-              <ChevronDown size={15} className="text-slate-400 shrink-0 ml-1" strokeWidth={2.5} />
-            </div>
-
-            {/* Passenger Dropdown */}
-            {showPaxDropdown && (
-              <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl border border-slate-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 px-3 py-1">
-                  Select Passengers
-                </div>
-                {[1, 2, 3, 4, 5, 6].map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => {
-                      setPassengerCount(num)
-                      setShowPaxDropdown(false)
-                      if (onSearch) {
-                        const route = fromCity === 'AHILYANAGAR' ? 'AHM_PUN' : 'PUN_AHM'
-                        onSearch({
-                          route,
-                          fromCity,
-                          toCity,
-                          date: selectedDate,
-                          passengerCount: num,
-                        })
-                      }
-                    }}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center justify-between cursor-pointer transition-colors ${
-                      passengerCount === num
-                        ? 'bg-amber-50 text-amber-900 font-extrabold'
-                        : 'hover:bg-slate-100 text-slate-800'
-                    }`}
-                  >
-                    <span>
-                      {num} {num === 1 ? 'Passenger' : 'Passengers'}
-                    </span>
-                    {passengerCount === num && (
-                      <Check size={15} className="text-[#F8B018]" strokeWidth={3} />
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* ACTION BUTTON: SEARCH BUSES (TOGGLES DROPDOWN) */}
-          <button
-            type="button"
-            onClick={handleSearch}
-            disabled={isPending}
-            className="w-full sm:w-auto px-6 sm:px-8 h-[52px] sm:h-[58px] rounded-2xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-[#0B0F19] font-black text-xs sm:text-sm tracking-wider uppercase flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 shrink-0 cursor-pointer transition-all"
-          >
-            {isPending ? (
-              <>
-                <Loader2 size={18} className="animate-spin text-[#0B0F19]" />
-                <span>SEARCHING...</span>
-              </>
-            ) : isOpen ? (
-              <>
-                <Search size={18} strokeWidth={2.8} className="text-[#0B0F19]" />
-                <span className="whitespace-nowrap">SEARCH BUSES</span>
-                <ChevronUp size={16} strokeWidth={3} className="text-[#0B0F19] ml-0.5" />
-              </>
-            ) : (
-              <>
-                <Search size={18} strokeWidth={2.8} className="text-[#0B0F19]" />
-                <span className="whitespace-nowrap">SEARCH BUSES</span>
-                <ChevronDown size={16} strokeWidth={3} className="text-[#0B0F19] ml-0.5" />
-              </>
-            )}
-          </button>
         </div>
       </div>
 

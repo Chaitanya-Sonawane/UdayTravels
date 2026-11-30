@@ -1,11 +1,9 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useState, useTransition, useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  ArrowUpRight,
-  CircleHelp,
   Menu,
   X,
   UserRound,
@@ -13,15 +11,6 @@ import {
   PhoneCall,
   Info,
   LogOut,
-  CheckCircle2,
-  MapPin,
-  Bus,
-  Shield,
-  Users,
-  Mail,
-  Phone,
-  Clock,
-  ChevronDown,
   List,
   ChevronRight,
   Gift,
@@ -29,16 +18,18 @@ import {
   HelpCircle,
   Wallet,
   RotateCcw,
-  Loader2,
 } from 'lucide-react'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile, hasDeviceAccount, isUserLoggedIn } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
+import { todayIST, getNextDate } from '@/lib/time/ist'
 import BlackThemeFooter from '@/components/footer/BlackThemeFooter'
-import NavDrawer from '@/components/navigation/NavDrawer'
 import AlternatingInfoSection from '@/components/home/AlternatingInfoSection'
 import DarkThemeStatsSection from '@/components/home/DarkThemeStatsSection'
+import UdayHeroSearchBar from '@/components/home/UdayHeroSearchBar'
+import HomeAvailableBuses from '@/components/home/HomeAvailableBuses'
 
-const heroImage = 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
+const heroImage =
+  'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
 
 export default function Page() {
   const router = useRouter()
@@ -49,26 +40,29 @@ export default function Page() {
   const [userName, setUserName] = useState<string>('')
   const [deviceHasAccount, setDeviceHasAccount] = useState<boolean>(false)
 
+  // Default dates
+  const todayStr = useMemo(() => todayIST(), [])
+  const tomorrowStr = useMemo(() => getNextDate(todayStr, 1), [todayStr])
+
+  // Search state for in-place available buses on the homepage
+  const [searchParams, setSearchParams] = useState<{
+    route: 'AHM_PUN' | 'PUN_AHM'
+    fromCity: 'AHILYANAGAR' | 'PUNE'
+    toCity: 'AHILYANAGAR' | 'PUNE'
+    date: string
+    passengerCount: number
+  }>({
+    route: 'AHM_PUN',
+    fromCity: 'AHILYANAGAR',
+    toCity: 'PUNE',
+    date: tomorrowStr,
+    passengerCount: 1,
+  })
+
   useEffect(() => {
     setIsMounted(true)
     setDeviceHasAccount(hasDeviceAccount())
   }, [])
-
-  const handleFindJourney = (e: React.MouseEvent) => {
-    e.preventDefault()
-    startTransition(() => {
-      if ((currentUser && !currentUser.isAnonymous) || isUserLoggedIn(currentUser)) {
-        router.push('/availability')
-      } else {
-        router.push('/account?mode=register&redirect=/availability')
-      }
-    })
-  }
-
-  const findJourneyHref =
-    isMounted && ((currentUser && !currentUser.isAnonymous) || isUserLoggedIn(currentUser))
-      ? '/availability'
-      : '/account?mode=register&redirect=/availability'
 
   useEffect(() => {
     const unsubscribe = subscribeToAuth(async (user) => {
@@ -108,14 +102,39 @@ export default function Page() {
     setMenuOpen(false)
   }
 
+  const handleHeroSearch = (params: {
+    route: 'AHM_PUN' | 'PUN_AHM'
+    fromCity: 'AHILYANAGAR' | 'PUNE'
+    toCity: 'AHILYANAGAR' | 'PUNE'
+    date: string
+    passengerCount: number
+  }) => {
+    setSearchParams(params)
+  }
+
   return (
     <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#0B0F19] text-white">
+      {/* ------------------------------------------------------------- */}
+      {/* FULL-SCREEN HERO SECTION WITH SEARCH COLUMN & SCROLLING CARDS */}
+      {/* ------------------------------------------------------------- */}
+      <section
+        id="top"
+        className="hero-section relative isolate min-h-screen w-full overflow-hidden bg-[#0B0F19] flex flex-col justify-between"
+      >
+        {/* Background Image: Purple coach travelling along highway */}
+        <img
+          src={heroImage}
+          alt="Purple coach travelling along a mountain highway"
+          className="hero-image absolute inset-0 h-full w-full object-cover object-center select-none"
+        />
 
-      <section id="top" className="hero-section relative isolate min-h-[820px] overflow-hidden lg:min-h-[920px] xl:min-h-[980px]">
-        <img src={heroImage} alt="Purple coach travelling along a mountain highway" className="hero-image absolute inset-0 h-full w-full object-cover object-center" />
-        <div className="hero-black-fade absolute inset-0 bg-black/40" />
+        {/* TOP NAVIGATION / NAVBAR */}
         <header className="home-header absolute inset-x-0 top-0 z-[60] flex items-center justify-between px-5 py-5 md:px-10 xl:px-16">
-          <Link href="/" className="flex items-center gap-2.5 text-white no-underline group" aria-label="Uday Travels Home">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 text-white no-underline group"
+            aria-label="Uday Travels Home"
+          >
             <span
               className="brand-logo-mark w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-black font-black flex items-center justify-center font-sans tracking-tight text-xs sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
               style={{ backgroundColor: '#F8B018', color: '#000000', fontWeight: 900 }}
@@ -182,7 +201,7 @@ export default function Page() {
                       <Link
                         href="/account"
                         onClick={() => setMenuOpen(false)}
-                        className="font-extrabold underline text-[#F8B018] hover:text-[#ffca58] transition-colors"
+                        className="text-[#F8B018] font-bold hover:underline"
                       >
                         Sign up
                       </Link>
@@ -190,44 +209,38 @@ export default function Page() {
                   </div>
                 ) : (
                   <div className="pt-4 pb-5">
-                    <div className="p-4 bg-[#111827] border border-[#F8B018]/35 rounded-2xl flex items-center gap-3.5 shadow-lg shadow-black/40">
-                      <div className="w-11 h-11 rounded-full bg-[#F8B018] text-black font-black text-base flex items-center justify-center shadow-md shadow-[#F8B018]/30 shrink-0">
-                        {(userName || currentUser.displayName || 'P')[0]?.toUpperCase()}
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-full bg-[#F8B018] text-black flex items-center justify-center font-bold text-base shadow-md">
+                        {userName ? userName.charAt(0).toUpperCase() : (currentUser.displayName ? currentUser.displayName.charAt(0).toUpperCase() : 'U')}
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-extrabold text-sm text-white truncate">
-                          {userName || currentUser.displayName || 'Passenger'}
+                      <div className="min-w-0">
+                        <div className="text-xs uppercase tracking-wider text-[#F8B018] font-bold">
+                          Welcome
                         </div>
-                        <div className="text-xs text-[#F8B018] font-mono font-bold tracking-wide truncate">
-                          {currentUser.phoneNumber || currentUser.email || ''}
+                        <div className="text-base font-extrabold text-white truncate">
+                          {userName || currentUser.displayName || currentUser.phoneNumber || 'Valued Passenger'}
                         </div>
                       </div>
                     </div>
                   </div>
                 )}
 
-                {/* 2. Section: My details */}
-                <div className="space-y-1.5 pt-1">
-                  <h3 className="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-[#F8B018] mb-2.5">
-                    My details
-                  </h3>
-
-                  {/* Bookings -> Go to Availability Page */}
+                {/* 2. Primary Navigation Links */}
+                <div className="space-y-1 pt-2">
                   <Link
                     href="/availability"
                     onClick={() => setMenuOpen(false)}
-                    className="bg-[#F8B018]/15 border border-[#F8B018]/45 hover:bg-[#F8B018]/25 text-white font-bold px-4 py-3 rounded-2xl flex items-center justify-between transition-all group cursor-pointer shadow-sm shadow-[#F8B018]/10"
+                    className="px-4 py-3 rounded-2xl flex items-center justify-between bg-white/[0.03] hover:bg-white/[0.08] hover:border-[#F8B018]/30 border border-white/5 text-white/90 font-medium transition-all group cursor-pointer"
                   >
                     <div className="flex items-center gap-3.5">
-                      <List size={18} className="text-[#F8B018] stroke-[2.4]" />
-                      <span className="text-sm font-bold text-white group-hover:text-[#F8B018] transition-colors">
+                      <List size={18} className="text-[#F8B018]" />
+                      <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
                         Bookings
                       </span>
                     </div>
-                    <ChevronRight size={18} className="text-[#F8B018] group-hover:translate-x-1 transition-transform" />
+                    <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
                   </Link>
 
-                  {/* Personal information -> Profile Page */}
                   <Link
                     href="/account"
                     onClick={() => setMenuOpen(false)}
@@ -241,18 +254,7 @@ export default function Page() {
                     </div>
                     <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
                   </Link>
-                </div>
 
-                {/* Divider */}
-                <hr className="my-3.5 border-white/10" />
-
-                {/* 3. Section: Payments */}
-                <div className="space-y-1.5">
-                  <h3 className="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-[#F8B018] mb-2.5">
-                    Payments
-                  </h3>
-
-                  {/* Uday Wallet -> Profile Page */}
                   <Link
                     href="/account"
                     onClick={() => setMenuOpen(false)}
@@ -266,8 +268,13 @@ export default function Page() {
                     </div>
                     <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
                   </Link>
+                </div>
 
-                  {/* Redeem gift card -> Renders No Gift Card Found */}
+                {/* 3. Section Divider */}
+                <div className="my-5 border-t border-white/10" />
+
+                {/* 4. Secondary Features */}
+                <div className="space-y-1">
                   <Link
                     href="/gift-cards"
                     onClick={() => setMenuOpen(false)}
@@ -276,23 +283,12 @@ export default function Page() {
                     <div className="flex items-center gap-3.5">
                       <Gift size={18} className="text-[#F8B018]" />
                       <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
-                        Redeem gift card
+                        Redeem Gift Card
                       </span>
                     </div>
                     <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
                   </Link>
-                </div>
 
-                {/* Divider */}
-                <hr className="my-3.5 border-white/10" />
-
-                {/* 4. Section: More */}
-                <div className="space-y-1.5">
-                  <h3 className="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-[#F8B018] mb-2.5">
-                    More
-                  </h3>
-
-                  {/* Offers -> Renders No Offers Found */}
                   <Link
                     href="/offers"
                     onClick={() => setMenuOpen(false)}
@@ -301,28 +297,12 @@ export default function Page() {
                     <div className="flex items-center gap-3.5">
                       <Tag size={18} className="text-[#F8B018]" />
                       <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
-                        Offers & Discounts
+                        Offers
                       </span>
                     </div>
                     <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
                   </Link>
 
-                  {/* Know about Uday Travels -> About Us Page */}
-                  <Link
-                    href="/about"
-                    onClick={() => setMenuOpen(false)}
-                    className="px-4 py-3 rounded-2xl flex items-center justify-between bg-white/[0.03] hover:bg-white/[0.08] hover:border-[#F8B018]/30 border border-white/5 text-white/90 font-medium transition-all group cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3.5">
-                      <Info size={18} className="text-[#F8B018]" />
-                      <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
-                        Know about Uday Travels
-                      </span>
-                    </div>
-                    <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
-                  </Link>
-
-                  {/* Help -> Help FAQ Page */}
                   <Link
                     href="/help"
                     onClick={() => setMenuOpen(false)}
@@ -337,7 +317,6 @@ export default function Page() {
                     <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
                   </Link>
 
-                  {/* Cancel Ticket & Refund Status */}
                   <Link
                     href="/bookings"
                     onClick={() => setMenuOpen(false)}
@@ -376,32 +355,35 @@ export default function Page() {
           </div>
         )}
 
-        <div className="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-[#0B0F19] to-transparent" />
-
-        {/* Accessible Hero Title & Brand Tagline for SEO & QA Integrity (Hidden from visual UI) */}
+        {/* Accessible Hero Title for SEO & QA Integrity */}
         <h1 className="hero-title sr-only">
           UDAY TRAVELS — Pune → Ahilyanagar Daily Luxury Bus Services
         </h1>
 
-        <div className="hero-content relative mx-auto flex min-h-[820px] max-w-[1440px] items-end justify-end px-5 pb-14 pt-32 md:px-10 md:pb-20 md:pt-40 xl:min-h-[980px] xl:px-16">
-          <div className="hidden lg:flex flex-col justify-end items-end text-right pl-8 pb-3">
-            <div className="space-y-4">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 block">Next departure</span>
-                <div className="font-mono text-2xl font-black text-white mt-0.5">
-                  06:40 <span className="text-xs font-normal text-white/60">AM</span>
-                </div>
-              </div>
-              <div className="pt-3 border-t border-white/10">
-                <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/50 block">Travel time</span>
-                <div className="text-xs text-white/80 mt-0.5 font-medium">
-                  02h 45m <span className="text-white/40">/</span> <span className="text-white/60 text-[11px]">via NH60</span>
-                </div>
-              </div>
-            </div>
+        {/* HERO CONTENT: TOP SEARCH PILL + LOWER SCROLLING CARDS */}
+        <div className="relative z-30 pt-20 sm:pt-24 md:pt-26 pb-5 sm:pb-7 flex-1 flex flex-col justify-between w-full">
+          {/* SEARCH COLUMN / PILL */}
+          <div className="w-full">
+            <UdayHeroSearchBar
+              onSearch={handleHeroSearch}
+              initialFrom={searchParams.fromCity}
+              initialTo={searchParams.toCity}
+              initialDate={searchParams.date}
+              initialPax={searchParams.passengerCount}
+            />
+          </div>
+
+          {/* LOWER SCROLLING BUS CARDS */}
+          <div className="w-full">
+            <HomeAvailableBuses
+              route={searchParams.route}
+              date={searchParams.date}
+              passengerCount={searchParams.passengerCount}
+              fromCity={searchParams.fromCity}
+              toCity={searchParams.toCity}
+            />
           </div>
         </div>
-        <div className="absolute bottom-8 right-5 hidden items-center gap-2 text-[10px] uppercase tracking-[0.2em] text-white/50 md:flex xl:right-16"><CircleHelp size={14} /> Need a hand?</div>
       </section>
 
       {/* DARK THEME STATS SECTION - Live Network Metrics with Count-up Animation */}
@@ -417,4 +399,3 @@ export default function Page() {
     </main>
   )
 }
-
