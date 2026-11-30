@@ -123,6 +123,7 @@ export function HomeBookingCard() {
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false)
   const [showFromDropdown, setShowFromDropdown] = useState(false)
   const [showToDropdown, setShowToDropdown] = useState(false)
+  const [showBusListing, setShowBusListing] = useState(false)
 
   // API Trips state
   const [buses, setBuses] = useState<TripAvailabilityItem[]>(DEFAULT_TRIPS)
@@ -199,8 +200,9 @@ export function HomeBookingCard() {
     fetchBuses(route, selectedDate)
   }, [route, selectedDate])
 
-  // Handle Find a bus button click
+  // Handle Find a bus button click - toggles bus listing dropdown
   const handleSearchClick = () => {
+    setShowBusListing((prev) => !prev)
     fetchBuses(route, selectedDate)
   }
 
@@ -240,31 +242,11 @@ export function HomeBookingCard() {
   return (
     <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 relative z-30 font-sans">
       {/* ------------------------------------------------------------- */}
-      {/* WHITE CARD MATCHING USER MOCKUP                               */}
+      {/* CLEAN SEARCH CARD (HEADER REMOVED, BUS DROPDOWN ON CLICK)     */}
       {/* ------------------------------------------------------------- */}
-      <div className="bg-white rounded-3xl shadow-[0_25px_60px_-15px_rgba(0,0,0,0.18)] border border-stone-200/90 p-5 sm:p-7 md:p-8">
-        {/* TOP ROW: A SEAT IS WAITING + WHERE ARE YOU HEADED + FLAT FARE BADGE */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-6 border-b border-stone-100">
-          <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400 block mb-1">
-              A SEAT IS WAITING
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-stone-900 tracking-tight">
-              Where are you headed?
-            </h2>
-          </div>
-
-          <div className="self-start sm:self-auto">
-            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FEF9EE] border border-[#FDE68A] text-xs font-semibold text-[#92400E]">
-              <span>Flat fare</span>
-              <span className="font-extrabold text-[#D97706]">₹200</span>
-              <span>/ seat</span>
-            </div>
-          </div>
-        </div>
-
+      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_-15px_rgba(0,0,0,0.18)] border border-stone-200/90 p-4 sm:p-6 md:p-7">
         {/* SEARCH FORM ROW */}
-        <div className="pt-6">
+        <div>
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-end">
             {/* FIELD 1: FROM */}
             <div ref={fromRef} className="md:col-span-4 relative">
@@ -396,98 +378,102 @@ export function HomeBookingCard() {
               <button
                 type="button"
                 onClick={handleSearchClick}
-                disabled={loading}
+                disabled={loading && !showBusListing}
                 className="w-full h-[48px] px-5 sm:px-6 rounded-xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-stone-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all whitespace-nowrap"
               >
-                {loading ? (
+                {loading && !showBusListing ? (
                   <Loader2 size={16} className="animate-spin text-stone-950" />
                 ) : (
                   <Search size={16} strokeWidth={2.6} className="text-stone-950" />
                 )}
                 <span>Find a bus</span>
+                <ChevronDown
+                  size={15}
+                  strokeWidth={2.5}
+                  className={`text-stone-950 transition-transform duration-200 ${
+                    showBusListing ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
             </div>
           </div>
         </div>
 
-        {/* LIVE RESULTS SECTION (CONNECTED TO API) */}
-        <div className="mt-7 pt-6 border-t border-stone-100 space-y-3.5">
-          {buses.map((bus) => {
-            const isSelecting = selectingTripId === bus.tripId
+        {/* LIVE RESULTS DROPDOWN (OPENS AFTER CLICKING FIND A BUS) */}
+        {showBusListing && (
+          <div className="mt-6 pt-6 border-t border-stone-100 space-y-3.5 animate-in fade-in slide-in-from-top-3 duration-200">
+            {buses.map((bus) => {
+              const isSelecting = selectingTripId === bus.tripId
 
-            return (
-              <div
-                key={bus.tripId}
-                className="rounded-2xl border border-stone-200/90 hover:border-[#F8B018]/60 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all shadow-xs hover:shadow-md"
-              >
-                {/* Left side: Icon + Kicker + Route + Timing Specs */}
-                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-[#D97706] border border-amber-100/80 flex items-center justify-center shrink-0">
-                    <BusFront size={22} strokeWidth={2.2} />
-                  </div>
+              return (
+                <div
+                  key={bus.tripId}
+                  className="rounded-2xl border border-stone-200/90 hover:border-[#F8B018]/60 bg-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all shadow-xs hover:shadow-md"
+                >
+                  {/* Left side: Bus Icon + Route + Timing Specs */}
+                  <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-amber-50 text-[#D97706] border border-amber-100/80 flex items-center justify-center shrink-0">
+                      <BusFront size={22} strokeWidth={2.2} />
+                    </div>
 
-                  <div className="min-w-0">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 block">
-                      UDAY EXPRESS • DAILY
-                    </span>
-                    <h3 className="text-base sm:text-lg font-extrabold text-stone-900 tracking-tight truncate">
-                      {fromCity} → {toCity}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 font-medium mt-0.5">
-                      <span className="flex items-center gap-1 text-stone-700 font-semibold">
-                        <Clock size={13} className="text-stone-400 stroke-[2.2]" />
-                        Departs {bus.departureTime}
-                      </span>
-                      <span>•</span>
-                      <span>Arrives {bus.arrivalTime}</span>
-                      <span>•</span>
-                      <span>{bus.coachLabel || '44-seater coach'}</span>
-                      {bus.seatsLeft !== undefined && (
-                        <>
-                          <span>•</span>
-                          <span className="font-bold text-amber-700">
-                            {bus.seatsLeft} seats left
-                          </span>
-                        </>
-                      )}
+                    <div className="min-w-0">
+                      <h3 className="text-base sm:text-lg font-extrabold text-stone-900 tracking-tight truncate">
+                        {fromCity} → {toCity}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 font-medium mt-1">
+                        <span className="flex items-center gap-1 text-stone-700 font-semibold">
+                          <Clock size={13} className="text-stone-400 stroke-[2.2]" />
+                          Departs {bus.departureTime}
+                        </span>
+                        <span>•</span>
+                        <span>Arrives {bus.arrivalTime}</span>
+                        {bus.seatsLeft !== undefined && (
+                          <>
+                            <span>•</span>
+                            <span className="font-bold text-amber-700">
+                              {bus.seatsLeft} seats left
+                            </span>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Right side: From Price + Choose seats Button */}
-                <div className="flex items-center justify-between sm:justify-end gap-5 shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-stone-100">
-                  <div className="text-left sm:text-right">
-                    <span className="text-[9px] uppercase font-bold tracking-wider text-stone-400 block leading-tight">
-                      FROM
-                    </span>
-                    <span className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight leading-none">
-                      ₹{bus.fare || 200}
-                    </span>
+                  {/* Right side: From Price + Choose seats Button */}
+                  <div className="flex items-center justify-between sm:justify-end gap-5 shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-stone-100">
+                    <div className="text-left sm:text-right">
+                      <span className="text-[9px] uppercase font-bold tracking-wider text-stone-400 block leading-tight">
+                        FROM
+                      </span>
+                      <span className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight leading-none">
+                        ₹{bus.fare || 200}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleChooseSeats(bus)}
+                      disabled={isSelecting}
+                      className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-95 text-stone-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-xs cursor-pointer transition-all"
+                    >
+                      {isSelecting ? (
+                        <>
+                          <Loader2 size={15} className="animate-spin text-stone-950" />
+                          <span>Opening...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Choose seats</span>
+                          <ArrowRight size={15} strokeWidth={2.8} />
+                        </>
+                      )}
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleChooseSeats(bus)}
-                    disabled={isSelecting}
-                    className="px-5 py-2.5 sm:px-6 sm:py-3 rounded-xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-95 text-stone-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-xs cursor-pointer transition-all"
-                  >
-                    {isSelecting ? (
-                      <>
-                        <Loader2 size={15} className="animate-spin text-stone-950" />
-                        <span>Opening...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Choose seats</span>
-                        <ArrowRight size={15} strokeWidth={2.8} />
-                      </>
-                    )}
-                  </button>
                 </div>
-              </div>
-            )
-          })}
-        </div>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       {/* DATE PICKER MODAL */}
