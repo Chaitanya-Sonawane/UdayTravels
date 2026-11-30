@@ -39,6 +39,7 @@ export default function Page() {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [userName, setUserName] = useState<string>('')
   const [deviceHasAccount, setDeviceHasAccount] = useState<boolean>(false)
+  const [scrolled, setScrolled] = useState<boolean>(false)
 
   // Default dates
   const todayStr = useMemo(() => todayIST(), [])
@@ -64,6 +65,12 @@ export default function Page() {
     setIsMounted(true)
     setDeviceHasAccount(hasDeviceAccount())
 
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 20)
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    handleScroll()
+
     // Read URL search params if navigated with query params
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search)
@@ -84,6 +91,8 @@ export default function Page() {
         setSearchTrigger((prev) => prev + 1)
       }
     }
+
+    return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
   useEffect(() => {
@@ -153,8 +162,14 @@ export default function Page() {
         {/* Black fade overlay across the whole screen background image */}
         <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
 
-        {/* TOP NAVIGATION / NAVBAR */}
-        <header className="home-header absolute inset-x-0 top-0 z-[60] flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-5 md:px-10 xl:px-16">
+        {/* TOP NAVIGATION / NAVBAR (FIXED FOR WHOLE MAIN PAGE) */}
+        <header
+          className={`home-header fixed inset-x-0 top-0 z-[60] flex items-center justify-between px-4 py-3.5 sm:px-6 md:px-10 xl:px-16 transition-all duration-300 ${
+            scrolled
+              ? 'bg-[#0B0F19]/90 backdrop-blur-md border-b border-white/10 shadow-lg shadow-black/25 py-3 sm:py-3.5'
+              : 'bg-gradient-to-b from-black/70 via-black/25 to-transparent sm:py-5'
+          }`}
+        >
           <Link
             href="/"
             className="flex items-center gap-2.5 text-white no-underline group"
@@ -407,8 +422,8 @@ export default function Page() {
             </p>
           </div>
 
-          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - RESPONSIVE & LIFTED 10% UPWARD */}
-          <div className="w-full pt-1 sm:pt-4 pb-1 sm:pb-4 -translate-y-[10%] md:-translate-y-8 lg:-translate-y-[8vh] xl:-translate-y-[10vh]">
+          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - RESPONSIVE & LIFTED 12% UPWARD */}
+          <div className="w-full pt-1 sm:pt-4 pb-1 sm:pb-4 -translate-y-[12%] sm:-translate-y-[12%] md:-translate-y-[12vh] lg:-translate-y-[12vh] xl:-translate-y-[12vh]">
             <HomeBookingCard />
           </div>
         </div>
