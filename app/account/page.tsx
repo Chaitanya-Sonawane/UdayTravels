@@ -628,11 +628,11 @@ export function AccountPageContent({
         </div>
       </header>
 
-      {/* Hero Section with Purple Coach, yellow eyebrow and two-tone bold typography */}
-      <section className="availability-hero !h-[140px] min-h-[140px]">
+      {/* Hero Section with Purple Coach, yellow eyebrow and two-tone bold typography matching Availability Page */}
+      <section className="availability-hero">
         <div className="availability-hero-overlay" />
-        <div className="availability-hero-copy !py-4 !px-4">
-          <h1 className="!text-[2rem] !leading-[0.88]" suppressHydrationWarning>
+        <div className="availability-hero-copy">
+          <h1 suppressHydrationWarning>
             {currentUser ? (
               <>
                 MY
