@@ -213,9 +213,6 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-snug flex items-center gap-2 flex-wrap">
             <span>{trip.departure.place} to {trip.arrival.place}</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-            {summaryLine}
-          </p>
         </div>
         <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-xs font-extrabold tracking-wide shrink-0 shadow-2xs">
           NH60 Express

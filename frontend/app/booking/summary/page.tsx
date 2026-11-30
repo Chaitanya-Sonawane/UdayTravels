@@ -255,7 +255,6 @@ function BookingSummaryContent() {
   const isToPune = (journey.to || '').toLowerCase().includes('pune')
 
   const tripData = {
-    seatType: 'Deluxe Air-Conditioned Coach',
     departure: {
       time: formatDisplayTime(journey.departure, '07:00 AM'),
       date: tripDate,
