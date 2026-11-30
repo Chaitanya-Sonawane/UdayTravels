@@ -134,20 +134,23 @@ export default function Page() {
   }
 
   return (
-    <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-white text-white">
+    <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#0B0F19] text-white">
       {/* ------------------------------------------------------------- */}
-      {/* FULL-SCREEN HERO SECTION WITH CLEAN PURPLE COACH BACKGROUND   */}
+      {/* FULL-SCREEN HERO SECTION WITH BLACK FADE & FULL BG IMAGE      */}
       {/* ------------------------------------------------------------- */}
       <section
         id="top"
-        className="hero-section relative isolate w-full min-h-[440px] sm:min-h-[500px] md:min-h-[560px] overflow-hidden bg-[#0B0F19]"
+        className="hero-section relative isolate min-h-screen w-full overflow-hidden bg-[#0B0F19] flex flex-col justify-between"
       >
-        {/* Background Image: Purple coach travelling along highway */}
+        {/* Full Screen Background Image: Purple coach travelling along highway */}
         <img
           src={heroImage}
           alt="Purple coach travelling along a mountain highway"
-          className="hero-image absolute inset-0 h-full w-full object-cover object-[center_35%] select-none"
+          className="hero-image absolute inset-0 h-full w-full object-cover object-center select-none"
         />
+
+        {/* Black fade overlay across the whole screen background image */}
+        <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
 
         {/* TOP NAVIGATION / NAVBAR */}
         <header className="home-header absolute inset-x-0 top-0 z-[60] flex items-center justify-between px-5 py-5 md:px-10 xl:px-16">
@@ -376,18 +379,35 @@ export default function Page() {
           </div>
         )}
 
-        {/* Accessible Hero Title for SEO & QA Integrity */}
-        <h1 className="hero-title sr-only">
-          UDAY TRAVELS — Pune → Ahilyanagar Daily Luxury Bus Services
-        </h1>
-      </section>
+        {/* HERO CONTENT: LEFT TYPOGRAPHY + BOTTOM SEARCH COLUMN (FULL IMAGE PAGE) */}
+        <div className="relative z-30 pt-24 sm:pt-28 md:pt-32 pb-8 sm:pb-12 px-5 md:px-10 xl:px-16 flex-1 flex flex-col justify-between max-w-[1440px] mx-auto w-full">
+          {/* LEFT SIDE: MAKE THE ROAD YOURS */}
+          <div className="w-full max-w-xl lg:max-w-2xl pt-6 sm:pt-10">
+            {/* Route Accent Subtitle */}
+            <div className="flex items-center gap-2.5 sm:gap-3 text-[#F8B018] text-xs sm:text-sm font-black tracking-[0.2em] uppercase mb-2.5 sm:mb-3 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+              <span className="w-6 sm:w-10 h-[2px] bg-[#F8B018]" />
+              <span className="hidden">Pune → Ahilyanagar</span>
+              <span>PUNE ⇄ AHILYANAGAR</span>
+              <span className="w-6 sm:w-10 h-[2px] bg-[#F8B018]" />
+            </div>
 
-      {/* ------------------------------------------------------------- */}
-      {/* SOLID CUT WHITE BACKGROUND SECTION (HALF OF CARD OVERLAPS BG) */}
-      {/* ------------------------------------------------------------- */}
-      <section className="relative z-30 w-full bg-white pb-14 sm:pb-20">
-        <div className="-mt-11 sm:-mt-13 md:-mt-14">
-          <HomeBookingCard />
+            {/* Main Headline: MAKE THE ROAD YOURS. */}
+            <h1 className="hero-title font-chakra font-black text-4xl sm:text-6xl md:text-7xl lg:text-[5.5rem] xl:text-[6.5rem] uppercase leading-[0.88] tracking-[-0.03em] drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]">
+              <span className="hero-title-inner text-white block">
+                MAKE THE<br />
+                <span className="text-[#F8B018]">ROAD YOURS.</span>
+              </span>
+            </h1>
+
+            <p className="mt-3 sm:mt-4 max-w-md text-sm sm:text-base text-white/85 font-medium drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+              Thoughtfully timed, quietly comfortable, always moving.
+            </p>
+          </div>
+
+          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE */}
+          <div className="w-full pt-8 sm:pt-12">
+            <HomeBookingCard />
+          </div>
         </div>
       </section>
 

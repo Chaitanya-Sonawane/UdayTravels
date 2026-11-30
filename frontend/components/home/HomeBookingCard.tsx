@@ -247,9 +247,9 @@ export function HomeBookingCard() {
       <div className="bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_-15px_rgba(0,0,0,0.18)] border border-stone-200/90 p-4 sm:p-6 md:p-7">
         {/* SEARCH FORM ROW */}
         <div>
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-end gap-3 sm:gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-end">
             {/* FIELD 1: FROM */}
-            <div ref={fromRef} className="relative flex-1 min-w-0">
+            <div ref={fromRef} className="md:col-span-4 relative">
               <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-1.5">
                 FROM
               </label>
@@ -271,7 +271,7 @@ export function HomeBookingCard() {
 
               {/* From Dropdown */}
               {showFromDropdown && (
-                <div className="absolute left-0 top-full mt-2 w-56 bg-white rounded-xl border border-stone-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="absolute left-0 top-full mt-2 w-56 bg-white rounded-xl border border-stone-200 shadow-xl p-2 z-50">
                   {(['Ahilyanagar', 'Pune'] as const).map((city) => (
                     <button
                       key={city}
@@ -296,7 +296,7 @@ export function HomeBookingCard() {
             </div>
 
             {/* CIRCULAR SWAP BUTTON */}
-            <div className="flex justify-center -my-1 lg:my-0 lg:mb-1 shrink-0 self-center lg:self-end">
+            <div className="flex justify-center -my-1 md:my-0 md:-mx-2 z-10 self-center md:self-end md:mb-1">
               <button
                 type="button"
                 onClick={handleSwap}
@@ -308,7 +308,7 @@ export function HomeBookingCard() {
             </div>
 
             {/* FIELD 2: TO */}
-            <div ref={toRef} className="relative flex-1 min-w-0">
+            <div ref={toRef} className="md:col-span-3 relative">
               <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-1.5">
                 TO
               </label>
@@ -330,7 +330,7 @@ export function HomeBookingCard() {
 
               {/* To Dropdown */}
               {showToDropdown && (
-                <div className="absolute left-0 top-full mt-2 w-56 bg-white rounded-xl border border-stone-200 shadow-xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="absolute left-0 top-full mt-2 w-56 bg-white rounded-xl border border-stone-200 shadow-xl p-2 z-50">
                   {(['Ahilyanagar', 'Pune'] as const).map((city) => (
                     <button
                       key={city}
@@ -355,7 +355,7 @@ export function HomeBookingCard() {
             </div>
 
             {/* FIELD 3: TRAVEL DATE */}
-            <div className="relative flex-1 min-w-0">
+            <div className="md:col-span-3 relative">
               <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-1.5">
                 TRAVEL DATE
               </label>
@@ -374,12 +374,12 @@ export function HomeBookingCard() {
             </div>
 
             {/* FIND A BUS BUTTON */}
-            <div className="shrink-0 lg:mb-0">
+            <div className="md:col-span-1 md:w-auto">
               <button
                 type="button"
                 onClick={handleSearchClick}
                 disabled={loading && !showBusListing}
-                className="w-full lg:w-auto h-[48px] px-6 sm:px-7 rounded-xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-stone-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all whitespace-nowrap"
+                className="w-full h-[48px] px-5 sm:px-6 rounded-xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-stone-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all whitespace-nowrap"
               >
                 {loading && !showBusListing ? (
                   <Loader2 size={16} className="animate-spin text-stone-950" />
