@@ -51,6 +51,7 @@ type BookingState = {
   loadedSeats: Seat[]
   setJourney: (journey: Partial<BookingJourney>) => void
   setPassengerCount: (count: number) => void
+  setPassengers: (passengers: Passenger[]) => void
   updatePassenger: (id: string, updates: Partial<Passenger>) => void
   setPassengerPrefs: (id: string, prefs: Partial<PassengerPrefs>) => void
   assignSeat: (passengerId: string, seatId: string) => void
@@ -136,20 +137,59 @@ export const useBookingStore = create<BookingState>()(
           const selected = passengers.flatMap((passenger) => (passenger.seatId ? [passenger.seatId] : []))
           return { passengerCount: safeCount, passengers, selected }
         }),
+      setPassengers: (passengers) =>
+        set(() => {
+          const safeCount = Math.max(1, Math.min(6, passengers.length))
+          const selected = passengers.flatMap((passenger) => (passenger.seatId ? [passenger.seatId] : []))
+          return { passengerCount: safeCount, passengers: passengers.slice(0, safeCount), selected }
+        }),
       updatePassenger: (id, updates) =>
-        set((state) => ({
-          passengers: state.passengers.map((passenger) =>
-            passenger.id === id ? { ...passenger, ...updates } : passenger
-          ),
-        })),
+        set((state) => {
+          const index = state.passengers.findIndex((passenger) => passenger.id === id)
+          if (index >= 0) {
+            const passengers = [...state.passengers]
+            const target = passengers[index]
+            if (target) {
+              passengers[index] = { ...target, ...updates, id: target.id }
+            }
+            return { passengers }
+          }
+          return {
+            passengers: [
+              ...state.passengers,
+              {
+                id,
+                name: '',
+                age: '',
+                prefs: { seatType: 'any', area: 'any' },
+                ...updates,
+              },
+            ],
+          }
+        }),
       setPassengerPrefs: (id, prefs) =>
-        set((state) => ({
-          passengers: state.passengers.map((passenger) =>
-            passenger.id === id
-              ? { ...passenger, prefs: { ...passenger.prefs, ...prefs } }
-              : passenger
-          ),
-        })),
+        set((state) => {
+          const index = state.passengers.findIndex((passenger) => passenger.id === id)
+          if (index >= 0) {
+            const passengers = [...state.passengers]
+            const target = passengers[index]
+            if (target) {
+              passengers[index] = { ...target, id: target.id, prefs: { ...target.prefs, ...prefs } }
+            }
+            return { passengers }
+          }
+          return {
+            passengers: [
+              ...state.passengers,
+              {
+                id,
+                name: '',
+                age: '',
+                prefs: { seatType: 'any', area: 'any', ...prefs },
+              },
+            ],
+          }
+        }),
       assignSeat: (passengerId, seatId) =>
         set((state) => {
           const passengers = state.passengers.map((passenger) =>

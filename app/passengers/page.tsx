@@ -18,9 +18,10 @@ import {
   Sparkles,
   Menu,
   UserRound,
+  Loader2,
 } from 'lucide-react'
 import { useEffect, useState, useMemo } from 'react'
-import { useBookingStore, type RiderGender, type PassengerPrefs } from '@/lib/booking-store'
+import { useBookingStore, type RiderGender, type PassengerPrefs, type Passenger } from '@/lib/booking-store'
 import { todayIST } from '@/lib/time/ist'
 import { fetchCurrentProfile, subscribeToAuth, signOutUser } from '@/lib/auth/client-auth'
 import { SavedPassenger, UserProfile } from '@/lib/schema/account'
@@ -99,6 +100,7 @@ function PassengerCard({
   onPickProfile,
   savedTravellers,
   onPickSaved,
+  fieldErrors,
 }: {
   index: number
   name: string
@@ -111,6 +113,7 @@ function PassengerCard({
   onPickProfile?: () => void
   savedTravellers: SavedPassenger[]
   onPickSaved: (saved: SavedPassenger) => void
+  fieldErrors?: { name?: boolean; age?: boolean; gender?: boolean }
 }) {
   // Deduplicate and combine into single 1-click option per person (no duplicate profile/self)
   // Available for Passenger 1 and all passengers below from saved travellers
@@ -166,12 +169,27 @@ function PassengerCard({
     return list
   }, [index, userProfile, savedTravellers])
 
+  const hasErrors = Boolean(fieldErrors && (fieldErrors.name || fieldErrors.age || fieldErrors.gender))
+
   return (
-    <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-xs mb-4 hover:border-slate-300 transition-all">
+    <div
+      id={`passenger-card-${index}`}
+      className={`bg-white border rounded-2xl p-4 sm:p-5 shadow-xs mb-4 transition-all ${
+        hasErrors
+          ? 'border-rose-300 ring-2 ring-rose-200/60 shadow-rose-100'
+          : 'border-slate-200/90 hover:border-slate-300'
+      }`}
+    >
       {/* Header */}
       <div className="flex items-center justify-between pb-3 mb-3.5 border-b border-slate-100">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center text-xs font-black">
+          <div
+            className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black ${
+              hasErrors
+                ? 'bg-rose-500 text-white'
+                : 'bg-amber-500/10 text-amber-600'
+            }`}
+          >
             {index + 1}
           </div>
           <h3 className="text-sm font-bold text-slate-900">Passenger {index + 1}</h3>
@@ -261,8 +279,15 @@ function PassengerCard({
             onChange={(event) => onChange({ name: event.target.value })}
             placeholder="As per ID proof"
             required
-            className="w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-all"
+            className={`w-full h-11 px-3.5 rounded-xl border text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-all ${
+              fieldErrors?.name
+                ? 'border-rose-400 bg-rose-50/20 ring-2 ring-rose-400/20 focus:border-rose-500'
+                : 'border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20'
+            }`}
           />
+          {fieldErrors?.name && (
+            <span className="text-[11px] font-bold text-rose-600 block mt-1">Full Name is required</span>
+          )}
         </div>
         <div>
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
@@ -276,17 +301,37 @@ function PassengerCard({
             max="100"
             placeholder="Age"
             required
-            className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-all text-center"
+            className={`w-full h-11 px-3 rounded-xl border text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-all text-center ${
+              fieldErrors?.age
+                ? 'border-rose-400 bg-rose-50/20 ring-2 ring-rose-400/20 focus:border-rose-500'
+                : 'border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20'
+            }`}
           />
+          {fieldErrors?.age && (
+            <span className="text-[11px] font-bold text-rose-600 block mt-1">Valid Age required</span>
+          )}
         </div>
       </div>
 
       {/* Gender Selection */}
       <div className="mb-3.5">
-        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-          Gender <span className="text-rose-500">*</span>
-        </label>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="flex items-center justify-between mb-1.5">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            Gender <span className="text-rose-500">*</span>
+          </label>
+          {fieldErrors?.gender && (
+            <span className="text-[11px] font-bold text-rose-600 animate-pulse">
+              Please select Woman or Man
+            </span>
+          )}
+        </div>
+        <div
+          className={`grid grid-cols-2 gap-2.5 p-1 rounded-xl transition-all ${
+            fieldErrors?.gender
+              ? 'bg-rose-50/70 border border-rose-300 ring-2 ring-rose-400/30'
+              : ''
+          }`}
+        >
           <button
             type="button"
             onClick={() => onChange({ gender: 'woman' })}
@@ -338,6 +383,8 @@ export default function PassengersPage() {
 
   const [step, setStep] = useState<'count' | 'details'>('details')
   const [savedTravellers, setSavedTravellers] = useState<SavedPassenger[]>([])
+  const [validationErrors, setValidationErrors] = useState<Record<number, { name?: boolean; age?: boolean; gender?: boolean }>>({})
+  const [submitting, setSubmitting] = useState(false)
 
   // Ensure we always have exact cards matching passengerCount
   const effectivePassengers = useMemo(() => {
@@ -607,6 +654,17 @@ export default function PassengersPage() {
 
   const total = passengerCount * journey.fare
 
+  const handlePassengerChange = (index: number, id: string, updates: Partial<Passenger>) => {
+    setError('')
+    setValidationErrors((prev) => {
+      if (!prev[index]) return prev
+      const copy = { ...prev }
+      delete copy[index]
+      return copy
+    })
+    updatePassenger(id, updates)
+  }
+
   const continueToDetails = (e?: React.MouseEvent) => {
     if (e) {
       e.preventDefault()
@@ -617,7 +675,9 @@ export default function PassengersPage() {
   }
 
   const continueToSeats = async () => {
-    // 1. Validation
+    setError('')
+
+    // 1. Validation for route & stops
     if (routeNotAvailable) {
       return setError('Boarding points not available for this route yet.')
     }
@@ -628,20 +688,63 @@ export default function PassengersPage() {
       return setError('Please choose your dropping destination point.')
     }
 
-    const incomplete = passengers.findIndex(
-      (passenger) => !passenger.name.trim() || !passenger.age || !passenger.gender
-    )
-    if (incomplete >= 0) {
-      return setError(
-        `Please complete Passenger ${incomplete + 1} details (name, age, and gender are strictly required).`
-      )
+    const count = Math.max(1, Math.min(6, passengerCount || 1))
+    const currentPax = effectivePassengers.slice(0, count)
+
+    const errors: Record<number, { name?: boolean; age?: boolean; gender?: boolean }> = {}
+    let firstErrorMsg = ''
+
+    for (let i = 0; i < currentPax.length; i++) {
+      const p = currentPax[i]
+      if (!p) continue
+      const pErrors: { name?: boolean; age?: boolean; gender?: boolean } = {}
+      const missingParts: string[] = []
+
+      if (!p.name || !p.name.trim()) {
+        pErrors.name = true
+        missingParts.push('Full Name')
+      }
+      if (!p.age || isNaN(Number(p.age)) || Number(p.age) <= 0 || Number(p.age) > 120) {
+        pErrors.age = true
+        missingParts.push('valid Age')
+      }
+      if (!p.gender) {
+        pErrors.gender = true
+        missingParts.push('Gender (Woman or Man)')
+      }
+
+      if (missingParts.length > 0) {
+        errors[i] = pErrors
+        if (!firstErrorMsg) {
+          firstErrorMsg = `Passenger ${i + 1}: Please enter ${missingParts.join(' and ')}.`
+        }
+      }
     }
 
-    // 2. Auto-save new travellers to Firestore if user is logged in
+    if (Object.keys(errors).length > 0) {
+      setValidationErrors(errors)
+      setError(firstErrorMsg)
+      if (typeof document !== 'undefined') {
+        const firstIdx = Object.keys(errors)[0]
+        const element = document.getElementById(`passenger-card-${firstIdx}`)
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
+      }
+      return
+    }
+
+    setValidationErrors({})
+    setSubmitting(true)
+
+    // Ensure Zustand store is cleanly synced with validated passengers
+    useBookingStore.getState().setPassengers(currentPax)
+    useBookingStore.getState().setPassengerCount(currentPax.length)
+
+    // 2. Auto-save new travellers to Firestore in background without blocking navigation
     if (isLoggedIn && saveToProfile) {
-      try {
-        const headers = await getApiAuthHeaders()
-        for (const p of passengers) {
+      getApiAuthHeaders().then((headers) => {
+        for (const p of currentPax) {
           const alreadySaved = savedTravellers.some(
             (s) => s.name.toLowerCase() === p.name.trim().toLowerCase()
           )
@@ -657,7 +760,7 @@ export default function PassengersPage() {
             }).catch(() => {})
           }
         }
-      } catch {}
+      }).catch(() => {})
     }
 
     const route = journey.routeId || 'AHM_PUN'
@@ -895,7 +998,8 @@ export default function PassengersPage() {
                   age={passenger.age}
                   gender={passenger.gender}
                   prefs={passenger.prefs}
-                  onChange={(updates) => updatePassenger(passenger.id, updates)}
+                  fieldErrors={validationErrors[index]}
+                  onChange={(updates) => handlePassengerChange(index, passenger.id, updates)}
                   onPrefsChange={(p) => setPassengerPrefs(passenger.id, p)}
                   userProfile={userProfile}
                   onPickProfile={() => {
@@ -905,19 +1009,23 @@ export default function PassengersPage() {
                         userProfile.gender?.toLowerCase() === 'female'
                           ? 'woman'
                           : 'man'
-                      updatePassenger(passenger.id, {
+                      handlePassengerChange(index, passenger.id, {
                         name: userProfile.name,
-                        age: String(userProfile.age),
+                        age: String(userProfile.age || 28),
                         gender: normalizedGender,
                       })
                     }
                   }}
                   savedTravellers={savedTravellers}
                   onPickSaved={(saved) => {
-                    updatePassenger(passenger.id, {
+                    handlePassengerChange(index, passenger.id, {
                       name: saved.name,
                       age: String(saved.age),
-                      gender: saved.gender?.toLowerCase() === 'female' || saved.gender?.toLowerCase() === 'woman' ? 'woman' : 'man',
+                      gender:
+                        saved.gender?.toLowerCase() === 'female' ||
+                        saved.gender?.toLowerCase() === 'woman'
+                          ? 'woman'
+                          : 'man',
                     })
                   }}
                 />
@@ -1022,10 +1130,19 @@ export default function PassengersPage() {
             <button
               className="w-full min-h-[50px] rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-extrabold text-sm tracking-wide shadow-xs hover:shadow active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               type="submit"
-              disabled={routeNotAvailable || loadingRoute}
+              disabled={routeNotAvailable || loadingRoute || submitting}
             >
-              <span>{routeNotAvailable ? 'Stops Not Available' : `Continue to select ${passengerCount > 1 ? `${passengerCount} seats` : 'seat'}`}</span>
-              <ArrowRight size={17} />
+              {submitting ? (
+                <>
+                  <Loader2 className="animate-spin" size={17} />
+                  <span>Opening seat selection...</span>
+                </>
+              ) : (
+                <>
+                  <span>{routeNotAvailable ? 'Stops Not Available' : `Continue to select ${passengerCount > 1 ? `${passengerCount} seats` : 'seat'}`}</span>
+                  <ArrowRight size={17} />
+                </>
+              )}
             </button>
           </form>
         )}
