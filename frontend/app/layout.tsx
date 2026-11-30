@@ -4,7 +4,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'Uday Travels — Make the road yours',
-  description: 'Thoughtfully timed travel from Pune to Ahilyanagar.',
+  description: 'Thoughtfully timed travel from Pune to Ahilyanagar. Book your next journey with Uday Travels.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -39,20 +39,8 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
-          rel="stylesheet"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Bruno+Ace&family=Oxanium:wght@200..800&family=Russo+One&family=Tektur:wght@400..900&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="antialiased">
+    <html lang="en" className="dark bg-[#0B0F19]" data-scroll-behavior="smooth">
+      <body className="antialiased bg-[#0B0F19] text-white overflow-x-hidden min-h-screen">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>

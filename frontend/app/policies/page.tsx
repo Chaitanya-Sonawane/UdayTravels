@@ -44,9 +44,10 @@ export default function PoliciesPage() {
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <ul className="space-y-3 list-disc list-inside">
             <li><strong className="text-white">25% Bank/UPI Refund:</strong> Directly returned to your original payment method (Bank account or UPI) within 3-5 business days.</li>
-            <li><strong className="text-white">75% Instant Wallet Credit:</strong> Credited immediately to your Uday Travels Wallet with zero deductions, usable on any future booking without expiry.</li>
+            <li><strong className="text-white">75% Instant Wallet Credit:</strong> Credited immediately to your Uday Travels Wallet with no expiry, usable on any future booking.</li>
+            <li><strong className="text-white">₹50 Fee Per Seat:</strong> A ₹50 per-seat cancellation charge may apply on eligible cancellations.</li>
             <li><strong className="text-white">2-Hour Cutoff Window:</strong> Cancellations are permitted until exactly 2 hours prior to scheduled coach departure.</li>
-            <li><strong className="text-white">Departure Cutoff:</strong> Cancellations requested within 2 hours of departure or after departure are non-refundable.</li>
+            <li><strong className="text-white">Departure Cutoff:</strong> Cancellations requested within 2 hours of departure or after the bus has departed are non-refundable.</li>
           </ul>
         </div>
       ),
@@ -95,7 +96,7 @@ export default function PoliciesPage() {
   ]
 
   return (
-    <main className="min-h-screen bg-[#0B0F19] text-white">
+    <main className="min-h-screen bg-[#0B0F19] text-white font-jakarta">
       <header className="border-b border-white/10 bg-[#0B0F19]/90 px-5 py-5 md:px-10 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md">
         <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors">
           <ArrowLeft size={16} /> Back to home
