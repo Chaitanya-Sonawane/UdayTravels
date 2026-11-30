@@ -253,15 +253,15 @@ export function HomeBookingCard() {
       {/* ------------------------------------------------------------- */}
       {/* CLEAN SEARCH CARD (HEADER REMOVED, BUS DROPDOWN ON CLICK)     */}
       {/* ------------------------------------------------------------- */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_-15px_rgba(0,0,0,0.18)] border border-stone-200/90 p-4 sm:p-6 md:p-7">
+      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_-15px_rgba(0,0,0,0.18)] border border-stone-200/90 p-3 sm:p-6 md:p-7">
         {/* SEARCH FORM */}
         <div>
-          <div className="flex flex-col lg:flex-row items-stretch lg:items-end gap-3 sm:gap-3.5">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-end gap-2 sm:gap-3.5">
             {/* FROM & TO GROUP */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5 sm:gap-3 flex-1 lg:flex-[1.8] min-w-0">
+            <div className="grid grid-cols-[1fr_auto_1fr] sm:flex sm:flex-row items-center sm:items-end gap-1.5 sm:gap-3 flex-1 lg:flex-[1.8] min-w-0">
               {/* FIELD 1: FROM */}
               <div ref={fromRef} className="flex-1 min-w-0 relative">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-1.5">
+                <label className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-0.5 sm:mb-1.5">
                   FROM
                 </label>
                 <div
@@ -269,20 +269,20 @@ export function HomeBookingCard() {
                     setShowFromDropdown((v) => !v)
                     setShowToDropdown(false)
                   }}
-                  className="w-full bg-white hover:bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[48px]"
+                  className="w-full bg-white hover:bg-stone-50 border border-stone-200 rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2 cursor-pointer transition-colors h-[42px] sm:h-[48px]"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <MapPin className="text-[#D97706] shrink-0" size={18} strokeWidth={2.4} />
-                    <span className="text-sm font-bold text-stone-900 truncate">
+                  <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                    <MapPin className="text-[#D97706] shrink-0" size={16} strokeWidth={2.4} />
+                    <span className="text-xs sm:text-sm font-bold text-stone-900 truncate">
                       {fromCity}
                     </span>
                   </div>
-                  <ChevronDown size={15} className="text-stone-400 shrink-0" />
+                  <ChevronDown size={14} className="text-stone-400 shrink-0" />
                 </div>
 
                 {/* From Dropdown */}
                 {showFromDropdown && (
-                  <div className="absolute left-0 top-full mt-2 w-56 bg-white rounded-xl border border-stone-200 shadow-xl p-2 z-50">
+                  <div className="absolute left-0 top-full mt-2 w-52 sm:w-56 bg-white rounded-xl border border-stone-200 shadow-xl p-2 z-50">
                     {(['Ahilyanagar', 'Pune'] as const).map((city) => (
                       <button
                         key={city}
@@ -307,20 +307,20 @@ export function HomeBookingCard() {
               </div>
 
               {/* CIRCULAR SWAP BUTTON */}
-              <div className="flex justify-center self-center sm:self-end pb-0 sm:pb-1 shrink-0 -my-1 sm:my-0">
+              <div className="flex justify-center self-center sm:self-end pb-0 sm:pb-1 shrink-0 pt-3 sm:pt-0">
                 <button
                   type="button"
                   onClick={handleSwap}
                   aria-label="Swap departure and destination"
-                  className="w-10 h-10 rounded-full bg-white hover:bg-stone-50 border border-stone-200 shadow-xs flex items-center justify-center text-[#D97706] hover:text-[#B45309] transition-transform active:scale-90 cursor-pointer shrink-0"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-stone-50 border border-stone-200 shadow-xs flex items-center justify-center text-[#D97706] hover:text-[#B45309] transition-transform active:scale-90 cursor-pointer shrink-0"
                 >
-                  <ArrowLeftRight size={16} strokeWidth={2.2} />
+                  <ArrowLeftRight size={14} strokeWidth={2.2} />
                 </button>
               </div>
 
               {/* FIELD 2: TO */}
               <div ref={toRef} className="flex-1 min-w-0 relative">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-1.5">
+                <label className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-0.5 sm:mb-1.5">
                   TO
                 </label>
                 <div
@@ -328,20 +328,20 @@ export function HomeBookingCard() {
                     setShowToDropdown((v) => !v)
                     setShowFromDropdown(false)
                   }}
-                  className="w-full bg-white hover:bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[48px]"
+                  className="w-full bg-white hover:bg-stone-50 border border-stone-200 rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2 cursor-pointer transition-colors h-[42px] sm:h-[48px]"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <MapPin className="text-[#D97706] shrink-0" size={18} strokeWidth={2.4} />
-                    <span className="text-sm font-bold text-stone-900 truncate">
+                  <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                    <MapPin className="text-[#D97706] shrink-0" size={16} strokeWidth={2.4} />
+                    <span className="text-xs sm:text-sm font-bold text-stone-900 truncate">
                       {toCity}
                     </span>
                   </div>
-                  <ChevronDown size={15} className="text-stone-400 shrink-0" />
+                  <ChevronDown size={14} className="text-stone-400 shrink-0" />
                 </div>
 
                 {/* To Dropdown */}
                 {showToDropdown && (
-                  <div className="absolute left-0 top-full mt-2 w-56 bg-white rounded-xl border border-stone-200 shadow-xl p-2 z-50">
+                  <div className="absolute left-0 top-full mt-2 w-52 sm:w-56 bg-white rounded-xl border border-stone-200 shadow-xl p-2 z-50">
                     {(['Ahilyanagar', 'Pune'] as const).map((city) => (
                       <button
                         key={city}
@@ -367,23 +367,23 @@ export function HomeBookingCard() {
             </div>
 
             {/* DATE & FIND A BUS GROUP */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5 sm:gap-3 flex-1 lg:flex-[1.4] min-w-0">
+            <div className="grid grid-cols-[1.15fr_1fr] sm:flex sm:flex-row items-end gap-2 sm:gap-3 flex-1 lg:flex-[1.4] min-w-0">
               {/* FIELD 3: TRAVEL DATE */}
               <div className="flex-1 min-w-0 relative">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-1.5">
+                <label className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-0.5 sm:mb-1.5">
                   TRAVEL DATE
                 </label>
                 <div
                   onClick={() => setIsDatePickerOpen(true)}
-                  className="w-full bg-white hover:bg-stone-50 border border-stone-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors h-[48px]"
+                  className="w-full bg-white hover:bg-stone-50 border border-stone-200 rounded-xl px-2.5 sm:px-3.5 py-1.5 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2 cursor-pointer transition-colors h-[42px] sm:h-[48px]"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <CalendarDays className="text-stone-400 shrink-0" size={18} strokeWidth={2} />
-                    <span className="text-sm font-medium text-stone-700 truncate">
+                  <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                    <CalendarDays className="text-stone-400 shrink-0" size={16} strokeWidth={2} />
+                    <span className="text-xs sm:text-sm font-medium text-stone-700 truncate">
                       {dateDisplay}
                     </span>
                   </div>
-                  <CalendarDays size={15} className="text-stone-400 shrink-0" />
+                  <CalendarDays size={14} className="text-stone-400 shrink-0" />
                 </div>
               </div>
 
@@ -393,16 +393,16 @@ export function HomeBookingCard() {
                   type="button"
                   onClick={handleSearchClick}
                   disabled={loading && !showBusListing}
-                  className="w-full sm:w-auto h-[48px] px-6 sm:px-7 rounded-xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-stone-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-all whitespace-nowrap"
+                  className="w-full sm:w-auto h-[42px] sm:h-[48px] px-3.5 sm:px-7 rounded-xl bg-[#F8B018] hover:bg-[#E5A010] active:scale-[0.98] text-stone-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 shadow-xs cursor-pointer transition-all whitespace-nowrap"
                 >
                   {loading && !showBusListing ? (
-                    <Loader2 size={16} className="animate-spin text-stone-950" />
+                    <Loader2 size={15} className="animate-spin text-stone-950" />
                   ) : (
-                    <Search size={16} strokeWidth={2.6} className="text-stone-950" />
+                    <Search size={15} strokeWidth={2.6} className="text-stone-950" />
                   )}
                   <span>Find a bus</span>
                   <ChevronDown
-                    size={15}
+                    size={14}
                     strokeWidth={2.5}
                     className={`text-stone-950 transition-transform duration-300 ${
                       showBusListing ? 'rotate-180' : ''

@@ -147,14 +147,14 @@ export default function Page() {
         <img
           src={heroImage}
           alt="Purple coach travelling along a mountain highway"
-          className="hero-image absolute inset-0 h-full w-full object-cover object-center select-none"
+          className="hero-image absolute inset-0 h-full w-full object-cover object-[center_36%] sm:object-center select-none"
         />
 
         {/* Black fade overlay across the whole screen background image */}
         <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
 
         {/* TOP NAVIGATION / NAVBAR */}
-        <header className="home-header absolute inset-x-0 top-0 z-[60] flex items-center justify-between px-5 py-5 md:px-10 xl:px-16">
+        <header className="home-header absolute inset-x-0 top-0 z-[60] flex items-center justify-between px-4 py-3.5 sm:px-6 sm:py-5 md:px-10 xl:px-16">
           <Link
             href="/"
             className="flex items-center gap-2.5 text-white no-underline group"
@@ -381,33 +381,34 @@ export default function Page() {
         )}
 
         {/* HERO CONTENT: LEFT TYPOGRAPHY + BOTTOM SEARCH COLUMN (FULL IMAGE PAGE) */}
-        <div className="relative z-30 pt-24 sm:pt-28 md:pt-32 pb-8 sm:pb-12 md:pb-16 px-4 sm:px-6 md:px-10 lg:px-14 xl:px-20 flex-1 flex flex-col justify-between max-w-[1440px] mx-auto w-full gap-8 sm:gap-10 md:gap-12">
+        <div className="relative z-30 pt-20 sm:pt-28 md:pt-32 pb-4 sm:pb-12 md:pb-16 px-4 sm:px-6 md:px-10 lg:px-14 xl:px-20 flex-1 flex flex-col justify-between max-w-[1440px] mx-auto w-full gap-4 sm:gap-10 md:gap-12">
           {/* LEFT SIDE: MAKE THE ROAD YOURS */}
-          <div className="w-full max-w-xl lg:max-w-2xl pt-4 sm:pt-8 md:pt-10">
+          <div className="w-full max-w-xl lg:max-w-2xl pt-1 sm:pt-8 md:pt-10">
             {/* Route Accent Subtitle */}
-            <div className="flex items-center gap-2.5 sm:gap-3 text-[#F8B018] text-xs sm:text-sm font-black tracking-[0.2em] uppercase mb-2.5 sm:mb-3 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-              <span className="w-6 sm:w-10 h-[2px] bg-[#F8B018]" />
+            <div className="flex items-center gap-2 sm:gap-3 text-[#F8B018] text-[10px] sm:text-sm font-black tracking-[0.18em] uppercase mb-1.5 sm:mb-3 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+              <span className="w-5 sm:w-10 h-[2px] bg-[#F8B018]" />
               <span className="hidden">Pune → Ahilyanagar</span>
               <span>PUNE ⇄ AHILYANAGAR</span>
-              <span className="w-6 sm:w-10 h-[2px] bg-[#F8B018]" />
+              <span className="w-5 sm:w-10 h-[2px] bg-[#F8B018]" />
             </div>
 
             {/* Main Headline: MAKE THE ROAD YOURS. */}
-            <h1 className="hero-title font-chakra font-black text-4xl sm:text-6xl md:text-7xl lg:text-[5.5rem] xl:text-[6.5rem] uppercase leading-[0.88] tracking-[-0.03em] drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]">
+            <h1 className="hero-title font-chakra font-black text-[28px] sm:text-6xl md:text-7xl lg:text-[5.5rem] xl:text-[6.5rem] uppercase leading-[0.92] sm:leading-[0.88] tracking-[-0.03em] drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]">
               <span className="hero-title-inner text-white block">
                 MAKE THE<br />
-                <span className="text-[#F8B018]">ROAD</span><br />
+                <span className="text-[#F8B018]">ROAD</span>
+                <br className="hidden sm:inline" />{' '}
                 <span className="text-[#F8B018]">YOURS.</span>
               </span>
             </h1>
 
-            <p className="mt-3 sm:mt-4 max-w-md text-sm sm:text-base text-white/85 font-medium drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+            <p className="mt-1.5 sm:mt-4 max-w-md text-xs sm:text-base text-white/85 font-medium drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
               Thoughtfully timed, quietly comfortable, always moving.
             </p>
           </div>
 
           {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - RESPONSIVE & LIFTED 10% ON DESKTOP */}
-          <div className="w-full pt-2 sm:pt-4 pb-2 sm:pb-4 md:-translate-y-8 lg:-translate-y-[8vh] xl:-translate-y-[10vh]">
+          <div className="w-full pt-1 sm:pt-4 pb-1 sm:pb-4 md:-translate-y-8 lg:-translate-y-[8vh] xl:-translate-y-[10vh]">
             <HomeBookingCard />
           </div>
         </div>
