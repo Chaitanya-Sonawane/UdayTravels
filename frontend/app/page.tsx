@@ -395,7 +395,8 @@ export default function Page() {
             <h1 className="hero-title font-chakra font-black text-4xl sm:text-6xl md:text-7xl lg:text-[5.5rem] xl:text-[6.5rem] uppercase leading-[0.88] tracking-[-0.03em] drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]">
               <span className="hero-title-inner text-white block">
                 MAKE THE<br />
-                <span className="text-[#F8B018]">ROAD YOURS.</span>
+                <span className="text-[#F8B018]">ROAD</span><br />
+                <span className="text-[#F8B018]">YOURS.</span>
               </span>
             </h1>
 
@@ -404,8 +405,8 @@ export default function Page() {
             </p>
           </div>
 
-          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE */}
-          <div className="w-full pt-8 sm:pt-12">
+          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - MOVED 10% UPWARD */}
+          <div className="w-full pt-4 sm:pt-6 pb-6 sm:pb-8 -translate-y-[10vh]">
             <HomeBookingCard />
           </div>
         </div>
