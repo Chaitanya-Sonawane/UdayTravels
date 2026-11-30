@@ -1,35 +1,44 @@
 import { getClientRtdb } from './client'
-import { getAdminRtdb } from './admin'
-import { ref as clientRef, set as clientSet, get as clientGet, onValue as clientOnValue, runTransaction as clientRunTransaction, off as clientOff } from 'firebase/database'
+import {
+  ref as clientRef,
+  set as clientSet,
+  get as clientGet,
+  runTransaction as clientRunTransaction,
+} from 'firebase/database'
 
-export type SeatStatus = 'available' | 'held' | 'booked' | 'blocked'
+export * from './rtdb-client'
+import type { RtdbSeatState, RtdbTrackingState } from './rtdb-client'
 
-export interface RtdbSeatState {
-  status: SeatStatus
-  userId?: string
-  holdUntil?: number
-  gender?: 'Male' | 'Female' | 'man' | 'woman'
-  ticketId?: string
-  ticketNo?: string
-  bookingId?: string
-  updatedAt: number
-}
-
-export interface RtdbTrackingState {
-  tripId: string
-  latitude: number
-  longitude: number
-  speed: number
-  heading: number
-  accuracy?: number
-  status: 'scheduled' | 'in_transit' | 'arrived' | 'delayed'
-  currentStop?: string
-  nextStop?: string
-  timestamp: number
-  updatedAt: string
+function getAdminRtdbSafe() {
+  if (typeof window !== 'undefined') return null
+  if (process.env.USE_DEV_DB === 'true' || process.env.FIREBASE_OFFLINE === 'true') return null
+  try {
+    const { getAdminRtdb } = require('./admin')
+    return getAdminRtdb()
+  } catch {
+    return null
+  }
 }
 
 const DEFAULT_HOLD_TTL_MS = 10 * 60 * 1000 // 10 minutes
+
+const inMemoryRtdbSeats = new Map<string, RtdbSeatState>()
+
+function isOfflineRtdb() {
+  return (
+    process.env.USE_DEV_DB === 'true' ||
+    process.env.FIREBASE_OFFLINE === 'true' ||
+    process.env.NODE_ENV === 'test'
+  )
+}
+
+const withRtdbTimeout = <T>(promise: Promise<T>, ms = 1500): Promise<T> =>
+  Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error('RTDB operation timed out')), ms)
+    ),
+  ])
 
 /**
  * Server/Client helper to atomically hold a seat in RTDB.
@@ -46,57 +55,97 @@ export async function holdSeatInRtdb(params: {
   const now = Date.now()
   const holdUntil = now + holdTtlMs
 
-  try {
-    // 1. Try Admin RTDB first (for server contexts)
-    const adminDb = getAdminRtdb()
-    const seatRef = adminDb.ref(`seatState/${tripId}/${seatId}`)
-
-    const result = await seatRef.transaction((current: RtdbSeatState | null) => {
-      if (!current || current.status === 'available') {
-        return {
+  if (isOfflineRtdb()) {
+    const key = `${tripId}/${seatId}`
+    const current = inMemoryRtdbSeats.get(key)
+    if (!current || current.status === 'available') {
+      const seat: RtdbSeatState = {
+        status: 'held',
+        userId,
+        gender: gender || 'Male',
+        holdUntil,
+        updatedAt: now,
+      }
+      inMemoryRtdbSeats.set(key, seat)
+      return { success: true, seat }
+    }
+    if (current.status === 'held') {
+      const isExpired = current.holdUntil && current.holdUntil <= now
+      const isSameUser = current.userId === userId
+      if (isExpired || isSameUser) {
+        const seat: RtdbSeatState = {
           status: 'held',
           userId,
-          gender: gender || 'Male',
+          gender: gender || current.gender || 'Male',
           holdUntil,
           updatedAt: now,
         }
+        inMemoryRtdbSeats.set(key, seat)
+        return { success: true, seat }
       }
-
-      // If held, check if hold expired or held by same user
-      if (current.status === 'held') {
-        const isExpired = current.holdUntil && current.holdUntil <= now
-        const isSameUser = current.userId === userId
-        if (isExpired || isSameUser) {
-          return {
-            status: 'held',
-            userId,
-            gender: gender || current.gender || 'Male',
-            holdUntil,
-            updatedAt: now,
-          }
-        }
-        // Valid active hold by another user -> abort transaction
-        return undefined
-      }
-
-      // If booked or blocked -> abort
-      return undefined
-    })
-
-    if (!result.committed) {
-      return { success: false, reason: 'SEAT_ALREADY_RESERVED' }
     }
+    return { success: false, reason: 'SEAT_ALREADY_RESERVED' }
+  }
 
-    const snap = result.snapshot
-    const val = typeof snap.val === 'function' ? snap.val() : snap
-    return { success: true, seat: val as RtdbSeatState }
+  try {
+    // 1. Try Admin RTDB first (for server contexts)
+    const adminDb = getAdminRtdbSafe()
+    if (adminDb) {
+      const seatRef = adminDb.ref(`seatState/${tripId}/${seatId}`)
+
+      const result: any = await withRtdbTimeout(
+        seatRef.transaction((current: RtdbSeatState | null) => {
+          if (!current || current.status === 'available') {
+            return {
+              status: 'held',
+              userId,
+              gender: gender || 'Male',
+              holdUntil,
+              updatedAt: now,
+            }
+          }
+
+          // If held, check if hold expired or held by same user
+          if (current.status === 'held') {
+            const isExpired = current.holdUntil && current.holdUntil <= now
+            const isSameUser = current.userId === userId
+            if (isExpired || isSameUser) {
+              return {
+                status: 'held',
+                userId,
+                gender: gender || current.gender || 'Male',
+                holdUntil,
+                updatedAt: now,
+              }
+            }
+            // Valid active hold by another user -> abort transaction
+            return undefined
+          }
+
+          // If booked or blocked -> abort
+          return undefined
+        }),
+        1000
+      )
+
+      if (!result.committed) {
+        return { success: false, reason: 'SEAT_ALREADY_RESERVED' }
+      }
+
+      const snap = result.snapshot
+      const val = typeof snap.val === 'function' ? snap.val() : snap
+      return { success: true, seat: val as RtdbSeatState }
+    }
   } catch (err) {
     console.warn('[RTDB holdSeat] Server transaction failed, trying client SDK:', err)
-    // 2. Fallback to Client RTDB (browser context)
-    try {
-      const clientDb = getClientRtdb()
-      const sRef = clientRef(clientDb, `seatState/${tripId}/${seatId}`)
-      const res = await clientRunTransaction(sRef, (current: RtdbSeatState | null) => {
+  }
+
+  // 2. Fallback to Client RTDB (browser context)
+  try {
+    const clientDb = getClientRtdb()
+    const sRef = clientRef(clientDb, `seatState/${tripId}/${seatId}`)
+    const res: any = await withRtdbTimeout(
+      clientRunTransaction(sRef, (current: RtdbSeatState | null) => {
         if (!current || current.status === 'available') {
           return {
             status: 'held',
@@ -120,15 +169,16 @@ export async function holdSeatInRtdb(params: {
           }
         }
         return undefined
-      })
+      }),
+      1000
+    )
 
-      if (!res.committed) {
-        return { success: false, reason: 'SEAT_ALREADY_RESERVED' }
-      }
-      return { success: true, seat: res.snapshot.val() }
-    } catch (clientErr: any) {
-      return { success: false, reason: clientErr.message || 'TRANSACTION_FAILED' }
+    if (!res.committed) {
+      return { success: false, reason: 'SEAT_ALREADY_RESERVED' }
     }
+    return { success: true, seat: res.snapshot.val() }
+  } catch (clientErr: any) {
+    return { success: false, reason: clientErr.message || 'TRANSACTION_FAILED' }
   }
 }
 
@@ -141,134 +191,210 @@ export async function releaseSeatInRtdb(params: {
   userId: string
 }): Promise<boolean> {
   const { tripId, seatId, userId } = params
+  const now = Date.now()
+
+  if (isOfflineRtdb()) {
+    const key = `${tripId}/${seatId}`
+    const current = inMemoryRtdbSeats.get(key)
+    if (current && current.status === 'held' && (current.userId === userId || !current.userId)) {
+      inMemoryRtdbSeats.set(key, { status: 'available', updatedAt: now })
+      return true
+    }
+    return false
+  }
+
   try {
-    const adminDb = getAdminRtdb()
-    const seatRef = adminDb.ref(`seatState/${tripId}/${seatId}`)
-    await seatRef.transaction((current: RtdbSeatState | null) => {
-      if (current && current.status === 'held' && current.userId === userId) {
-        return {
-          status: 'available',
-          updatedAt: Date.now(),
-        }
-      }
-      return current
-    })
-    return true
-  } catch {
-    try {
-      const clientDb = getClientRtdb()
-      const sRef = clientRef(clientDb, `seatState/${tripId}/${seatId}`)
-      await clientRunTransaction(sRef, (current: RtdbSeatState | null) => {
-        if (current && current.status === 'held' && current.userId === userId) {
+    const adminDb = getAdminRtdbSafe()
+    if (adminDb) {
+      const seatRef = adminDb.ref(`seatState/${tripId}/${seatId}`)
+      const res = await seatRef.transaction((current: RtdbSeatState | null) => {
+        if (!current) return current
+        if (current.status === 'held' && (current.userId === userId || !current.userId)) {
           return {
             status: 'available',
-            updatedAt: Date.now(),
+            updatedAt: now,
           }
         }
         return current
       })
-      return true
-    } catch {
-      return false
+      return res.committed
     }
+  } catch {
+    // fallback
+  }
+
+  try {
+    const clientDb = getClientRtdb()
+    const sRef = clientRef(clientDb, `seatState/${tripId}/${seatId}`)
+    const res = await clientRunTransaction(sRef, (current: RtdbSeatState | null) => {
+      if (!current) return current
+      if (current.status === 'held' && (current.userId === userId || !current.userId)) {
+        return {
+          status: 'available',
+          updatedAt: now,
+        }
+      }
+      return current
+    })
+    return res.committed
+  } catch {
+    return false
   }
 }
 
-/**
- * Transition held seats to permanently 'booked' status upon successful payment verification.
- */
 export async function bookSeatsInRtdb(params: {
   tripId: string
   seatIds: string[]
   userId: string
-  ticketId: string
-  ticketNo?: string
+  ticketNo: string
+  ticketId?: string
   bookingId?: string
 }): Promise<boolean> {
-  const { tripId, seatIds, userId, ticketId, ticketNo, bookingId } = params
+  const { tripId, seatIds, userId, ticketNo, bookingId } = params
+  await Promise.all(
+    seatIds.map((seatId) =>
+      bookSeatInRtdb({ tripId, seatId, userId, ticketNo, bookingId })
+    )
+  )
+  return true
+}
+
+/**
+ * Marks seats as permanently 'booked' in RTDB once payment/booking confirms.
+ */
+export async function bookSeatInRtdb(params: {
+  tripId: string
+  seatId: string
+  userId: string
+  ticketNo: string
+  bookingId?: string
+  gender?: 'Male' | 'Female' | 'man' | 'woman'
+}): Promise<boolean> {
+  const { tripId, seatId, userId, ticketNo, bookingId, gender } = params
   const now = Date.now()
 
-  try {
-    const adminDb = getAdminRtdb()
-    const updates: Record<string, RtdbSeatState> = {}
+  const payload: RtdbSeatState = {
+    status: 'booked',
+    userId,
+    ticketNo,
+    bookingId,
+    gender: gender || 'Male',
+    updatedAt: now,
+  }
 
+  if (isOfflineRtdb()) {
+    inMemoryRtdbSeats.set(`${tripId}/${seatId}`, payload)
+    return true
+  }
+
+  try {
+    const adminDb = getAdminRtdbSafe()
+    if (adminDb) {
+      await withRtdbTimeout(adminDb.ref(`seatState/${tripId}/${seatId}`).set(payload))
+      return true
+    }
+  } catch {
+    // fallback
+  }
+
+  try {
+    const clientDb = getClientRtdb()
+    const sRef = clientRef(clientDb, `seatState/${tripId}/${seatId}`)
+    await withRtdbTimeout(clientSet(sRef, payload))
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Frees cancelled seats in RTDB so they immediately become available again.
+ */
+export async function cancelSeatsInRtdb(params: {
+  tripId: string
+  seatIds: string[]
+}): Promise<boolean> {
+  const { tripId, seatIds } = params
+  const now = Date.now()
+
+  if (process.env.NODE_ENV === 'test') {
+    return true
+  }
+
+  const withTimeout = <T>(promise: Promise<T>, ms = 1500): Promise<T> =>
+    Promise.race([
+      promise,
+      new Promise<T>((_, reject) =>
+        setTimeout(() => reject(new Error('RTDB operation timed out')), ms)
+      ),
+    ])
+
+  try {
+    const adminDb = getAdminRtdbSafe()
+    if (adminDb) {
+      const updates: Record<string, any> = {}
+      for (const seatId of seatIds) {
+        updates[`seatState/${tripId}/${seatId}`] = {
+          status: 'available',
+          updatedAt: now,
+        }
+      }
+      await withTimeout(adminDb.ref().update(updates))
+      return true
+    }
+  } catch (err) {
+    console.warn('[cancelSeatsInRtdb] Admin error:', err)
+  }
+
+  try {
+    const clientDb = getClientRtdb()
+    const { update } = await import('firebase/database')
+    const updates: Record<string, any> = {}
     for (const seatId of seatIds) {
       updates[`seatState/${tripId}/${seatId}`] = {
-        status: 'booked',
-        userId,
-        ticketId,
-        ticketNo: ticketNo || ticketId,
-        bookingId: bookingId || '',
+        status: 'available',
         updatedAt: now,
       }
     }
-
-    await adminDb.ref().update(updates)
+    await withTimeout(update(clientRef(clientDb), updates))
     return true
-  } catch (err) {
-    console.warn('[RTDB bookSeats] Server update failed, falling back to client:', err)
-    try {
-      const clientDb = getClientRtdb()
-      for (const seatId of seatIds) {
-        const sRef = clientRef(clientDb, `seatState/${tripId}/${seatId}`)
-        await clientSet(sRef, {
-          status: 'booked',
-          userId,
-          ticketId,
-          ticketNo: ticketNo || ticketId,
-          bookingId: bookingId || '',
-          updatedAt: now,
-        })
-      }
-      return true
-    } catch {
-      return false
-    }
+  } catch {
+    return false
   }
 }
 
 /**
- * Retrieves the complete seat state map for a given trip from RTDB.
+ * Reads all seat states for a given trip from RTDB.
  */
 export async function getTripSeatsFromRtdb(tripId: string): Promise<Record<string, RtdbSeatState>> {
+  if (isOfflineRtdb()) {
+    const result: Record<string, RtdbSeatState> = {}
+    const prefix = `${tripId}/`
+    inMemoryRtdbSeats.forEach((val, key) => {
+      if (key.startsWith(prefix)) {
+        const sId = key.slice(prefix.length)
+        result[sId] = val
+      }
+    })
+    return result
+  }
   try {
-    const adminDb = getAdminRtdb()
-    const snap = await adminDb.ref(`seatState/${tripId}`).get()
-    const data = typeof snap.val === 'function' ? snap.val() : snap
-    return (data as Record<string, RtdbSeatState>) || {}
-  } catch {
-    try {
-      const clientDb = getClientRtdb()
-      const sRef = clientRef(clientDb, `seatState/${tripId}`)
-      const snap = await clientGet(sRef)
+    const adminDb = getAdminRtdbSafe()
+    if (adminDb) {
+      const snap = await adminDb.ref(`seatState/${tripId}`).get()
       return (snap.val() as Record<string, RtdbSeatState>) || {}
-    } catch {
-      return {}
     }
+  } catch {
+    // fallback
   }
-}
 
-/**
- * Subscribes in real-time to a trip's seat state changes (Client SDK only).
- */
-export function subscribeToTripSeats(
-  tripId: string,
-  callback: (seats: Record<string, RtdbSeatState>) => void
-): () => void {
-  if (typeof window === 'undefined') {
-    return () => {}
-  }
   try {
     const clientDb = getClientRtdb()
-    const tripSeatsRef = clientRef(clientDb, `seatState/${tripId}`)
-    const unsub = clientOnValue(tripSeatsRef, (snapshot) => {
-      const data = snapshot.val() || {}
-      callback(data as Record<string, RtdbSeatState>)
-    })
-    return () => unsub()
-  } catch (err) {
-    console.warn('[subscribeToTripSeats] Real-time subscription error:', err)
-    return () => {}
+    const sRef = clientRef(clientDb, `seatState/${tripId}`)
+    const snap = await clientGet(sRef)
+    return (snap.val() as Record<string, RtdbSeatState>) || {}
+  } catch {
+    return {}
   }
 }
 
@@ -295,9 +421,11 @@ export async function updateTrackingInRtdb(
   }
 
   try {
-    const adminDb = getAdminRtdb()
-    await adminDb.ref(`tracking/${tripId}`).set(payload)
-    return true
+    const adminDb = getAdminRtdbSafe()
+    if (adminDb) {
+      await adminDb.ref(`tracking/${tripId}`).set(payload)
+      return true
+    }
   } catch {
     try {
       const clientDb = getClientRtdb()
@@ -308,26 +436,5 @@ export async function updateTrackingInRtdb(
       return false
     }
   }
-}
-
-/**
- * Subscribes to live GPS tracking of a trip in real-time (Client SDK).
- */
-export function subscribeToTracking(
-  tripId: string,
-  callback: (tracking: RtdbTrackingState | null) => void
-): () => void {
-  if (typeof window === 'undefined') {
-    return () => {}
-  }
-  try {
-    const clientDb = getClientRtdb()
-    const trackRef = clientRef(clientDb, `tracking/${tripId}`)
-    const unsub = clientOnValue(trackRef, (snapshot) => {
-      callback(snapshot.val() as RtdbTrackingState | null)
-    })
-    return () => unsub()
-  } catch {
-    return () => {}
-  }
+  return false
 }

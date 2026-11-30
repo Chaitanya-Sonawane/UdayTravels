@@ -1,56 +1,44 @@
 import { getAdminDb } from '../firebase/admin'
 import { firestoreMeter } from '../firebase/meter'
+import { BusDocument, DEFAULT_BUSES } from './buses.constants'
 
-export interface BusDocument {
-  id: string
-  busNumber: string
-  busName: string
-  seatLayout: string
-  totalSeats: number
-  active: boolean
-  features: string[]
-  createdAt: string
-  updatedAt: string
-}
-
-export const DEFAULT_BUSES: BusDocument[] = [
-  {
-    id: 'bus_mh16dp4951',
-    busNumber: 'MH 16 DP 4951',
-    busName: 'Uday Travels Premium Executive AC Sleeper/Seater',
-    seatLayout: '3+2 Seater',
-    totalSeats: 50,
-    active: true,
-    features: ['AC', 'Reading Light', 'Charging Point', 'Emergency Exit', 'Luggage Compartment'],
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-]
+export type { BusDocument }
+export { DEFAULT_BUSES }
 
 export class BusesRepository {
   private static collectionName = 'buses'
 
   static async getBuses(): Promise<BusDocument[]> {
     firestoreMeter.recordRead(this.collectionName, 'all')
-    const db = getAdminDb()
     try {
-      const snap = await db.collection(this.collectionName).where('active', '==', true).get()
+      const db = getAdminDb()
+      const snap = await Promise.race([
+        db.collection(this.collectionName).where('active', '==', true).get(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Firestore timeout')), 1000)
+        ),
+      ])
       if (snap.empty) {
         await this.ensureDefaultBuses()
         return DEFAULT_BUSES
       }
       return snap.docs.map((doc) => doc.data() as BusDocument)
     } catch (err) {
-      console.warn('[BusesRepository] getBuses failed, falling back to defaults:', err)
+      console.warn('[BusesRepository] getBuses failed or timed out, falling back to defaults:', err)
       return DEFAULT_BUSES
     }
   }
 
   static async getBusById(busId: string): Promise<BusDocument | null> {
     firestoreMeter.recordRead(this.collectionName, busId)
-    const db = getAdminDb()
     try {
-      const doc = await db.collection(this.collectionName).doc(busId).get()
+      const db = getAdminDb()
+      const doc = await Promise.race([
+        db.collection(this.collectionName).doc(busId).get(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Firestore timeout')), 1000)
+        ),
+      ])
       if (!doc.exists) {
         const found = DEFAULT_BUSES.find((b) => b.id === busId || b.busNumber === busId)
         if (found) {
@@ -61,8 +49,8 @@ export class BusesRepository {
       }
       return doc.data() as BusDocument
     } catch (err) {
-      console.warn('[BusesRepository] getBusById failed, falling back to defaults:', err)
-      return DEFAULT_BUSES.find((b) => b.id === busId) || null
+      console.warn('[BusesRepository] getBusById failed or timed out, falling back to defaults:', err)
+      return DEFAULT_BUSES.find((b) => b.id === busId || b.busNumber === busId) || null
     }
   }
 

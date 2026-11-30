@@ -90,15 +90,7 @@ export default function TicketPage() {
 
   const [ticket, setTicket] = useState<any>(() => {
     if (!ticketNo) return null
-    const fixture = getTicket(String(ticketNo))
-    if (fixture) return fixture
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = localStorage.getItem(`uday_ticket_${ticketNo}`)
-        if (stored) return JSON.parse(stored)
-      } catch {}
-    }
-    return null
+    return getTicket(String(ticketNo)) || null
   })
   const [loading, setLoading] = useState(true)
 

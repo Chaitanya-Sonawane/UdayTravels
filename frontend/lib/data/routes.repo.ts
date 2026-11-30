@@ -1,173 +1,201 @@
 import { getAdminDb } from '../firebase/admin'
 import { firestoreMeter } from '../firebase/meter'
-
-export interface RoutePoint {
-  id: string
-  name: string
-  address?: string
-  sequence: number
-  active: boolean
-}
-
-export interface RouteDocument {
-  id: string
-  source: string
-  destination: string
-  routeName: string
-  fare: number
-  active: boolean
-  departures: string[]
-  durationMin: number
-  pickupPoints: RoutePoint[]
-  dropPoints: RoutePoint[]
-  cancellationPolicy: string
-  createdAt: string
-  updatedAt: string
-}
-
-export const AHILYANAGAR_PICKUP_NAMES = [
-  'Office',
-  'Ekvira Chowk',
-  'Yashodha Nagar',
-  'HDFC Bank',
-  'Vaani Nagar',
-  'Petrol Pump',
-  'Bhistbag Chowk',
-  'Balaji Kaman',
-  'Sona Nagar Chowk',
-  'Professor Chowk',
-  'Premdan Chowk',
-  'Zopadi Canteen',
-  'Sarda College',
-  'Delhigate',
-  'Nepti Naka Chowk',
-  'Swastik Chowk',
-  'Vinayak Nagar',
-  'Kinetic Chowk',
-  'Rangoli Hotel',
-  'Ambika Nagar Stop',
-]
-
-export const PUNE_DROP_NAMES = [
-  'Wakadewadi',
-  'Sangamwadi',
-  'Yerwada',
-  'Shastri Nagar',
-  'Ramwadi Naka',
-  'Four Points',
-  'Wadgaonsheri',
-  'Viman Nagar',
-  'Chandan Nagar',
-  'Tata Guard Room',
-  'Kharadi Bye Pass',
-  'Wagholi',
-]
-
-export function buildRoutePoints(names: string[]): RoutePoint[] {
-  return names.map((name, idx) => ({
-    id: `pt_${idx + 1}_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}`,
-    name,
-    address: `${name}, Maharashtra`,
-    sequence: idx + 1,
-    active: true,
-  }))
-}
-
-export const DEFAULT_ROUTES: RouteDocument[] = [
-  {
-    id: 'AHM_PUN',
-    source: 'Ahilyanagar',
-    destination: 'Pune',
-    routeName: 'Ahilyanagar → Pune',
-    fare: 200,
-    active: true,
-    departures: ['05:30', '06:00', '09:30', '14:00'],
-    durationMin: 165,
-    pickupPoints: buildRoutePoints(AHILYANAGAR_PICKUP_NAMES),
-    dropPoints: buildRoutePoints(PUNE_DROP_NAMES),
-    cancellationPolicy: 'Ahilyanagar to Pune bookings will not be cancelled after 08:00 PM for the next day journey.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-  {
-    id: 'PUN_AHM',
-    source: 'Pune',
-    destination: 'Ahilyanagar',
-    routeName: 'Pune → Ahilyanagar',
-    fare: 200,
-    active: true,
-    departures: ['06:30', '10:00', '13:30', '17:00'],
-    durationMin: 165,
-    pickupPoints: buildRoutePoints(PUNE_DROP_NAMES),
-    dropPoints: buildRoutePoints(AHILYANAGAR_PICKUP_NAMES),
-    cancellationPolicy: 'Pune to Ahilyanagar bookings cannot be cancelled on the same day of booking and journey.',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
-]
+import {
+  Route,
+  PickupPoint,
+  DropPoint,
+  resolveRouteId,
+  createPointId,
+} from '../types/route'
+import { getSeedRoute, getAllSeedRoutes } from '../routes/seed-data'
 
 export class RoutesRepository {
   private static collectionName = 'routes'
 
-  static async getRoutes(): Promise<RouteDocument[]> {
+  /**
+   * Retrieves all routes from the routes collection.
+   */
+  static async getAllRoutes(): Promise<Route[]> {
     firestoreMeter.recordRead(this.collectionName, 'all')
     const db = getAdminDb()
     try {
-      const snap = await db.collection(this.collectionName).where('active', '==', true).get()
+      const snap = await db.collection(this.collectionName).get()
       if (snap.empty) {
-        await this.ensureDefaultRoutes()
-        return DEFAULT_ROUTES
+        return getAllSeedRoutes()
       }
-      return snap.docs.map((doc) => doc.data() as RouteDocument)
-    } catch (err) {
-      console.warn('[RoutesRepository] getRoutes failed, falling back to defaults:', err)
-      return DEFAULT_ROUTES
-    }
-  }
-
-  static async getRouteById(routeId: string): Promise<RouteDocument | null> {
-    firestoreMeter.recordRead(this.collectionName, routeId)
-    const db = getAdminDb()
-    try {
-      const doc = await db.collection(this.collectionName).doc(routeId).get()
-      if (!doc.exists) {
-        const found = DEFAULT_ROUTES.find((r) => r.id === routeId)
-        if (found) {
-          await this.saveRoute(found)
-          return found
+      const list: Route[] = []
+      snap.forEach((doc) => {
+        const data = doc.data() as Route
+        // Ignore duplicate legacy aliases in general list
+        if (['ahilyanagar_to_pune', 'pune_to_ahilyanagar', 'nagar_to_pune', 'pune_to_nagar'].includes(doc.id)) {
+          list.push({ ...data, routeId: doc.id as any })
         }
-        return null
+      })
+      if (list.length === 0) {
+        return getAllSeedRoutes()
       }
-      return doc.data() as RouteDocument
+      return list.sort((a, b) => a.label.localeCompare(b.label))
     } catch (err) {
-      console.warn('[RoutesRepository] getRouteById failed, falling back to defaults:', err)
-      return DEFAULT_ROUTES.find((r) => r.id === routeId) || null
+      console.warn('[RoutesRepository] getAllRoutes failed, using seed fallback:', err)
+      return getAllSeedRoutes()
     }
   }
 
-  static async saveRoute(route: RouteDocument): Promise<void> {
-    firestoreMeter.recordWrite(this.collectionName, route.id)
+  /**
+   * Retrieves active routes only (for passenger booking searches).
+   */
+  static async getActiveRoutes(): Promise<Route[]> {
+    const all = await this.getAllRoutes()
+    return all.filter((r) => r.active && r.pickupPoints.length > 0)
+  }
+
+  /**
+   * Retrieves a single route document by canonical or alias ID.
+   * Single document read quota optimized.
+   */
+  static async getRouteById(routeId: string): Promise<Route | null> {
+    const canonicalId = resolveRouteId(routeId) || routeId
+    firestoreMeter.recordRead(this.collectionName, canonicalId)
+    const db = getAdminDb()
+
+    try {
+      const doc = await Promise.race([
+        db.collection(this.collectionName).doc(canonicalId).get(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Firestore timeout')), 350)
+        ),
+      ])
+      if (doc.exists) {
+        return doc.data() as Route
+      }
+      // Fallback to checking un-normalized doc ID if different
+      if (canonicalId !== routeId) {
+        const rawDoc = await Promise.race([
+          db.collection(this.collectionName).doc(routeId).get(),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('Firestore timeout')), 350)
+          ),
+        ])
+        if (rawDoc.exists) {
+          return rawDoc.data() as Route
+        }
+      }
+    } catch (err) {
+      console.warn(`[RoutesRepository] getRouteById notice for ${canonicalId}:`, err)
+    }
+
+    // Always fallback to authoritative seed data so passenger booking flows never fail
+    return getSeedRoute(canonicalId)
+  }
+
+  /**
+   * Saves or updates a route with automatic version tracking.
+   */
+  static async saveRoute(route: Route): Promise<void> {
+    firestoreMeter.recordWrite(this.collectionName, route.routeId)
     const db = getAdminDb()
     const now = new Date().toISOString()
-    const payload = {
+    const payload: Route = {
       ...route,
       updatedAt: now,
-      createdAt: route.createdAt || now,
+      version: (route.version || 0) + 1,
     }
-    await db.collection(this.collectionName).doc(route.id).set(payload, { merge: true })
+    await db.collection(this.collectionName).doc(route.routeId).set(payload, { merge: true })
   }
 
-  static async ensureDefaultRoutes(): Promise<void> {
+  /**
+   * Updates route pickup and drop points inside ONE atomic Firestore transaction.
+   * Increments version + 1 and sets updatedAt.
+   * Never issues one write per point.
+   */
+  static async updateRoutePoints(
+    routeId: string,
+    pickupPoints: PickupPoint[],
+    dropPoints: DropPoint[]
+  ): Promise<Route> {
+    const canonicalId = resolveRouteId(routeId) || routeId
+    firestoreMeter.recordWrite(this.collectionName, canonicalId)
     const db = getAdminDb()
-    for (const route of DEFAULT_ROUTES) {
-      try {
-        const doc = await db.collection(this.collectionName).doc(route.id).get()
-        if (!doc.exists) {
-          await this.saveRoute(route)
-        }
-      } catch (err) {
-        console.warn(`[RoutesRepository] could not seed route ${route.id}:`, err)
+    const docRef = db.collection(this.collectionName).doc(canonicalId)
+
+    const updatedRoute = await db.runTransaction(async (t) => {
+      const snap = await t.get(docRef)
+      if (!snap.exists) {
+        throw new Error(`Route '${canonicalId}' does not exist`)
       }
+      const current = snap.data() as Route
+      const newVersion = (current.version || 1) + 1
+      const now = new Date().toISOString()
+
+      // Ensure 1-based sequence assignment
+      const sortedPickups = pickupPoints.map((p, idx) => ({
+        ...p,
+        id: p.id || createPointId('pp', p.name),
+        sequence: idx + 1,
+        active: p.active !== false,
+      }))
+
+      const sortedDrops = dropPoints.map((d, idx) => ({
+        ...d,
+        id: d.id || createPointId('dp', d.name),
+        sequence: idx + 1,
+        active: d.active !== false,
+      }))
+
+      const updates: Partial<Route> = {
+        pickupPoints: sortedPickups,
+        dropPoints: sortedDrops,
+        version: newVersion,
+        updatedAt: now,
+      }
+
+      t.update(docRef, updates)
+
+      // Also update legacy alias doc if applicable in same transaction
+      if (canonicalId === 'ahilyanagar_to_pune') {
+        t.set(db.collection(this.collectionName).doc('AHM_PUN'), { ...current, ...updates }, { merge: true })
+      } else if (canonicalId === 'pune_to_ahilyanagar') {
+        t.set(db.collection(this.collectionName).doc('PUN_AHM'), { ...current, ...updates }, { merge: true })
+      }
+
+      return {
+        ...current,
+        ...updates,
+      } as Route
+    })
+
+    return updatedRoute
+  }
+
+  /**
+   * Checks whether any future booking references the specified pickup or drop point.
+   * Used before allowing a hard delete.
+   */
+  static async hasFutureBookingsForPoint(routeId: string, pointId: string): Promise<boolean> {
+    const db = getAdminDb()
+    try {
+      const today = new Date().toISOString().slice(0, 10)
+      const snap = await db.collection('bookings').where('travelDate', '>=', today).get()
+      let hasRef = false
+      snap.forEach((doc) => {
+        const b = doc.data() as any
+        if (
+          b.pickup?.pointId === pointId ||
+          b.drop?.pointId === pointId ||
+          b.pickupPointId === pointId ||
+          b.dropPointId === pointId
+        ) {
+          hasRef = true
+        }
+      })
+      return hasRef
+    } catch {
+      return false
     }
+  }
+
+  // Alias methods for legacy compatibility
+  static async getRoutes(): Promise<any[]> {
+    return this.getAllRoutes()
   }
 }

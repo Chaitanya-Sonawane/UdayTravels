@@ -19,11 +19,20 @@ export interface BookingDocument {
   busId: string
   travelDate: string
   departureTime: string
-  pickupPoint: {
+  pickup?: {
+    pointId?: string
+    name: string
+    pickupTime?: string
+  }
+  drop?: {
+    pointId?: string
+    name: string
+  }
+  pickupPoint?: {
     name: string
     time?: string
   }
-  dropPoint: {
+  dropPoint?: {
     name: string
     time?: string
   }

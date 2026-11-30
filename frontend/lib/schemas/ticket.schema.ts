@@ -25,14 +25,14 @@ export const TicketPassengerSchema = z.object({
 export type TicketPassenger = z.infer<typeof TicketPassengerSchema>
 
 export const TicketDocSchema = z.object({
-  ticketNo: z.string().regex(/^UT[A-Z0-9]{5,10}$/),
+  ticketNo: z.string().regex(/^UT[-_A-Z0-9]{4,20}$/),
   grp: z.string(),
   uid: z.string(),
   status: TicketStatusSchema,
   route: z.object({
     from: z.string(),
     to: z.string(),
-    routeId: z.enum(['AHM_PUN', 'PUN_AHM']),
+    routeId: z.string(),
   }),
   travelDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   tripId: z.string(),
@@ -40,12 +40,15 @@ export const TicketDocSchema = z.object({
   busNumber: z.string(),
   seatLayout: z.string().default('3+2 Seater'),
   pickup: z.object({
+    pointId: z.string().optional(),
     name: z.string(),
-    time: z.string(),
+    time: z.string().optional(),
+    pickupTime: z.string().optional(),
   }),
   drop: z.object({
+    pointId: z.string().optional(),
     name: z.string(),
-    time: z.string(),
+    time: z.string().optional(),
   }),
   passengers: z.array(TicketPassengerSchema).min(1).max(6),
   contactMobile: z.string(),
@@ -67,8 +70,13 @@ export const TicketDocSchema = z.object({
   bookedAt: z.string(),
   qrToken: z.string(),
   cancelledAt: z.string().optional(),
+  cancelledPassengers: z.array(TicketPassengerSchema).optional(),
   cancellationFeePaise: z.number().int().nonnegative().optional(),
   refundPaise: z.number().int().nonnegative().optional(),
+  cancellationSource: z
+    .enum(['WEBAPP_USER_SELF_SERVICE', 'MANUAL_ADMIN_OVERRIDE'])
+    .optional(),
+  cancellationReason: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   schemaVersion: z.number().int().default(1),
