@@ -134,9 +134,9 @@ export default function Page() {
   }
 
   return (
-    <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#0B0F19] text-white">
+    <main className="min-h-screen w-full max-w-full overflow-x-hidden bg-white text-white">
       {/* ------------------------------------------------------------- */}
-      {/* FULL-SCREEN HERO SECTION WITH SEARCH COLUMN & SCROLLING CARDS */}
+      {/* FULL-SCREEN HERO SECTION WITH CLEAN PURPLE COACH BACKGROUND   */}
       {/* ------------------------------------------------------------- */}
       <section
         id="top"
@@ -146,7 +146,7 @@ export default function Page() {
         <img
           src={heroImage}
           alt="Purple coach travelling along a mountain highway"
-          className="hero-image absolute inset-0 h-full w-full object-cover object-center select-none"
+          className="hero-image absolute inset-0 h-full w-full object-cover object-[center_35%] select-none"
         />
 
         {/* TOP NAVIGATION / NAVBAR */}
@@ -383,10 +383,12 @@ export default function Page() {
       </section>
 
       {/* ------------------------------------------------------------- */}
-      {/* WHITE BOOKING & BUS AVAILABILITY CARD (EXACT MOCKUP MATCH)    */}
+      {/* SOLID CUT WHITE BACKGROUND SECTION (HALF OF CARD OVERLAPS BG) */}
       {/* ------------------------------------------------------------- */}
-      <section className="relative z-30 -mt-20 sm:-mt-28 md:-mt-36 pb-12 sm:pb-16 bg-gradient-to-b from-transparent via-[#F8FAFC] to-[#0B0F19]">
-        <HomeBookingCard />
+      <section className="relative z-30 w-full bg-white pb-14 sm:pb-20">
+        <div className="-mt-11 sm:-mt-13 md:-mt-14">
+          <HomeBookingCard />
+        </div>
       </section>
 
       {/* DARK THEME STATS SECTION - Live Network Metrics with Count-up Animation */}
