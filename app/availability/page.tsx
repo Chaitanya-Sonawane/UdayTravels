@@ -880,11 +880,25 @@ function BusListSkeleton() {
   )
 }
 
-import Loading from '@/app/loading'
-
 export default function AvailabilityPage() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-[#F8F9FA] flex items-center justify-center font-jakarta animate-in fade-in duration-300">
+          <div className="text-center">
+            <div className="relative w-14 h-14 flex items-center justify-center mx-auto mb-3">
+              <div className="absolute inset-0 rounded-2xl bg-[#F8B018]/15 animate-ping" />
+              <div className="w-12 h-12 rounded-2xl bg-white border border-amber-200 shadow-sm flex items-center justify-center relative z-10">
+                <div className="w-6 h-6 rounded-full border-2 border-amber-100 border-t-[#F8B018] animate-spin" />
+              </div>
+            </div>
+            <p className="text-xs font-bold uppercase tracking-widest text-slate-700 font-mono">
+              Loading...
+            </p>
+          </div>
+        </main>
+      }
+    >
       <AvailabilityContent />
     </Suspense>
   )

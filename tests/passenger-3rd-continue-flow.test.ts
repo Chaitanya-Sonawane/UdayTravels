@@ -28,10 +28,10 @@ describe('Passenger 3rd Info Input & Continue to Select Seats Flow', () => {
 
     // Passenger 3 initially kept blank/incomplete
     const stateBefore = useBookingStore.getState().passengers
-    expect(stateBefore[0]?.name).toBe('Rohan Deshmukh')
-    expect(stateBefore[1]?.name).toBe('Priya Deshmukh')
-    expect(stateBefore[2]?.name).toBe('')
-    expect(stateBefore[2]?.gender).toBeUndefined()
+    expect(stateBefore[0]!.name).toBe('Rohan Deshmukh')
+    expect(stateBefore[1]!.name).toBe('Priya Deshmukh')
+    expect(stateBefore[2]!.name).toBe('')
+    expect(stateBefore[2]!.gender).toBeUndefined()
 
     // Now fill in Passenger 3 details (name, age, and gender)
     useBookingStore.getState().updatePassenger('passenger-3', {
@@ -41,9 +41,9 @@ describe('Passenger 3rd Info Input & Continue to Select Seats Flow', () => {
     })
 
     const stateAfter = useBookingStore.getState().passengers
-    expect(stateAfter[2]?.name).toBe('Aarav Deshmukh')
-    expect(stateAfter[2]?.age).toBe('5')
-    expect(stateAfter[2]?.gender).toBe('man')
+    expect(stateAfter[2]!.name).toBe('Aarav Deshmukh')
+    expect(stateAfter[2]!.age).toBe('5')
+    expect(stateAfter[2]!.gender).toBe('man')
 
     // Verify all 3 passengers are complete
     const incomplete = stateAfter.findIndex(
@@ -79,6 +79,6 @@ describe('Passenger 3rd Info Input & Continue to Select Seats Flow', () => {
     store.setPassengers(newPax)
     expect(useBookingStore.getState().passengerCount).toBe(3)
     expect(useBookingStore.getState().passengers.length).toBe(3)
-    expect(useBookingStore.getState().passengers[2]?.name).toBe('User Three')
+    expect(useBookingStore.getState().passengers[2]!.name).toBe('User Three')
   })
 })
