@@ -1633,21 +1633,19 @@ export function AccountPageContent({
                           return (
                             <article
                               key={b.ticketNo}
-                              className={`rounded-2xl border border-gray-200/90 border-t-4 ${
-                                cancelled ? 'border-t-rose-500' : 'border-t-[#F8B018]'
-                              } bg-white p-5 sm:p-6 shadow-xs hover:shadow-md transition-all space-y-4`}
+                              className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-sm space-y-3"
                             >
-                              {/* Header: PNR + Status + Three-Dot Corner Menu */}
-                              <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3.5">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-mono font-black text-gray-900 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg">
+                              {/* Top Row: PNR + Status + Corner 3-Dot Menu */}
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2.5 flex-wrap">
+                                  <span className="text-xs font-mono font-bold text-gray-800">
                                     {b.ticketNo}
                                   </span>
                                   <span
-                                    className={`text-[10px] font-extrabold uppercase tracking-wide px-2.5 py-1 rounded-full ${
+                                    className={`text-[11px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full ${
                                       cancelled
-                                        ? 'bg-rose-50 border border-rose-200 text-rose-700'
-                                        : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                                        ? 'bg-rose-50 text-rose-700'
+                                        : 'bg-emerald-50 text-emerald-700'
                                     }`}
                                   >
                                     {cancelled ? 'Cancelled' : 'Confirmed'}
@@ -1661,58 +1659,37 @@ export function AccountPageContent({
                                 />
                               </div>
 
-                              {/* Separate Comfortable Journey Details */}
-                              <div className="space-y-3">
-                                <div className="text-base sm:text-lg font-black text-gray-950 tracking-tight flex items-center gap-2">
+                              {/* Essential Route & Summary Line */}
+                              <div className="space-y-1">
+                                <div className="text-base font-extrabold text-gray-950 flex items-center gap-2">
                                   <span>{fromCity}</span>
-                                  <span className="text-[#F8B018]">&rarr;</span>
+                                  <span className="text-[#D97706]">&rarr;</span>
                                   <span>{toCity}</span>
                                 </div>
-
-                                <div className="rounded-xl bg-amber-50/50 border border-amber-100 px-3.5 py-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                                  <div>
-                                    <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                      Journey Date
-                                    </span>
-                                    <strong className="text-gray-900 font-bold">
-                                      {formatAccountJourneyDate(b.travelDate)}
-                                    </strong>
-                                  </div>
-                                  <div>
-                                    <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                      Departure
-                                    </span>
-                                    <strong className="text-gray-900 font-bold font-mono">
-                                      {format12hClock(depRaw)}
-                                    </strong>
-                                  </div>
-                                  <div>
-                                    <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                                      Seats
-                                    </span>
-                                    <strong className="text-gray-900 font-bold font-mono">
-                                      {seatList.length > 0 ? seatList.join(', ') : 'Assigned'}
-                                    </strong>
-                                  </div>
+                                <div className="text-xs text-gray-600 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                  <span>{formatAccountJourneyDate(b.travelDate)}</span>
+                                  <span className="text-gray-300">&bull;</span>
+                                  <span className="font-mono font-semibold text-gray-800">
+                                    {format12hClock(depRaw)}
+                                  </span>
+                                  {seatList.length > 0 && (
+                                    <>
+                                      <span className="text-gray-300">&bull;</span>
+                                      <span>Seats: {seatList.join(', ')}</span>
+                                    </>
+                                  )}
                                 </div>
                               </div>
 
-                              {/* Clean Footer Action (No inline Cancel button; Cancellation lives inside 3-dot corner menu) */}
-                              <div className="pt-2 border-t border-gray-100 flex items-center gap-2.5">
+                              {/* Clean Action */}
+                              <div className="pt-1">
                                 <Link
                                   href={`/ticket/${b.ticketNo}`}
-                                  className="flex-1 sm:flex-none min-w-[140px] h-[44px] px-5 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-extrabold text-xs inline-flex items-center justify-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap"
+                                  className="inline-flex items-center justify-center gap-1.5 h-[40px] px-5 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-bold text-xs shadow-2xs transition-colors"
                                 >
                                   <span>View Ticket</span>
                                   <ArrowRight size={14} />
                                 </Link>
-                                <a
-                                  href={`/api/tickets/${b.ticketNo}/pdf`}
-                                  download={`UdayTravels-${b.ticketNo}.pdf`}
-                                  className="h-[44px] px-4 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 font-bold text-xs inline-flex items-center justify-center transition-colors whitespace-nowrap"
-                                >
-                                  Download PDF
-                                </a>
                               </div>
                             </article>
                           )
