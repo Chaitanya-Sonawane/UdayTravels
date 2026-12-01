@@ -50,6 +50,7 @@ vi.mock('@/lib/firebase/client', () => ({
 
 import TicketPage from '@/app/ticket/[ticketNo]/page'
 import CancelTicketPage from '@/app/ticket/[ticketNo]/cancel/page'
+import { CancelBookingButton } from '@/components/ui/CancelBookingButton'
 
 describe('Ticket Page Header & Separate Buttons', () => {
   it('renders availability-style header on the ticket page with navigation links and clean header', () => {
@@ -166,5 +167,22 @@ describe('Ticket Page Header & Separate Buttons', () => {
     expect(html).toContain('Contact Us')
     expect(html).toContain('/contact')
     expect(html).toContain('aria-label="Open menu"')
+  })
+
+  it('renders shared CancelBookingButton consistently as button and link variants', () => {
+    const buttonHtml = renderToString(<CancelBookingButton onClick={() => {}} />)
+    expect(buttonHtml).toContain('Cancel booking')
+    expect(buttonHtml).toContain('bg-white')
+    expect(buttonHtml).toContain('border-rose-200')
+    expect(buttonHtml).toContain('bg-rose-100/80')
+    expect(buttonHtml).toContain('<button type="button"')
+
+    const linkHtml = renderToString(
+      <CancelBookingButton size="sm" href="/ticket/UT-AP-QCS2UE/cancel" />
+    )
+    expect(linkHtml).toContain('Cancel booking')
+    expect(linkHtml).toContain('href="/ticket/UT-AP-QCS2UE/cancel"')
+    expect(linkHtml).toContain('border-rose-200')
+    expect(linkHtml).toContain('bg-rose-100/80')
   })
 })

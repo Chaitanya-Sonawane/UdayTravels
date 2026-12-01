@@ -47,6 +47,7 @@ import { parseAuthError, UdayAuthError, type FormattedAuthError } from '@/lib/au
 import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { ThemedDropdown } from '@/components/ui/ThemedDropdown'
 import NavDrawer from '@/components/navigation/NavDrawer'
+import { CancelBookingButton } from '@/components/ui/CancelBookingButton'
 
 function formatDisplayMobile(val: string | null | undefined): string {
   if (!val) return '—'
@@ -1247,18 +1248,15 @@ export function AccountPageContent({
                               <div className="flex sm:flex-row lg:flex-col gap-2 shrink-0">
                                 <Link
                                   href={`/ticket/${nextUpcomingTrip.ticketNo}`}
-                                  className="px-4 py-2 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                                  className="h-[44px] px-4 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
                                 >
                                   <Ticket size={14} />
                                   <span>View Ticket</span>
                                 </Link>
-                                <Link
+                                <CancelBookingButton
+                                  size="sm"
                                   href={`/ticket/${nextUpcomingTrip.ticketNo}/cancel`}
-                                  className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-gray-700 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
-                                >
-                                  <XCircle size={14} />
-                                  <span>Cancel Booking</span>
-                                </Link>
+                                />
                               </div>
                             </div>
                           )
@@ -1611,17 +1609,15 @@ export function AccountPageContent({
                               <div className="flex items-center gap-2 shrink-0">
                                 <Link
                                   href={`/ticket/${b.ticketNo}`}
-                                  className="px-3.5 py-2 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-bold text-xs"
+                                  className="h-[44px] px-3.5 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-bold text-xs inline-flex items-center justify-center whitespace-nowrap"
                                 >
                                   View Ticket
                                 </Link>
                                 {!cancelled && (!b.travelDate || String(b.travelDate) >= todayStr) && (
-                                  <Link
+                                  <CancelBookingButton
+                                    size="sm"
                                     href={`/ticket/${b.ticketNo}/cancel`}
-                                    className="px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-gray-700 font-semibold text-xs"
-                                  >
-                                    Cancel
-                                  </Link>
+                                  />
                                 )}
                               </div>
                             </div>

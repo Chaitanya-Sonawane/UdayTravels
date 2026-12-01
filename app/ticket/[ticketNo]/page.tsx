@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { getTicket } from '@/lib/mock-tickets'
+import { CancelBookingButton } from '@/components/ui/CancelBookingButton'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { CancellationModal } from '@/components/cancellation/CancellationModal'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
@@ -663,16 +664,7 @@ export default function TicketPage() {
               </Link>
 
               {!isCancelled && (
-                <button
-                  type="button"
-                  onClick={() => setCancelModal(true)}
-                  className="group w-full h-[50px] px-3.5 rounded-2xl bg-white hover:bg-rose-50/80 border border-rose-200 hover:border-rose-300 text-rose-700 font-bold text-xs flex items-center justify-center gap-2.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
-                >
-                  <span className="w-7 h-7 rounded-lg bg-rose-100/80 text-rose-600 flex items-center justify-center shrink-0">
-                    <XCircle size={14} className="stroke-[2.2]" />
-                  </span>
-                  <span>Cancel booking</span>
-                </button>
+                <CancelBookingButton onClick={() => setCancelModal(true)} />
               )}
 
               {/* Preserved headless QA reference hook */}

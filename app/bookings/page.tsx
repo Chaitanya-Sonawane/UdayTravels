@@ -32,6 +32,7 @@ import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
 import { CancellationModal } from '@/components/cancellation/CancellationModal'
 import NavDrawer from '@/components/navigation/NavDrawer'
+import { CancelBookingButton } from '@/components/ui/CancelBookingButton'
 
 function isTicketCancelled(t: any): boolean {
   if (!t) return false
@@ -725,15 +726,11 @@ export default function BookingsPage() {
                     </a>
 
                     {canCancelTicket && (
-                      <button
-                        type="button"
+                      <CancelBookingButton
+                        size="sm"
                         data-testid={`cancel-button-${t.ticketNo}`}
                         onClick={() => setSelectedTicketForCancel(t.ticketNo)}
-                        className="min-h-[42px] px-3.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-extrabold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Clock size={13} />
-                        <span>Cancel</span>
-                      </button>
+                      />
                     )}
                   </div>
                 </article>
