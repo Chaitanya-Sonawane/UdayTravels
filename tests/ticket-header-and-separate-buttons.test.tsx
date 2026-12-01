@@ -129,24 +129,22 @@ describe('Ticket Page Header & Separate Buttons', () => {
     expect(html).toContain('Add to Calendar')
     expect(html).toContain('Book Return Trip')
 
-    // Right column summary cards
+    // Right column summary cards (Important Notes & Payment Successful banner removed)
     expect(html).toContain('Booking Summary')
     expect(html).toContain('Total Paid')
-    expect(html).toContain('Payment Successful')
+    expect(html).not.toContain('Payment Successful')
     expect(html).toContain('Trip Information')
-    expect(html).toContain('Important Notes')
-    expect(html).toContain('View Travel Policy')
+    expect(html).not.toContain('Important Notes')
 
     // 12-hour formatted pickup and drop times + transit pill
     expect(html).toContain('06:30 AM')
     expect(html).toContain('09:30 AM')
     expect(html).toContain('~3h 15m')
 
-    // Seat-layout pill replaced by NH60 Express, Track Bus Live present, official helpline shown
+    // Seat-layout pill replaced by NH60 Express, Track Bus Live present
     expect(html).toContain('NH60 Express')
     expect(html).not.toContain('3+2 Seater')
     expect(html).toContain('Track Bus Live')
-    expect(html).toContain('+91 98900 66580')
   })
 
   it('renders availability-style header on the cancel ticket page', () => {

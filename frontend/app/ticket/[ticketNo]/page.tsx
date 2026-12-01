@@ -16,7 +16,6 @@ import {
   Download,
   ExternalLink,
   Home,
-  Info,
   MapPin,
   MessageCircle,
   Users,
@@ -303,16 +302,6 @@ export default function TicketPage() {
   const fromCode = getCityCode(fromCity)
   const toCode = getCityCode(toCity)
   const seatNumbers = passengers.map((p: any) => p.seat).filter(Boolean).join(', ') || '-'
-
-  const walletPaidPaise = ticket.payment?.walletDebitPaise || 0
-  const razorpayPaidPaise = ticket.payment?.razorpayPaise || 0
-  const paymentMethodLabel =
-    walletPaidPaise > 0 && razorpayPaidPaise > 0
-      ? 'Razorpay + Uday Wallet'
-      : walletPaidPaise > 0 && razorpayPaidPaise === 0
-      ? 'Uday Wallet'
-      : 'Razorpay'
-  const paymentRef = ticket.payment?.razorpayPaymentId || ticket.payment?.walletTxId || ticket.ticketNo
 
   const copyTicket = () => {
     navigator.clipboard?.writeText(ticket.ticketNo)
@@ -717,45 +706,43 @@ export default function TicketPage() {
               </Link>
             </div>
 
-            {/* Compact Manage & Tracking Action Strip */}
-            <div className="bg-white rounded-2xl border border-gray-200/90 p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Link
-                  href="/account"
-                  className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Wallet size={14} className="text-[#B45309]" />
-                  <span>Go to Wallet</span>
-                </Link>
+            {/* 4 Secondary Action Buttons aligned cleanly across full card width */}
+            <div className={`grid gap-3 ${!isCancelled ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}>
+              <Link
+                href="/account"
+                className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer text-center"
+              >
+                <Wallet size={15} className="text-[#B45309] shrink-0" />
+                <span>Go to Wallet</span>
+              </Link>
 
-                {!isCancelled ? (
-                  <Link
-                    href={`/track${ticket.tripId ? `?tripId=${encodeURIComponent(ticket.tripId)}` : ''}`}
-                    className="track-button px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
-                  >
-                    <Navigation size={14} className="text-emerald-700" />
-                    <span>Track Bus Live</span>
-                  </Link>
-                ) : (
-                  <span className="track-button hidden" aria-hidden="true" />
-                )}
-
+              {!isCancelled ? (
                 <Link
-                  href="/bookings"
-                  className="px-3.5 py-2 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-800 font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
+                  href={`/track${ticket.tripId ? `?tripId=${encodeURIComponent(ticket.tripId)}` : ''}`}
+                  className="track-button w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer text-center"
                 >
-                  <TicketIcon size={14} className="text-amber-600" />
-                  <span>View all bookings</span>
+                  <Navigation size={15} className="text-emerald-700 shrink-0" />
+                  <span>Track Bus Live</span>
                 </Link>
-              </div>
+              ) : (
+                <span className="track-button hidden" aria-hidden="true" />
+              )}
+
+              <Link
+                href="/bookings"
+                className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white hover:bg-gray-50 border border-gray-200 hover:border-amber-400 text-gray-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer text-center"
+              >
+                <TicketIcon size={15} className="text-amber-600 shrink-0" />
+                <span>View all bookings</span>
+              </Link>
 
               {!isCancelled && (
                 <button
                   type="button"
                   onClick={() => setCancelModal(true)}
-                  className="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl border border-rose-200 bg-rose-50 hover:bg-rose-100 hover:border-rose-300 text-rose-700 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer text-center"
                 >
-                  <XCircle size={14} className="text-rose-600" />
+                  <XCircle size={15} className="text-rose-600 shrink-0" />
                   <span>Cancel booking</span>
                 </button>
               )}
@@ -791,7 +778,7 @@ export default function TicketPage() {
                 </strong>
               </div>
 
-              {isCancelled ? (
+              {isCancelled && (
                 <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 flex items-start gap-2.5">
                   <span className="w-6 h-6 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0 mt-0.5">
                     <XCircle size={13} />
@@ -801,22 +788,6 @@ export default function TicketPage() {
                     <span className="text-[11px] text-rose-700 block mt-0.5">
                       Refund split processed: 25% source + 75% Uday Wallet.
                     </span>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-xl bg-emerald-50/80 border border-emerald-200/80 p-3 flex items-center justify-between gap-2">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5">
-                      <Check size={13} strokeWidth={3} />
-                    </span>
-                    <div className="min-w-0">
-                      <strong className="block text-xs font-extrabold text-emerald-800">
-                        Payment Successful
-                      </strong>
-                      <span className="block text-[11px] text-emerald-700 truncate">
-                        Paid via <b>{paymentMethodLabel}</b> · Ref: {paymentRef}
-                      </span>
-                    </div>
                   </div>
                 </div>
               )}
@@ -877,36 +848,6 @@ export default function TicketPage() {
                   </dd>
                 </div>
               </dl>
-            </div>
-
-            {/* 3. Important Notes Card */}
-            <div className="bg-white rounded-2xl border border-gray-200/90 p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-7 h-7 rounded-lg bg-amber-100 text-[#B45309] flex items-center justify-center shrink-0">
-                    <Info size={15} />
-                  </span>
-                  <h2 className="text-sm sm:text-base font-black text-gray-950">Important Notes</h2>
-                </div>
-                <Link
-                  href="/policies"
-                  className="text-[11px] font-bold text-[#D97706] hover:text-[#B45309] whitespace-nowrap"
-                >
-                  View Travel Policy →
-                </Link>
-              </div>
-
-              <ul className="space-y-2 text-xs text-gray-600 list-disc pl-4">
-                <li>Please carry a valid photo ID if asked.</li>
-                <li>Reach your boarding point 15 minutes before departure.</li>
-                <li>Ticket can be cancelled as per travel policy.</li>
-                <li>
-                  For any assistance, contact us at{' '}
-                  <a href="tel:+919890066580" className="font-extrabold text-gray-950 hover:text-[#D97706]">
-                    +91 98900 66580
-                  </a>.
-                </li>
-              </ul>
             </div>
           </div>
         </div>
