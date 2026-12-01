@@ -74,6 +74,7 @@ vi.mock('@/lib/firebase/admin', () => ({
 
 import BookingsPage from '@/app/bookings/page'
 import { EmptyBookingsState } from '@/components/bookings/EmptyBookingsState'
+import { BookingOptionsMenu } from '@/components/bookings/BookingOptionsMenu'
 import { TicketsRepository } from '@/lib/data/tickets.repo'
 
 describe('My Bookings Page & Historical Tickets Repository', () => {
@@ -106,6 +107,22 @@ describe('My Bookings Page & Historical Tickets Repository', () => {
     expect(html).toContain('Plan your next journey today!')
     expect(html).toContain('Book now')
     expect(html).toContain('href="/availability"')
+  })
+
+  it('renders corner three-dot menu containing View Ticket, Download PDF, and Cancellation option', () => {
+    const closedHtml = renderToString(
+      <BookingOptionsMenu ticketNo="UT-AP-TEST1" canCancel cancelHref="/ticket/UT-AP-TEST1/cancel" />
+    )
+    expect(closedHtml).toContain('data-testid="ticket-menu-UT-AP-TEST1"')
+    expect(closedHtml).not.toContain('Cancellation / Cancel booking')
+
+    const openHtml = renderToString(
+      <BookingOptionsMenu ticketNo="UT-AP-TEST1" canCancel cancelHref="/ticket/UT-AP-TEST1/cancel" defaultOpen />
+    )
+    expect(openHtml).toContain('View Ticket')
+    expect(openHtml).toContain('Download Ticket (PDF)')
+    expect(openHtml).toContain('Cancellation / Cancel booking')
+    expect(openHtml).toContain('href="/ticket/UT-AP-TEST1/cancel"')
   })
 
   it('lists all user tickets (uid + legacy userId), normalizes cancelled/refunded, sorts newest first, and isolates accounts', async () => {

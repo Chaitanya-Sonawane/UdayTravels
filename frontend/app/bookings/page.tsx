@@ -32,8 +32,8 @@ import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
 import { CancellationModal } from '@/components/cancellation/CancellationModal'
 import NavDrawer from '@/components/navigation/NavDrawer'
-import { CancelBookingButton } from '@/components/ui/CancelBookingButton'
 import { EmptyBookingsState } from '@/components/bookings/EmptyBookingsState'
+import { BookingOptionsMenu } from '@/components/bookings/BookingOptionsMenu'
 
 function isTicketCancelled(t: any): boolean {
   if (!t) return false
@@ -534,9 +534,9 @@ export default function BookingsPage() {
           />
         )}
 
-        {/* 2-Column Laptop Grid of Visually Distinct Booking Cards */}
+        {/* Separate Comfortable Ticket Cards */}
         {!loading && visibleBookings.length > 0 && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             {visibleBookings.map(({ raw: t, cancelled, lifecycle, depTimeRaw, tl }) => {
               const dateWithDay = formatDateWithDay(t.travelDate)
               const depTime12h = formatTime12h(depTimeRaw, t.travelDate)
@@ -567,12 +567,12 @@ export default function BookingsPage() {
                 <article
                   key={t.ticketNo}
                   data-testid={`booking-card-${t.ticketNo}`}
-                  className={`booking-card rounded-2xl border border-gray-200/90 ${topAccentClass} p-4 sm:p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4`}
+                  className={`booking-card rounded-2xl border border-gray-200/90 ${topAccentClass} p-5 sm:p-6 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4`}
                 >
-                  <div className="space-y-3.5">
-                    {/* Header: Distinct Lifecycle Status Pill + PNR Copy */}
-                    <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3 flex-wrap">
-                      <div className="flex items-center gap-2">
+                  <div className="space-y-4">
+                    {/* Header: Distinct Lifecycle Status Pill + PNR Copy + Top-Right Corner 3-Dot Menu */}
+                    <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3.5">
+                      <div className="flex items-center gap-2 flex-wrap">
                         {cancelled ? (
                           <span
                             data-testid={`status-badge-${t.ticketNo}`}
@@ -595,25 +595,31 @@ export default function BookingsPage() {
                             <CheckCircle2 size={13} className="text-emerald-600 stroke-[2.5]" /> CONFIRMED
                           </span>
                         )}
+
+                        <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg">
+                          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">PNR</span>
+                          <code className="text-xs font-mono font-black text-gray-900">{t.ticketNo}</code>
+                          <button
+                            type="button"
+                            onClick={() => copyTicketNo(t.ticketNo)}
+                            className="text-gray-400 hover:text-[#D97706] p-0.5 transition-colors cursor-pointer"
+                            title="Copy Ticket Number"
+                            aria-label="Copy Ticket Number"
+                          >
+                            {copiedTicket === t.ticketNo ? (
+                              <Check size={13} className="text-emerald-600" />
+                            ) : (
+                              <Copy size={13} />
+                            )}
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg">
-                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">PNR</span>
-                        <code className="text-xs font-mono font-black text-gray-900">{t.ticketNo}</code>
-                        <button
-                          type="button"
-                          onClick={() => copyTicketNo(t.ticketNo)}
-                          className="text-gray-400 hover:text-[#D97706] p-0.5 transition-colors cursor-pointer"
-                          title="Copy Ticket Number"
-                          aria-label="Copy Ticket Number"
-                        >
-                          {copiedTicket === t.ticketNo ? (
-                            <Check size={13} className="text-emerald-600" />
-                          ) : (
-                            <Copy size={13} />
-                          )}
-                        </button>
-                      </div>
+                      <BookingOptionsMenu
+                        ticketNo={t.ticketNo}
+                        canCancel={canCancelTicket}
+                        onCancelClick={() => setSelectedTicketForCancel(t.ticketNo)}
+                      />
                     </div>
 
                     {/* Corridor & Bus Identity */}
@@ -717,9 +723,9 @@ export default function BookingsPage() {
                   </div>
 
                   {/* Card Actions Pinned Flush to Bottom */}
-                  <div className="pt-2 border-t border-gray-100 flex flex-wrap items-center gap-2 mt-auto">
+                  <div className="pt-3 border-t border-gray-100 flex items-center gap-2.5 mt-auto">
                     <Link
-                      className="flex-1 min-w-[120px] min-h-[42px] rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                      className="flex-1 min-w-[120px] min-h-[44px] rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
                       href={`/ticket/${t.ticketNo}`}
                     >
                       <span>View Ticket</span>
@@ -729,20 +735,12 @@ export default function BookingsPage() {
                     <a
                       href={`/api/tickets/${t.ticketNo}/pdf`}
                       download={`UdayTravels-${t.ticketNo}.pdf`}
-                      className="min-h-[42px] px-3.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+                      className="min-h-[44px] px-4 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
                       title="Download Ticket as PDF"
                     >
                       <Download size={14} className="text-amber-600 shrink-0" />
                       <span>PDF</span>
                     </a>
-
-                    {canCancelTicket && (
-                      <CancelBookingButton
-                        size="sm"
-                        data-testid={`cancel-button-${t.ticketNo}`}
-                        onClick={() => setSelectedTicketForCancel(t.ticketNo)}
-                      />
-                    )}
                   </div>
                 </article>
               )
