@@ -124,9 +124,11 @@ describe('Ticket Page Header & Separate Buttons', () => {
     expect(html).toContain('Ahilyanagar (AHM)')
     expect(html).toContain('Pune (PUN)')
 
-    // Primary boarding-pass action row
-    expect(html).toContain('Share on WhatsApp')
-    expect(html).toContain('Add to Calendar')
+    // Primary boarding-pass action row (WhatsApp, Calendar & Track Bus Live removed)
+    expect(html).not.toContain('Share on WhatsApp')
+    expect(html).not.toContain('Add to Calendar')
+    expect(html).not.toContain('Track Bus Live')
+    expect(html).toContain('Download Ticket (PDF)')
     expect(html).toContain('Book Return Trip')
 
     // Right column summary cards (Important Notes & Payment Successful banner removed)
@@ -141,10 +143,9 @@ describe('Ticket Page Header & Separate Buttons', () => {
     expect(html).toContain('09:30 AM')
     expect(html).toContain('~3h 15m')
 
-    // Seat-layout pill replaced by NH60 Express, Track Bus Live present
+    // Seat-layout pill replaced by NH60 Express
     expect(html).toContain('NH60 Express')
     expect(html).not.toContain('3+2 Seater')
-    expect(html).toContain('Track Bus Live')
   })
 
   it('renders availability-style header on the cancel ticket page', () => {

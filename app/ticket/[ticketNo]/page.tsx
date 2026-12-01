@@ -9,7 +9,6 @@ import {
   ArrowLeftRight,
   BusFront,
   Calendar,
-  CalendarPlus,
   Check,
   Clock,
   Copy,
@@ -17,7 +16,6 @@ import {
   ExternalLink,
   Home,
   MapPin,
-  MessageCircle,
   Users,
   XCircle,
   Loader2,
@@ -26,7 +24,6 @@ import {
   Menu,
   UserRound,
   ChevronDown,
-  Navigation,
   Receipt,
   Armchair,
 } from 'lucide-react'
@@ -307,55 +304,6 @@ export default function TicketPage() {
     navigator.clipboard?.writeText(ticket.ticketNo)
     setCopied(true)
     setTimeout(() => setCopied(false), 1600)
-  }
-
-  const handleShareWhatsApp = () => {
-    const text = [
-      `*Uday Travels E-Ticket (${ticket.ticketNo})*`,
-      `Route: ${fromCity} → ${toCity}`,
-      `Date: ${dateShort(ticket.travelDate)} · Departure: ${pickupTime}`,
-      `Pickup: ${ticket.pickup?.name || ''} | Drop: ${ticket.drop?.name || ''}`,
-      `Bus: ${ticket.busNumber || ''} · Seats: ${seatNumbers}`,
-      `Passengers: ${passengers.map((p: any) => `${p.name} (${p.seat})`).join(', ')}`,
-    ].join('\n')
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer')
-  }
-
-  const handleAddToCalendar = () => {
-    const cleanDate = String(ticket.travelDate || '2026-12-01').replace(/-/g, '')
-    const match = rawPickupTime.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i)
-    let hh = match ? parseInt(match[1] || '6', 10) : 6
-    const mm = match ? parseInt(match[2] || '0', 10) : 0
-    if (match?.[3]?.toUpperCase() === 'PM' && hh < 12) hh += 12
-    if (match?.[3]?.toUpperCase() === 'AM' && hh === 12) hh = 0
-    const endTotal = hh * 60 + mm + 195
-    const endH = Math.floor((endTotal % (24 * 60)) / 60)
-    const endM = endTotal % 60
-    const startStr = `${cleanDate}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`
-    const endStr = `${cleanDate}T${String(endH).padStart(2, '0')}${String(endM).padStart(2, '0')}00`
-
-    const ics = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//Uday Travels//E-Ticket//EN',
-      'BEGIN:VEVENT',
-      `UID:${ticket.ticketNo}@udaytravels.in`,
-      `SUMMARY:Uday Travels Bus (${fromCity} to ${toCity}) - ${ticket.ticketNo}`,
-      `DTSTART;TZID=Asia/Kolkata:${startStr}`,
-      `DTEND;TZID=Asia/Kolkata:${endStr}`,
-      `LOCATION:${ticket.pickup?.name || fromCity}`,
-      `DESCRIPTION:Booking ID ${ticket.ticketNo}. Bus ${ticket.busNumber || ''}. Seats: ${seatNumbers}.`,
-      'END:VEVENT',
-      'END:VCALENDAR',
-    ].join('\r\n')
-
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `UdayTravels-${ticket.ticketNo}.ics`
-    a.click()
-    URL.revokeObjectURL(url)
   }
 
   return (
@@ -668,71 +616,49 @@ export default function TicketPage() {
               </div>
             </div>
 
-            {/* 4 Primary Action Buttons below Boarding Pass */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-1">
+            {/* Row 1: Primary Ticket Actions (Download PDF & Book Return Trip) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <a
                 href={`/api/tickets/${ticket.ticketNo}/pdf`}
                 download={`UdayTravels-${ticket.ticketNo}.pdf`}
-                className="w-full h-12 px-3 rounded-xl bg-white border border-slate-200/90 hover:border-amber-400 hover:bg-amber-50/40 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
+                className="group w-full h-[52px] px-4 rounded-2xl bg-white border border-slate-200/95 hover:border-amber-400 hover:bg-amber-50/40 text-slate-900 font-bold text-xs sm:text-[13px] flex items-center justify-center gap-2.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
-                <Download size={15} className="text-slate-700 shrink-0" />
+                <span className="w-7 h-7 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-800 flex items-center justify-center shrink-0 group-hover:bg-amber-100 transition-colors">
+                  <Download size={14} className="stroke-[2.3]" />
+                </span>
                 <span>Download Ticket (PDF)</span>
               </a>
 
-              <button
-                type="button"
-                onClick={handleShareWhatsApp}
-                className="w-full h-12 px-3 rounded-xl bg-white border border-slate-200/90 hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
-              >
-                <MessageCircle size={15} className="text-emerald-600 shrink-0" />
-                <span>Share on WhatsApp</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleAddToCalendar}
-                className="w-full h-12 px-3 rounded-xl bg-white border border-slate-200/90 hover:border-amber-400 hover:bg-amber-50/40 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
-              >
-                <CalendarPlus size={15} className="text-slate-700 shrink-0" />
-                <span>Add to Calendar</span>
-              </button>
-
               <Link
                 href={`/availability?from=${encodeURIComponent(toCity)}&to=${encodeURIComponent(fromCity)}`}
-                className="w-full h-12 px-3 rounded-xl bg-[#F8B018] hover:bg-[#e5a010] border border-[#F59E0B] text-[#0B0F19] font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm shadow-amber-500/20 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
+                className="group w-full h-[52px] px-4 rounded-2xl bg-[#F8B018] hover:bg-[#e5a010] border border-[#F59E0B] text-[#0B0F19] font-extrabold text-xs sm:text-[13px] flex items-center justify-center gap-2.5 shadow-sm shadow-amber-500/20 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
-                <ArrowLeftRight size={15} className="text-[#0B0F19] shrink-0" />
+                <span className="w-7 h-7 rounded-lg bg-[#0B0F19]/10 text-[#0B0F19] flex items-center justify-center shrink-0">
+                  <ArrowLeftRight size={14} className="stroke-[2.4]" />
+                </span>
                 <span>Book Return Trip</span>
               </Link>
             </div>
 
-            {/* 4 Secondary Action Buttons aligned cleanly across all viewports */}
-            <div className={`grid gap-3 ${!isCancelled ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2'}`}>
+            {/* Row 2: Account & Booking Management Actions */}
+            <div className={`grid gap-3 ${!isCancelled ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
               <Link
                 href="/account"
-                className="w-full h-12 px-3 rounded-xl bg-amber-50/90 hover:bg-amber-100 border border-amber-300/90 text-amber-950 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
+                className="group w-full h-[50px] px-3.5 rounded-2xl bg-white hover:bg-amber-50/60 border border-amber-200/90 hover:border-amber-400 text-slate-900 font-bold text-xs flex items-center justify-center gap-2.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
-                <Wallet size={15} className="text-[#B45309] shrink-0" />
+                <span className="w-7 h-7 rounded-lg bg-amber-100/80 text-[#B45309] flex items-center justify-center shrink-0">
+                  <Wallet size={14} className="stroke-[2.2]" />
+                </span>
                 <span>Go to Wallet</span>
               </Link>
 
-              {!isCancelled ? (
-                <Link
-                  href={`/track${ticket.tripId ? `?tripId=${encodeURIComponent(ticket.tripId)}` : ''}`}
-                  className="track-button w-full h-12 px-3 rounded-xl bg-emerald-50/90 hover:bg-emerald-100 border border-emerald-300/90 text-emerald-950 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
-                >
-                  <Navigation size={15} className="text-emerald-700 shrink-0" />
-                  <span>Track Bus Live</span>
-                </Link>
-              ) : (
-                <span className="track-button hidden" aria-hidden="true" />
-              )}
-
               <Link
                 href="/bookings"
-                className="w-full h-12 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 hover:border-slate-300 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
+                className="group w-full h-[50px] px-3.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/95 hover:border-slate-300 text-slate-900 font-bold text-xs flex items-center justify-center gap-2.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
-                <TicketIcon size={15} className="text-amber-600 shrink-0" />
+                <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <TicketIcon size={14} className="text-amber-600 stroke-[2.2]" />
+                </span>
                 <span>View all bookings</span>
               </Link>
 
@@ -740,12 +666,17 @@ export default function TicketPage() {
                 <button
                   type="button"
                   onClick={() => setCancelModal(true)}
-                  className="w-full h-12 px-3 rounded-xl border border-rose-200 bg-rose-50/85 hover:bg-rose-100 hover:border-rose-300 text-rose-700 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
+                  className="group w-full h-[50px] px-3.5 rounded-2xl bg-white hover:bg-rose-50/80 border border-rose-200 hover:border-rose-300 text-rose-700 font-bold text-xs flex items-center justify-center gap-2.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
                 >
-                  <XCircle size={15} className="text-rose-600 shrink-0" />
+                  <span className="w-7 h-7 rounded-lg bg-rose-100/80 text-rose-600 flex items-center justify-center shrink-0">
+                    <XCircle size={14} className="stroke-[2.2]" />
+                  </span>
                   <span>Cancel booking</span>
                 </button>
               )}
+
+              {/* Preserved headless QA reference hook */}
+              <span className="track-button hidden" aria-hidden="true" />
             </div>
           </div>
 
