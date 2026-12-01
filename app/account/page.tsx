@@ -912,7 +912,7 @@ export function AccountPageContent({
   }
 
   return (
-    <main className="availability-page account-page font-jakarta min-h-screen bg-[#F8FAFC]">
+    <main className="availability-page account-page font-jakarta min-h-screen !bg-white">
       {/* Header matching availability brand standard */}
       <header className="availability-header account-header sticky top-0 z-50 bg-white border-b border-gray-200 shadow-xs flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -2211,12 +2211,18 @@ export function AccountPageContent({
         {/* LOGGED OUT: TABBED LOGIN / CREATE ACCOUNT FORM */}
         {!loadingAuth && !currentUser && (
           <div className="w-full max-w-[460px] md:max-w-5xl mx-auto md:grid md:grid-cols-12 md:gap-8 items-center">
-            {/* Left side on laptop: Account Illustration seamlessly merged into background */}
+            {/* Left side on laptop: Account Illustration seamlessly merged into white background */}
             <div className="hidden md:flex md:col-span-5 md:sticky md:top-24 items-center justify-center">
               <img
                 src="/images/account-hero-illustration.png"
                 alt="Uday Travels Account Features"
-                className="w-full max-w-[440px] h-auto object-contain mix-blend-multiply select-none pointer-events-none [mask-image:radial-gradient(ellipse_96%_94%_at_50%_50%,black_80%,transparent_100%)]"
+                style={{
+                  WebkitMaskImage:
+                    'radial-gradient(ellipse 92% 90% at 50% 48%, #000000 72%, transparent 100%)',
+                  maskImage:
+                    'radial-gradient(ellipse 92% 90% at 50% 48%, #000000 72%, transparent 100%)',
+                }}
+                className="w-full max-w-[440px] h-auto object-contain mix-blend-multiply select-none pointer-events-none"
               />
             </div>
 
