@@ -6,7 +6,7 @@ describe('Admin Step 1: Create Route for the Day with Bus and Seat Pattern Selec
   const testDate = '2026-12-25'
   const routeId = 'AHM_PUN'
 
-  it('GET /api/admin/schedule returns 3 official fleet buses and templates', async () => {
+  it('GET /api/admin/schedule returns 2 official fleet buses and templates', async () => {
     const req = new NextRequest(`http://localhost:3000/api/admin/schedule?route=${routeId}&date=${testDate}`)
     const res = await GET(req)
     expect(res.status).toBe(200)
@@ -14,12 +14,11 @@ describe('Admin Step 1: Create Route for the Day with Bus and Seat Pattern Selec
     const data = await res.json()
     expect(data.success).toBe(true)
     expect(data.buses).toBeInstanceOf(Array)
-    expect(data.buses.length).toBeGreaterThanOrEqual(3)
+    expect(data.buses.length).toBe(2)
 
-    // Verify 3 fleet buses exist
+    // Verify 2 official fleet buses exist
     const b55 = data.buses.find((b: any) => b.templateId === 'BUS_55')
     const b44 = data.buses.find((b: any) => b.templateId === 'BUS_44')
-    const b33 = data.buses.find((b: any) => b.templateId === 'BUS_33')
 
     expect(b55).toBeDefined()
     expect(b55.busNumber).toContain('4951')
@@ -28,10 +27,6 @@ describe('Admin Step 1: Create Route for the Day with Bus and Seat Pattern Selec
     expect(b44).toBeDefined()
     expect(b44.busNumber).toContain('1003')
     expect(b44.totalSeats).toBe(44)
-
-    expect(b33).toBeDefined()
-    expect(b33.busNumber).toContain('3951')
-    expect(b33.totalSeats).toBe(33)
   })
 
   it('POST /api/admin/schedule creates a 55-seater route schedule with custom seat pattern', async () => {

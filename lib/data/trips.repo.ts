@@ -45,6 +45,9 @@ function calculateArrivalTime(departureTime: string, durationMin = 165): string 
   return `${String(arrH).padStart(2, '0')}:${String(arrM).padStart(2, '0')}`
 }
 
+const LEGACY_DEFAULT_TRIP_RE =
+  /^trip_(AHM_PUN_1400|PUN_AHM_0630|PUN_AHM_1000|PUN_AHM_1700)_\d{8}$/
+
 export class TripsRepository {
   private static collectionName = 'trips'
 
@@ -65,7 +68,14 @@ export class TripsRepository {
       if (snap.empty) {
         return await this.ensureTripsForDate(travelDate, routeId)
       }
-      return snap.docs.map((doc) => doc.data() as TripDocument)
+      const currentDocs = snap.docs
+        .map((doc) => doc.data() as TripDocument)
+        .filter((doc) => !LEGACY_DEFAULT_TRIP_RE.test(doc.tripId || doc.id || ''))
+
+      if (currentDocs.length === 0) {
+        return await this.ensureTripsForDate(travelDate, routeId)
+      }
+      return currentDocs
     } catch (err) {
       console.warn('[TripsRepository] getTripsByDate failed or timed out, creating defaults in-memory:', err)
       return this.generateDefaultTrips(travelDate, routeId)
@@ -218,7 +228,7 @@ export class TripsRepository {
           busName: 'Uday Bus',
           coachLabel: '2+2 Coach (44 Seats)',
           totalSeats: 44,
-          availableSeats: 18,
+          availableSeats: 44,
         },
         {
           dep: '06:30',
@@ -228,49 +238,29 @@ export class TripsRepository {
           busName: 'Uday Bus',
           coachLabel: '2+3 Coach (55 Seats)',
           totalSeats: 55,
-          availableSeats: 29,
-        },
-        {
-          dep: '14:00',
-          arr: '17:15',
-          busId: 'bus_mh16dp3951',
-          busNumber: 'MH 16 DP 3951',
-          busName: 'Uday Bus',
-          coachLabel: '2+2 Coach (33 Seats)',
-          totalSeats: 33,
-          availableSeats: 12,
+          availableSeats: 55,
         },
       ],
       PUN_AHM: [
         {
-          dep: '06:30',
-          arr: '09:45',
+          dep: '16:30',
+          arr: '19:45',
           busId: 'bus_mh16dv1003',
           busNumber: 'MH 16 DV 1003',
           busName: 'Uday Bus',
           coachLabel: '2+2 Coach (44 Seats)',
           totalSeats: 44,
-          availableSeats: 22,
+          availableSeats: 44,
         },
         {
-          dep: '10:00',
-          arr: '13:15',
+          dep: '18:30',
+          arr: '21:45',
           busId: 'bus_mh16dp4951',
           busNumber: 'MH 16 DP 4951',
           busName: 'Uday Bus',
           coachLabel: '2+3 Coach (55 Seats)',
           totalSeats: 55,
-          availableSeats: 31,
-        },
-        {
-          dep: '17:00',
-          arr: '20:15',
-          busId: 'bus_mh16dp3951',
-          busNumber: 'MH 16 DP 3951',
-          busName: 'Uday Bus',
-          coachLabel: '2+2 Coach (33 Seats)',
-          totalSeats: 33,
-          availableSeats: 16,
+          availableSeats: 55,
         },
       ],
     }

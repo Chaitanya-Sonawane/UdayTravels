@@ -99,8 +99,8 @@ export function DailyRouteBusScheduler({
   const [seatConfig, setSeatConfig] = useState<Record<string, SeatState>>({})
 
   // Step 4: Trip Timetable & Fare State
-  const [departureTime, setDepartureTime] = useState('06:00')
-  const [arrivalTime, setArrivalTime] = useState('09:15')
+  const [departureTime, setDepartureTime] = useState('05:30')
+  const [arrivalTime, setArrivalTime] = useState('08:45')
   const [fare, setFare] = useState<number | ''>(200)
 
   // Published trips on selected route/date

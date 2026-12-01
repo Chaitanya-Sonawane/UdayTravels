@@ -62,54 +62,75 @@ function formatDateDisplay(dateStr: string): string {
   }
 }
 
-// Default realistic departures matching the user's mockup
-const DEFAULT_TRIPS: TripAvailabilityItem[] = [
-  {
-    tripId: 'AHM_PUN_0600',
-    busName: 'Uday Express',
-    busType: '44-seater coach',
-    busNumber: 'MH 16 DV 1003',
-    coachLabel: '44-seater coach',
-    departureTime: '06:00',
-    arrivalTime: '09:30',
-    duration: '3h 30m',
-    seatsLeft: 32,
-    totalCapacity: 44,
-    booked: 12,
-    status: 'available',
-    fare: 200,
-  },
-  {
-    tripId: 'AHM_PUN_0930',
-    busName: 'Uday Express',
-    busType: '44-seater coach',
-    busNumber: 'MH 16 CD 4512',
-    coachLabel: '44-seater coach',
-    departureTime: '09:30',
-    arrivalTime: '13:00',
-    duration: '3h 30m',
-    seatsLeft: 28,
-    totalCapacity: 44,
-    booked: 16,
-    status: 'available',
-    fare: 200,
-  },
-  {
-    tripId: 'AHM_PUN_1400',
-    busName: 'Uday Express',
-    busType: '44-seater coach',
-    busNumber: 'MH 16 DP 4951',
-    coachLabel: '44-seater coach',
-    departureTime: '14:00',
-    arrivalTime: '17:30',
-    duration: '3h 30m',
-    seatsLeft: 24,
-    totalCapacity: 44,
-    booked: 20,
-    status: 'available',
-    fare: 200,
-  },
-]
+// Default 2 daily buses per corridor
+const DEFAULT_TRIPS_BY_ROUTE: Record<'AHM_PUN' | 'PUN_AHM', TripAvailabilityItem[]> = {
+  AHM_PUN: [
+    {
+      tripId: 'AHM_PUN_0530',
+      busName: 'Uday Bus',
+      busType: '44-seater coach',
+      busNumber: 'MH 16 DV 1003',
+      coachLabel: '44-seater coach',
+      departureTime: '05:30',
+      arrivalTime: '08:45',
+      duration: '3h 15m',
+      seatsLeft: 44,
+      totalCapacity: 44,
+      booked: 0,
+      status: 'available',
+      fare: 200,
+    },
+    {
+      tripId: 'AHM_PUN_0630',
+      busName: 'Uday Bus',
+      busType: '55-seater coach',
+      busNumber: 'MH 16 DP 4951',
+      coachLabel: '55-seater coach',
+      departureTime: '06:30',
+      arrivalTime: '09:45',
+      duration: '3h 15m',
+      seatsLeft: 55,
+      totalCapacity: 55,
+      booked: 0,
+      status: 'available',
+      fare: 200,
+    },
+  ],
+  PUN_AHM: [
+    {
+      tripId: 'PUN_AHM_1630',
+      busName: 'Uday Bus',
+      busType: '44-seater coach',
+      busNumber: 'MH 16 DV 1003',
+      coachLabel: '44-seater coach',
+      departureTime: '16:30',
+      arrivalTime: '19:45',
+      duration: '3h 15m',
+      seatsLeft: 44,
+      totalCapacity: 44,
+      booked: 0,
+      status: 'available',
+      fare: 200,
+    },
+    {
+      tripId: 'PUN_AHM_1830',
+      busName: 'Uday Bus',
+      busType: '55-seater coach',
+      busNumber: 'MH 16 DP 4951',
+      coachLabel: '55-seater coach',
+      departureTime: '18:30',
+      arrivalTime: '21:45',
+      duration: '3h 15m',
+      seatsLeft: 55,
+      totalCapacity: 55,
+      booked: 0,
+      status: 'available',
+      fare: 200,
+    },
+  ],
+}
+
+const DEFAULT_TRIPS: TripAvailabilityItem[] = DEFAULT_TRIPS_BY_ROUTE.AHM_PUN
 
 export function HomeBookingCard() {
   const router = useRouter()
@@ -158,6 +179,7 @@ export function HomeBookingCard() {
 
   // Fetch trips from /api/availability
   const fetchBuses = async (targetRoute: string, targetDate: string) => {
+    setBuses(DEFAULT_TRIPS_BY_ROUTE[targetRoute as 'AHM_PUN' | 'PUN_AHM'] || DEFAULT_TRIPS)
     setLoading(true)
     try {
       const res = await fetch(`/api/availability?route=${targetRoute}&date=${targetDate}&t=${Date.now()}`)

@@ -75,9 +75,9 @@ describe('Uday Travels Production 30 Full-Process Scenarios (Admin & User Panels
 
     // 2. Schedule Discovery
     const departures = route!.departures
-    const selectedDeparture = departures[0]! // 06:30
+    const selectedDeparture = departures[0]! // 16:30
     const tripId = `PUN_AHM_${selectedDeparture.replace(':', '')}`
-    expect(tripId).toBe('PUN_AHM_0630')
+    expect(tripId).toBe('PUN_AHM_1630')
 
     // 3. Seat Matrix Check
     const busTemplate = getBusTemplate('BUS_55')

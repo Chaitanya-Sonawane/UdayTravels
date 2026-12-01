@@ -21,7 +21,7 @@ import { subscribeToTracking, RtdbTrackingState } from '@/lib/firebase/rtdb-clie
 
 function TrackContent() {
   const searchParams = useSearchParams()
-  const initialTripId = searchParams.get('tripId') || 'AHM_PUN_0600'
+  const initialTripId = searchParams.get('tripId') || 'AHM_PUN_0530'
   const ticketNo = searchParams.get('ticketNo')
 
   const [tripId, setTripId] = useState(initialTripId)
@@ -116,14 +116,10 @@ function TrackContent() {
               onChange={(e) => setTripId(e.target.value)}
               className="w-full text-sm font-semibold bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#F8B018]"
             >
-              <option value="AHM_PUN_0530">Ahilyanagar → Pune · 05:30 AM</option>
-              <option value="AHM_PUN_0600">Ahilyanagar → Pune · 06:00 AM</option>
-              <option value="AHM_PUN_0930">Ahilyanagar → Pune · 09:30 AM</option>
-              <option value="AHM_PUN_1400">Ahilyanagar → Pune · 02:00 PM</option>
-              <option value="PUN_AHM_0630">Pune → Ahilyanagar · 06:30 AM</option>
-              <option value="PUN_AHM_1000">Pune → Ahilyanagar · 10:00 AM</option>
-              <option value="PUN_AHM_1330">Pune → Ahilyanagar · 01:30 PM</option>
-              <option value="PUN_AHM_1700">Pune → Ahilyanagar · 05:00 PM</option>
+              <option value="AHM_PUN_0530">Ahilyanagar (Office) → Pune · 05:30 AM</option>
+              <option value="AHM_PUN_0630">Ahilyanagar (Office) → Pune · 06:30 AM</option>
+              <option value="PUN_AHM_1630">Pune (Wakadewadi) → Ahilyanagar · 04:30 PM</option>
+              <option value="PUN_AHM_1830">Pune (Wakadewadi) → Ahilyanagar · 06:30 PM</option>
             </select>
           </div>
           {ticketNo && (

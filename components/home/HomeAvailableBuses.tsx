@@ -54,84 +54,75 @@ function format12Hour(timeStr?: string): string {
   return `${hhPadded}:${mm} ${period}`
 }
 
-// Default realistic departures matching the user's mockup design
-const MOCKUP_DEFAULT_TRIPS: TripAvailabilityItem[] = [
-  {
-    tripId: 'AHM_PUN_0640',
-    busName: 'Uday Bus',
-    busType: '3+2 Seater Coach',
-    busNumber: 'MH 16 DV 1003',
-    coachLabel: '3+2 Seater Coach',
-    departureTime: '06:40 AM',
-    arrivalTime: '09:25 AM',
-    duration: '2h 45m',
-    seatsLeft: 32,
-    totalCapacity: 50,
-    booked: 18,
-    status: 'available',
-    fare: 200,
-  },
-  {
-    tripId: 'AHM_PUN_0930',
-    busName: 'Uday Bus',
-    busType: '3+2 Seater Coach',
-    busNumber: 'MH 16 CD 4512',
-    coachLabel: '3+2 Seater Coach',
-    departureTime: '09:30 AM',
-    arrivalTime: '12:10 PM',
-    duration: '2h 40m',
-    seatsLeft: 28,
-    totalCapacity: 50,
-    booked: 22,
-    status: 'available',
-    fare: 200,
-  },
-  {
-    tripId: 'AHM_PUN_1315',
-    busName: 'Uday Bus',
-    busType: '3+2 Seater Coach',
-    busNumber: 'MH 16 DP 4951',
-    coachLabel: '3+2 Seater Coach',
-    departureTime: '01:15 PM',
-    arrivalTime: '04:05 PM',
-    duration: '2h 50m',
-    seatsLeft: 30,
-    totalCapacity: 50,
-    booked: 20,
-    status: 'available',
-    fare: 200,
-  },
-  {
-    tripId: 'AHM_PUN_1630',
-    busName: 'Uday Bus',
-    busType: '3+2 Seater Coach',
-    busNumber: 'MH 16 DV 1003',
-    coachLabel: '3+2 Seater Coach',
-    departureTime: '04:30 PM',
-    arrivalTime: '07:15 PM',
-    duration: '2h 45m',
-    seatsLeft: 24,
-    totalCapacity: 50,
-    booked: 26,
-    status: 'available',
-    fare: 200,
-  },
-  {
-    tripId: 'AHM_PUN_1945',
-    busName: 'Uday Bus',
-    busType: '3+2 Seater Coach',
-    busNumber: 'MH 16 CD 4512',
-    coachLabel: '3+2 Seater Coach',
-    departureTime: '07:45 PM',
-    arrivalTime: '10:30 PM',
-    duration: '2h 45m',
-    seatsLeft: 35,
-    totalCapacity: 50,
-    booked: 15,
-    status: 'available',
-    fare: 200,
-  },
-]
+// Default 2 daily departures per corridor
+const MOCKUP_TRIPS_BY_ROUTE: Record<'AHM_PUN' | 'PUN_AHM', TripAvailabilityItem[]> = {
+  AHM_PUN: [
+    {
+      tripId: 'AHM_PUN_0530',
+      busName: 'Uday Bus',
+      busType: '2+2 Coach (44 Seats)',
+      busNumber: 'MH 16 DV 1003',
+      coachLabel: '44-Seater Coach',
+      departureTime: '05:30 AM',
+      arrivalTime: '08:45 AM',
+      duration: '3h 15m',
+      seatsLeft: 44,
+      totalCapacity: 44,
+      booked: 0,
+      status: 'available',
+      fare: 200,
+    },
+    {
+      tripId: 'AHM_PUN_0630',
+      busName: 'Uday Bus',
+      busType: '2+3 Coach (55 Seats)',
+      busNumber: 'MH 16 DP 4951',
+      coachLabel: '55-Seater Coach',
+      departureTime: '06:30 AM',
+      arrivalTime: '09:45 AM',
+      duration: '3h 15m',
+      seatsLeft: 55,
+      totalCapacity: 55,
+      booked: 0,
+      status: 'available',
+      fare: 200,
+    },
+  ],
+  PUN_AHM: [
+    {
+      tripId: 'PUN_AHM_1630',
+      busName: 'Uday Bus',
+      busType: '2+2 Coach (44 Seats)',
+      busNumber: 'MH 16 DV 1003',
+      coachLabel: '44-Seater Coach',
+      departureTime: '04:30 PM',
+      arrivalTime: '07:45 PM',
+      duration: '3h 15m',
+      seatsLeft: 44,
+      totalCapacity: 44,
+      booked: 0,
+      status: 'available',
+      fare: 200,
+    },
+    {
+      tripId: 'PUN_AHM_1830',
+      busName: 'Uday Bus',
+      busType: '2+3 Coach (55 Seats)',
+      busNumber: 'MH 16 DP 4951',
+      coachLabel: '55-Seater Coach',
+      departureTime: '06:30 PM',
+      arrivalTime: '09:45 PM',
+      duration: '3h 15m',
+      seatsLeft: 55,
+      totalCapacity: 55,
+      booked: 0,
+      status: 'available',
+      fare: 200,
+    },
+  ],
+}
+
+const MOCKUP_DEFAULT_TRIPS: TripAvailabilityItem[] = MOCKUP_TRIPS_BY_ROUTE.AHM_PUN
 
 export function HomeAvailableBuses({
   route = 'AHM_PUN',
@@ -194,6 +185,7 @@ export function HomeAvailableBuses({
     let active = true
 
     async function loadBuses() {
+      setBuses(MOCKUP_TRIPS_BY_ROUTE[route] || MOCKUP_DEFAULT_TRIPS)
       setLoading(true)
       try {
         const res = await fetch(`/api/availability?route=${route}&date=${date}&t=${Date.now()}`)

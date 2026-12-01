@@ -42,18 +42,4 @@ export const DEFAULT_BUSES: BusDocument[] = [
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   },
-  {
-    id: 'bus_mh16dp3951',
-    busNumber: 'MH 16 DP 3951',
-    busName: 'Uday Bus',
-    templateId: 'BUS_33',
-    seatLayout: '2+2 Seater',
-    totalSeats: 33,
-    active: true,
-    features: ['Air Suspension', 'Push-Back Seats', 'Fast Charging', 'Luggage Boot'],
-    driverName: 'Santosh Kadam',
-    driverMobile: '+91 98220 54321',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  },
 ]

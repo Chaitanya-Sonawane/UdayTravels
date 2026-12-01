@@ -228,6 +228,7 @@ export async function GET(req: Request) {
     try {
       const repoTrips = await TripsRepository.getTripsByDate(date, route)
       for (const t of repoTrips) {
+        if (t.status === 'cancelled') continue
         const totalSeats = t.totalSeats || SEATS_PER_BUS
         const booked = (t.bookedSeats || []).length
         const seatsLeft =
