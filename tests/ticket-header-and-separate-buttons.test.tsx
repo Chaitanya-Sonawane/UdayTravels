@@ -108,6 +108,27 @@ describe('Ticket Page Header & Separate Buttons', () => {
     expect(html).toContain('lg:grid lg:grid-cols-12')
   })
 
+  it('aligns hero above 2-column laptop grid, formats 12h times, removes 3+2 label, adds Track Bus Live & helpline', () => {
+    const html = renderToString(<TicketPage />)
+
+    // Confirmation Hero banner appears before the 2-column grid so left & right cards align flush on laptop
+    const heroIndex = html.indexOf('Booking confirmed')
+    const gridIndex = html.indexOf('lg:grid lg:grid-cols-12')
+    expect(heroIndex).toBeGreaterThan(-1)
+    expect(gridIndex).toBeGreaterThan(heroIndex)
+
+    // 12-hour formatted pickup and drop times + transit pill
+    expect(html).toContain('06:30 AM')
+    expect(html).toContain('09:30 AM')
+    expect(html).toContain('~3h 15m')
+
+    // Seat-layout pill replaced by NH60 Express, Track Bus Live present, official helpline shown
+    expect(html).toContain('NH60 Express')
+    expect(html).not.toContain('3+2 Seater')
+    expect(html).toContain('Track Bus Live')
+    expect(html).toContain('+91 98900 66580')
+  })
+
   it('renders availability-style header on the cancel ticket page', () => {
     const html = renderToString(<CancelTicketPage />)
 

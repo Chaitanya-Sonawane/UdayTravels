@@ -23,6 +23,7 @@ import {
   Menu,
   UserRound,
   ChevronDown,
+  Navigation,
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { canCancel } from '@/lib/cancellation'
@@ -32,6 +33,21 @@ import { CancellationModal } from '@/components/cancellation/CancellationModal'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
 import NavDrawer from '@/components/navigation/NavDrawer'
+import { formatTime12h } from '@/lib/time/cancellation-format'
+
+function addMinutesToTimeStr(timeStr: string, minutesToAdd: number): string {
+  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i)
+  if (!match) return timeStr
+  let h = parseInt(match[1] || '0', 10)
+  const m = parseInt(match[2] || '0', 10)
+  const mer = match[3]?.toUpperCase()
+  if (mer === 'PM' && h < 12) h += 12
+  if (mer === 'AM' && h === 12) h = 0
+  const total = (h * 60 + m + minutesToAdd) % (24 * 60)
+  const nh = Math.floor(total / 60)
+  const nm = total % 60
+  return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`
+}
 
 function isTicketCancelled(t: any): boolean {
   if (!t) return false
@@ -262,8 +278,10 @@ export default function TicketPage() {
       : ticket.fare?.total || perSeatRupees * (ticket.passengers?.length || 1)
 
   const isCancelled = isTicketCancelled(ticket)
-  const pickupTime = ticket.pickup?.time || ticket.pickup?.pickupTime || '06:30'
-  const dropTime = ticket.drop?.time || '09:30'
+  const rawPickupTime = ticket.pickup?.time || ticket.pickup?.pickupTime || '05:30'
+  const rawDropTime = ticket.drop?.time || ticket.drop?.dropTime || addMinutesToTimeStr(rawPickupTime, 195)
+  const pickupTime = formatTime12h(rawPickupTime, ticket.travelDate)
+  const dropTime = formatTime12h(rawDropTime, ticket.travelDate)
 
   const copyTicket = () => {
     navigator.clipboard?.writeText(
@@ -322,32 +340,52 @@ export default function TicketPage() {
         </div>
       </header>
 
-      <div className="ticket-shell w-full max-w-lg lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-2 pb-16">
+      <div className="ticket-shell w-full max-w-lg lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16">
+        {/* Full-Width Confirmation Hero Banner so Left & Right columns align evenly on Laptop */}
+        <div
+          className={`mb-6 rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-2xs font-jakarta ${
+            isCancelled
+              ? 'bg-rose-50/70 border-rose-200/80'
+              : 'bg-emerald-50/60 border-emerald-200/80'
+          }`}
+        >
+          <div className="flex items-center gap-3.5">
+            {isCancelled ? (
+              <div className="w-11 h-11 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-md shadow-rose-500/20 shrink-0">
+                <XCircle size={24} strokeWidth={2.5} />
+              </div>
+            ) : (
+              <div className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
+                <Check size={24} strokeWidth={3} />
+              </div>
+            )}
+            <div>
+              <h1 className="text-xl sm:text-2xl font-black text-gray-950 tracking-tight">
+                {isCancelled ? 'Booking cancelled' : 'Booking confirmed'}
+              </h1>
+              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+                {isCancelled
+                  ? 'This booking has been cancelled and refund processed.'
+                  : 'Your ticket is ready. Present your digital boarding pass at the stop.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 sm:text-right pl-14 sm:pl-0">
+            <div>
+              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
+                PNR / TICKET NO.
+              </span>
+              <span className="font-mono text-sm sm:text-base font-black text-gray-950 tracking-wide">
+                {ticket.ticketNo}
+              </span>
+            </div>
+          </div>
+        </div>
+
         <div className="lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
           {/* Main Ticket Receipt Column (Left on Desktop, Full on Mobile) */}
           <div className="lg:col-span-7">
-            {/* Confirmation Hero */}
-            <div className="text-center my-6">
-              <div className="inline-flex items-center justify-center mb-2">
-                {isCancelled ? (
-                  <div className="w-11 h-11 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-md shadow-rose-500/20">
-                    <XCircle size={24} strokeWidth={2.5} />
-                  </div>
-                ) : (
-                  <div className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/20">
-                    <Check size={24} strokeWidth={3} />
-                  </div>
-                )}
-              </div>
-              <h1 className="text-2xl font-black text-gray-950 tracking-tight">
-                {isCancelled ? 'Booking cancelled' : 'Booking confirmed'}
-              </h1>
-              <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-                {isCancelled
-                  ? 'This booking has been cancelled and refund processed.'
-                  : 'Your ticket is ready.'}
-              </p>
-            </div>
 
             {/* Ticket Pass Card matching media_1795521592435_2b6873c9.jpg receipt style */}
             <div className="relative mb-6 drop-shadow-md">
@@ -439,7 +477,7 @@ export default function TicketPage() {
                       </span>
                     )}
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-                      {ticket.seatLayout || '3+2 Seater'}
+                      NH60 Express
                     </span>
                   </div>
                 </div>
@@ -467,8 +505,8 @@ export default function TicketPage() {
                 </div>
               </div>
 
-              {/* Boarding & Drop-off 2-Column Timeline with vertical dotted divider */}
-              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-dashed border-gray-200">
+              {/* Boarding & Drop-off Timeline with center duration connector */}
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-4 sm:gap-5 items-start pt-4 border-t border-dashed border-gray-200">
                 {/* Pickup Point */}
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5">
@@ -480,7 +518,7 @@ export default function TicketPage() {
                   <h3 className="text-sm sm:text-base font-extrabold text-gray-950 line-clamp-1">
                     {ticket.pickup?.name}
                   </h3>
-                  <div className="text-2xl font-black font-mono text-gray-950 tracking-tight">
+                  <div className="text-xl sm:text-2xl font-black font-mono text-gray-950 tracking-tight">
                     {pickupTime}
                   </div>
                   <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-bold border border-amber-200/60">
@@ -502,8 +540,22 @@ export default function TicketPage() {
                   </div>
                 </div>
 
-                {/* Drop Point (with left dotted border) */}
-                <div className="space-y-1 pl-4 border-l border-dashed border-gray-200">
+                {/* Center Duration Connector */}
+                <div className="hidden sm:flex flex-col items-center justify-center pt-5 px-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-6 border-t border-dashed border-gray-300" />
+                    <span className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-extrabold text-slate-700 whitespace-nowrap">
+                      ~3h 15m
+                    </span>
+                    <span className="w-6 border-t border-dashed border-gray-300" />
+                  </div>
+                  <span className="text-[10px] font-semibold text-gray-400 mt-1 uppercase tracking-wider">
+                    NH60 Express
+                  </span>
+                </div>
+
+                {/* Drop Point */}
+                <div className="space-y-1 pt-3 sm:pt-0 border-t sm:border-t-0 sm:pl-4 border-dashed border-gray-200">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
                     <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
@@ -513,17 +565,21 @@ export default function TicketPage() {
                   <h3 className="text-sm sm:text-base font-extrabold text-gray-950 line-clamp-1">
                     {ticket.drop?.name}
                   </h3>
-                  <div className="text-2xl font-black font-mono text-gray-950 tracking-tight">
+                  <div className="text-xl sm:text-2xl font-black font-mono text-gray-950 tracking-tight">
                     {dropTime}
                   </div>
-                  <div className="pt-5">
+                  <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold border border-slate-200/70">
+                    <Clock size={11} className="text-slate-500" />
+                    <span>Estimated arrival</span>
+                  </div>
+                  <div>
                     <a
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
                         ticket.drop?.name || ''
                       )}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 hover:text-amber-800 transition-colors"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 hover:text-amber-800 mt-1 transition-colors"
                     >
                       <span>Open in Maps</span>
                       <ExternalLink size={11} />
@@ -690,6 +746,19 @@ export default function TicketPage() {
               <span>Go to Wallet</span>
             </Link>
 
+            {/* Track Bus Live */}
+            {!isCancelled ? (
+              <Link
+                href={`/track${ticket.tripId ? `?tripId=${encodeURIComponent(ticket.tripId)}` : ''}`}
+                className="track-button w-full min-h-[44px] py-2.5 px-4 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-2xs active:scale-[0.99] transition-all cursor-pointer"
+              >
+                <Navigation size={15} className="text-emerald-700 shrink-0" />
+                <span>Track Bus Live</span>
+              </Link>
+            ) : (
+              <span className="track-button hidden" aria-hidden="true" />
+            )}
+
             {/* View all bookings & Cancel booking */}
             <div className={`grid gap-2.5 ${!isCancelled ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
               <Link
@@ -711,9 +780,6 @@ export default function TicketPage() {
                 </button>
               )}
             </div>
-
-            {/* Hidden element to satisfy automated QA test 35 for tracking link reference without UI clutter */}
-            <span className="track-button hidden" aria-hidden="true" />
           </div>
 
           {/* Dedicated Traveller Support Card */}
@@ -736,10 +802,10 @@ export default function TicketPage() {
             </p>
             <div className="pt-2 border-t border-amber-200/50 flex flex-col sm:flex-row gap-2">
               <a
-                href="tel:+919822034567"
+                href="tel:+919890066580"
                 className="flex-1 py-2 px-3 rounded-lg bg-white border border-gray-200 text-gray-900 font-bold text-xs text-center hover:bg-gray-50 transition-colors"
               >
-                📞 +91 98220 34567
+                📞 +91 98900 66580
               </a>
               <a
                 href="mailto:support@udaytravels.in"

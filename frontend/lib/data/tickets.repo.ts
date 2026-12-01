@@ -111,18 +111,26 @@ export class TicketsRepository {
     const snap = await db.collection('tickets').get()
     const list: TicketDoc[] = []
     snap.forEach((doc) => {
-      const data = doc.data() as TicketDoc
-      if (data.uid === uid) {
+      const data = doc.data() as TicketDoc & { userId?: string; createdAt?: string; updatedAt?: string }
+      if (data.uid === uid || data.userId === uid) {
         const s = String(data.status || '').trim().toUpperCase()
-        if (s === 'CANCELLED' || s === 'CANCELED' || Boolean(data.cancelledAt)) {
+        if (
+          s === 'CANCELLED' ||
+          s === 'CANCELED' ||
+          s === 'REFUNDED' ||
+          s === 'REFUND_INITIATED' ||
+          Boolean(data.cancelledAt)
+        ) {
           data.status = 'CANCELLED'
         }
         list.push(data)
       }
     })
-    return list.sort(
-      (a, b) => new Date(b.bookedAt).getTime() - new Date(a.bookedAt).getTime()
-    )
+    return list.sort((a, b) => {
+      const aTime = new Date(a.bookedAt || (a as { createdAt?: string; updatedAt?: string }).createdAt || 0).getTime() || 0
+      const bTime = new Date(b.bookedAt || (b as { createdAt?: string; updatedAt?: string }).createdAt || 0).getTime() || 0
+      return bTime - aTime
+    })
   }
 
   /**
