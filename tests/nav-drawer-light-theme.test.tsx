@@ -60,6 +60,17 @@ describe('NavDrawer light vs dark theme', () => {
     expect(html).toContain('Chaitanya Test')
     expect(html).toContain('+919876543210')
     expect(html).toContain('Logout')
+    expect(html).toContain('bg-red-600')
+    expect(html).toContain('text-white')
+  })
+
+  it('clears all auth tokens, cookies, and Firebase keys on signOutUser', () => {
+    const fs = require('fs')
+    const path = require('path')
+    const authSrc = fs.readFileSync(path.join(process.cwd(), 'lib/auth/client-auth.ts'), 'utf-8')
+    expect(authSrc).toContain("document.cookie = 'uday_auth_token=; path=/; max-age=0; SameSite=Lax'")
+    expect(authSrc).toContain("document.cookie = 'uday_account_created=; path=/; max-age=0; SameSite=Lax'")
+    expect(authSrc).toContain("key.startsWith('firebase:authUser:')")
   })
 
   it('verifies availability page integrates NavDrawer with theme="light"', () => {

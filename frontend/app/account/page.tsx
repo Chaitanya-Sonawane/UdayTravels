@@ -764,8 +764,15 @@ export function AccountPageContent({
     setWallet(null)
     setWalletTransactions([])
     setBookings([])
+    setEditName('')
+    setEditDob('')
+    setEditState('')
+    setEditEmail('')
+    setSheet(false)
     setActiveSection('overview')
     setAuthMode('login')
+    setLoadingAuth(false)
+    router.replace('/account?mode=login')
   }
 
   // Computed booking & profile metrics for Account Overview
@@ -1088,13 +1095,14 @@ export function AccountPageContent({
                     <span>Profile Settings</span>
                   </button>
 
-                  <div className="border-t border-gray-100 my-2 pt-2">
+                  <div className="border-t border-gray-100 my-2 pt-3">
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-700 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                      data-testid="account-logout-button"
+                      className="w-full h-11 flex items-center justify-center gap-2 px-4 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 active:scale-[0.99] shadow-sm shadow-red-600/20 transition-all cursor-pointer"
                     >
-                      <LogOut size={17} />
+                      <LogOut size={16} />
                       <span>Logout</span>
                     </button>
                   </div>
@@ -1134,7 +1142,7 @@ export function AccountPageContent({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2.5 self-start sm:self-center">
+                        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
                           <button
                             type="button"
                             onClick={openProfileSettings}
@@ -1142,6 +1150,14 @@ export function AccountPageContent({
                           >
                             <Pencil size={14} className="text-gray-600" />
                             <span>Edit Profile</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="md:hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+                          >
+                            <LogOut size={14} />
+                            <span>Logout</span>
                           </button>
                         </div>
                       </div>

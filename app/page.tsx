@@ -377,8 +377,10 @@ export default function Page() {
               <div className="pt-5 mt-5 border-t border-white/10">
                 {currentUser ? (
                   <button
+                    type="button"
                     onClick={handleLogout}
-                    className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold text-[#F8B018] bg-[#F8B018]/10 hover:bg-[#F8B018]/20 border border-[#F8B018]/30 transition-all cursor-pointer"
+                    data-testid="home-logout-button"
+                    className="w-full h-11 flex items-center justify-center gap-2 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 active:scale-[0.99] border border-red-600 shadow-sm shadow-red-600/25 transition-all cursor-pointer"
                   >
                     <LogOut size={16} /> Logout
                   </button>

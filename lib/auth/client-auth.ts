@@ -383,30 +383,37 @@ export async function signInUser(
 
 export async function signOutUser(): Promise<void> {
   invalidateProfileCache()
-  const auth = getClientAuth()
-  try {
-    await signOut(auth)
-  } catch {}
 
   if (typeof window !== 'undefined') {
     try {
-      localStorage.removeItem('uday_auth_token')
-      localStorage.removeItem('uday_current_uid')
-      localStorage.removeItem('uday_user_profile')
-      localStorage.removeItem('uday_last_synced_pax_mobile')
-      localStorage.removeItem('uday_last_synced_account_uid')
-      localStorage.removeItem('uday_my_tickets')
-      localStorage.removeItem('uday-booking-store')
-      localStorage.removeItem('uday_guest_token')
-      localStorage.removeItem('uday_account_created')
-      localStorage.removeItem('uday_has_account')
-      localStorage.removeItem('uday_user_mobile')
-      localStorage.removeItem('uday_user_name')
+      const explicitKeys = [
+        'uday_auth_token',
+        'uday_current_uid',
+        'uday_user_profile',
+        'uday_last_synced_pax_mobile',
+        'uday_last_synced_account_uid',
+        'uday_my_tickets',
+        'uday-booking-store',
+        'uday_guest_token',
+        'uday_account_created',
+        'uday_has_account',
+        'uday_user_mobile',
+        'uday_user_name',
+      ]
+      for (const k of explicitKeys) {
+        localStorage.removeItem(k)
+      }
 
-      // Purge any cached ticket keys from localStorage
+      // Purge any cached ticket keys and Firebase Auth persisted keys from localStorage
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const key = localStorage.key(i)
-        if (key && (key.startsWith('uday_ticket_') || key.startsWith('uday_route_') || key.startsWith('uday_cancelled_'))) {
+        if (
+          key &&
+          (key.startsWith('uday_ticket_') ||
+            key.startsWith('uday_route_') ||
+            key.startsWith('uday_cancelled_') ||
+            key.startsWith('firebase:authUser:'))
+        ) {
           localStorage.removeItem(key)
         }
       }
@@ -414,11 +421,20 @@ export async function signOutUser(): Promise<void> {
       sessionStorage.removeItem('uday-booking-store')
       sessionStorage.clear()
       document.cookie = 'uday_auth_token=; path=/; max-age=0; SameSite=Lax'
+      document.cookie = 'uday_account_created=; path=/; max-age=0; SameSite=Lax'
       useBookingStore.getState().clear()
       syncAccountToBookingStore(null)
       window.dispatchEvent(new CustomEvent('uday_auth_changed', { detail: null }))
     } catch {}
   }
+
+  try {
+    const auth = getClientAuth()
+    await Promise.race([
+      signOut(auth),
+      new Promise<void>((resolve) => setTimeout(resolve, 600)),
+    ])
+  } catch {}
 }
 
 export function subscribeToAuth(callback: (user: User | null) => void): () => void {

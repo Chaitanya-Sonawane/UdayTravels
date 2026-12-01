@@ -113,17 +113,29 @@ export default function NavDrawer({
   theme = 'dark',
 }: NavDrawerProps) {
   const [localProfile, setLocalProfile] = React.useState<{ name?: string; phone?: string; mobile?: string } | null>(null)
+  const [loggingOut, setLoggingOut] = React.useState(false)
 
   React.useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (typeof window === 'undefined') return
+    const syncLocal = () => {
       try {
         const stored = localStorage.getItem('uday_user_profile')
         if (stored) {
-          const parsed = JSON.parse(stored)
-          setLocalProfile(parsed)
+          setLocalProfile(JSON.parse(stored))
+        } else {
+          setLocalProfile(null)
         }
-      } catch {}
+      } catch {
+        setLocalProfile(null)
+      }
     }
+    syncLocal()
+    const handleAuthChanged = (ev: any) => {
+      if (!ev?.detail) setLocalProfile(null)
+      else syncLocal()
+    }
+    window.addEventListener('uday_auth_changed', handleAuthChanged)
+    return () => window.removeEventListener('uday_auth_changed', handleAuthChanged)
   }, [open])
 
   if (!open) return null
@@ -132,6 +144,18 @@ export default function NavDrawer({
   const effectiveName = userName || currentUser?.displayName || localProfile?.name || ''
   const effectivePhone = userPhone || currentUser?.phoneNumber || localProfile?.mobile || localProfile?.phone || currentUser?.email || ''
   const isAuthUser = Boolean((currentUser && !currentUser.isAnonymous) || effectiveName || effectivePhone)
+
+  const handleLogoutClick = async () => {
+    if (loggingOut) return
+    setLoggingOut(true)
+    try {
+      setLocalProfile(null)
+      await onLogout()
+    } finally {
+      setLoggingOut(false)
+      onClose()
+    }
+  }
 
   return (
     <div
@@ -339,14 +363,14 @@ export default function NavDrawer({
         <div className={`pt-5 mt-5 border-t ${isLight ? 'border-gray-200' : 'border-white/10'}`}>
           {isAuthUser ? (
             <button
-              onClick={onLogout}
-              className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold border transition-all cursor-pointer ${
-                isLight
-                  ? 'text-red-700 bg-red-50 hover:bg-red-100/80 border-red-200'
-                  : 'text-[#F8B018] bg-[#F8B018]/10 hover:bg-[#F8B018]/20 border-[#F8B018]/30'
-              }`}
+              type="button"
+              onClick={handleLogoutClick}
+              disabled={loggingOut}
+              data-testid="nav-logout-button"
+              className="w-full h-11 flex items-center justify-center gap-2 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 active:scale-[0.99] border border-red-600 shadow-sm shadow-red-600/20 transition-all cursor-pointer disabled:opacity-60"
             >
-              <LogOut size={16} /> Logout
+              <LogOut size={16} />
+              <span>{loggingOut ? 'Logging out...' : 'Logout'}</span>
             </button>
           ) : (
           <div className={`text-center text-xs flex items-center justify-center gap-2 ${isLight ? 'text-gray-500' : 'text-white/50'}`}>
