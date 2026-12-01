@@ -108,14 +108,34 @@ describe('Ticket Page Header & Separate Buttons', () => {
     expect(html).toContain('lg:grid lg:grid-cols-12')
   })
 
-  it('aligns hero above 2-column laptop grid, formats 12h times, removes 3+2 label, adds Track Bus Live & helpline', () => {
+  it('renders boarding-pass confirmation UI with 2-column layout, 12h times, no 3+2 label, WhatsApp/Calendar/Return, & summary cards', () => {
     const html = renderToString(<TicketPage />)
 
-    // Confirmation Hero banner appears before the 2-column grid so left & right cards align flush on laptop
-    const heroIndex = html.indexOf('Booking confirmed')
+    // Centered Confirmation Hero banner appears before the 2-column grid
+    const heroIndex = html.indexOf('Booking Confirmed!')
     const gridIndex = html.indexOf('lg:grid lg:grid-cols-12')
     expect(heroIndex).toBeGreaterThan(-1)
     expect(gridIndex).toBeGreaterThan(heroIndex)
+
+    expect(html).toContain('Your ticket has been successfully booked.')
+    expect(html).toContain('Booking ID')
+    expect(html).toContain('UDAY TRAVELS')
+    expect(html).toContain('E-Ticket')
+    expect(html).toContain('Ahilyanagar (AHM)')
+    expect(html).toContain('Pune (PUN)')
+
+    // Primary boarding-pass action row
+    expect(html).toContain('Share on WhatsApp')
+    expect(html).toContain('Add to Calendar')
+    expect(html).toContain('Book Return Trip')
+
+    // Right column summary cards
+    expect(html).toContain('Booking Summary')
+    expect(html).toContain('Total Paid')
+    expect(html).toContain('Payment Successful')
+    expect(html).toContain('Trip Information')
+    expect(html).toContain('Important Notes')
+    expect(html).toContain('View Travel Policy')
 
     // 12-hour formatted pickup and drop times + transit pill
     expect(html).toContain('06:30 AM')

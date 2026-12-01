@@ -91,7 +91,7 @@ export default function CancelTicketPage() {
           </div>
         </header>
 
-        <div className="max-w-2xl mx-auto py-6 sm:py-8 px-3 sm:px-6">
+        <div className="max-w-2xl lg:max-w-6xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
           <CancellationModal
             ticketNo={ticketNo}
             isOpen={true}

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import React from 'react'
+import fs from 'node:fs'
+import path from 'node:path'
 import { renderToString } from 'react-dom/server'
 import {
   formatDateWithDay,
@@ -255,5 +257,38 @@ describe('Cancellation Screen & Ticket Details (High Priority)', () => {
     expect(notif.emailBody).toContain('MH-12-UT-2026')
     expect(notif.emailBody).toContain('₹100.00')
     expect(notif.emailBody).toContain('₹300.00')
+  })
+
+  // 9. Standalone Cancellation Page Boarding Pass UI + Yes/No Pre-Cancel Confirmation
+  it('renders standalone cancellation page in 2-column boarding pass style and enforces Yes/No confirmation before cancelling', () => {
+    const html = renderToString(
+      <CancellationModal
+        ticketNo="UT25354"
+        isOpen={true}
+        onClose={() => {}}
+        isStandalonePage={true}
+        initialTicket={sampleTicket}
+      />
+    )
+
+    expect(html).toContain('UDAY TRAVELS')
+    expect(html).toContain('Booking ID')
+    expect(html).toContain('Ahilyanagar (AHM)')
+    expect(html).toContain('Pune (PUN)')
+    expect(html).toContain('Cancellation Review')
+    expect(html).toContain('Important Notes')
+    expect(html).toContain('lg:grid lg:grid-cols-12')
+    expect(html).toContain('Cancel Ticket')
+
+    const src = fs.readFileSync(
+      path.join(process.cwd(), 'components/cancellation/CancellationModal.tsx'),
+      'utf-8'
+    )
+    expect(src).toContain('handleRequestCancel')
+    expect(src).toContain('setConfirmYesNoOpen(true)')
+    expect(src).toContain('Confirm Ticket Cancellation?')
+    expect(src).toContain('No, Keep Ticket')
+    expect(src).toContain('Yes, Cancel Ticket')
+    expect(src).toContain('onClick={handleRequestCancel}')
   })
 })

@@ -1,32 +1,37 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   ArrowLeft,
+  ArrowRight,
+  ArrowLeftRight,
   BusFront,
   Calendar,
+  CalendarPlus,
   Check,
   Clock,
   Copy,
   Download,
   ExternalLink,
   Home,
+  Info,
+  MapPin,
+  MessageCircle,
   Users,
   XCircle,
-  CheckCircle2,
   Loader2,
-  AlertCircle,
   Wallet,
   Ticket as TicketIcon,
   Menu,
   UserRound,
   ChevronDown,
   Navigation,
+  Receipt,
+  Armchair,
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
-import { canCancel } from '@/lib/cancellation'
 import { getTicket } from '@/lib/mock-tickets'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { CancellationModal } from '@/components/cancellation/CancellationModal'
@@ -47,6 +52,14 @@ function addMinutesToTimeStr(timeStr: string, minutesToAdd: number): string {
   const nh = Math.floor(total / 60)
   const nm = total % 60
   return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`
+}
+
+function getCityCode(city?: string): string {
+  const c = String(city || '').trim().toLowerCase()
+  if (!c) return 'UDY'
+  if (c.includes('ahilya') || c.includes('ahmednagar') || c === 'nagar') return 'AHM'
+  if (c.includes('pune')) return 'PUN'
+  return c.replace(/[^a-z]/g, '').slice(0, 3).toUpperCase() || 'UDY'
 }
 
 function isTicketCancelled(t: any): boolean {
@@ -82,8 +95,7 @@ function isTicketCancelled(t: any): boolean {
   return false
 }
 
-const money = (value: number) => `₹${value}`
-const date = (value: string) => {
+const dateShort = (value: string) => {
   if (!value) return ''
   try {
     return new Date(`${value}T00:00:00`).toLocaleDateString('en-IN', {
@@ -97,9 +109,10 @@ const date = (value: string) => {
   }
 }
 
+const BARCODE_WIDTHS = [2, 1, 3, 1, 2, 1, 1, 3, 2, 1, 2, 3, 1, 1, 2, 1, 3, 2, 1, 2, 1, 3, 1, 2, 1, 2, 3, 1]
+
 export default function TicketPage() {
   const { ticketNo } = useParams<{ ticketNo: string }>()
-  const router = useRouter()
   const [copied, setCopied] = useState(false)
   const [qr, setQr] = useState(false)
   const [cancelModal, setCancelModal] = useState(false)
@@ -110,7 +123,6 @@ export default function TicketPage() {
   })
   const [loading, setLoading] = useState(true)
 
-  // Navigation drawer state & auth matching Availability Page
   const [sheet, setSheet] = useState(false)
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [userName, setUserName] = useState<string>('')
@@ -138,7 +150,6 @@ export default function TicketPage() {
     setSheet(false)
   }
 
-  // Immediate localStorage hydration
   useEffect(() => {
     if (typeof window !== 'undefined' && ticketNo) {
       try {
@@ -181,9 +192,7 @@ export default function TicketPage() {
             return
           }
         }
-      } catch {
-        // Safe catch for live ticket fetch
-      }
+      } catch {}
 
       if (active && retries < maxRetries) {
         retries++
@@ -225,7 +234,7 @@ export default function TicketPage() {
 
   if (!ticket && !loading) {
     return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 font-jakarta">
+      <main className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-4 font-jakarta">
         <div className="text-center max-w-sm bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
           <TicketIcon size={42} className="mx-auto text-amber-500 mb-2" />
           <h1 className="text-lg font-bold text-gray-900">No booking found for {ticketNo}</h1>
@@ -241,7 +250,7 @@ export default function TicketPage() {
               className="py-2.5 px-4 rounded-xl bg-gray-100 text-gray-700 font-bold text-xs flex items-center justify-center w-full"
               href="/bookings"
             >
-              Search another ticket
+              View all bookings
             </Link>
           </div>
         </div>
@@ -251,7 +260,7 @@ export default function TicketPage() {
 
   if (!ticket) {
     return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 font-jakarta animate-in fade-in duration-300">
+      <main className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-4 font-jakarta animate-in fade-in duration-300">
         <div className="text-center">
           <div className="relative w-14 h-14 flex items-center justify-center mx-auto mb-3">
             <div className="absolute inset-0 rounded-2xl bg-[#F8B018]/15 animate-ping" />
@@ -267,7 +276,8 @@ export default function TicketPage() {
     )
   }
 
-  // Format paise vs rupees safely
+  const passengers = Array.isArray(ticket.passengers) ? ticket.passengers : []
+  const paxCount = passengers.length || ticket.fare?.seats || 1
   const perSeatRupees =
     ticket.fare?.perSeatPaise !== undefined
       ? ticket.fare.perSeatPaise / 100
@@ -275,7 +285,7 @@ export default function TicketPage() {
   const totalRupees =
     ticket.fare?.totalPaise !== undefined
       ? ticket.fare.totalPaise / 100
-      : ticket.fare?.total || perSeatRupees * (ticket.passengers?.length || 1)
+      : ticket.fare?.total || perSeatRupees * paxCount
 
   const isCancelled = isTicketCancelled(ticket)
   const rawPickupTime = ticket.pickup?.time || ticket.pickup?.pickupTime || '05:30'
@@ -283,27 +293,90 @@ export default function TicketPage() {
   const pickupTime = formatTime12h(rawPickupTime, ticket.travelDate)
   const dropTime = formatTime12h(rawDropTime, ticket.travelDate)
 
+  const fromCity = ticket.route?.from || 'Ahilyanagar'
+  const toCity = ticket.route?.to || 'Pune'
+  const fromCode = getCityCode(fromCity)
+  const toCode = getCityCode(toCity)
+  const seatNumbers = passengers.map((p: any) => p.seat).filter(Boolean).join(', ') || '-'
+
+  const walletPaidPaise = ticket.payment?.walletDebitPaise || 0
+  const razorpayPaidPaise = ticket.payment?.razorpayPaise || 0
+  const paymentMethodLabel =
+    walletPaidPaise > 0 && razorpayPaidPaise > 0
+      ? 'Razorpay + Uday Wallet'
+      : walletPaidPaise > 0 && razorpayPaidPaise === 0
+      ? 'Uday Wallet'
+      : 'Razorpay'
+  const paymentRef = ticket.payment?.razorpayPaymentId || ticket.payment?.walletTxId || ticket.ticketNo
+
   const copyTicket = () => {
-    navigator.clipboard?.writeText(
-      `Uday Travels · Ticket ${ticket.ticketNo} · ${ticket.route?.from} → ${ticket.route?.to} · ${date(ticket.travelDate)} · Bus ${ticket.busNumber} · Pickup ${ticket.pickup?.name} ${pickupTime} · Drop ${ticket.drop?.name} · Seats ${ticket.passengers?.map((p: any) => p.seat).join(', ')} · Passengers: ${ticket.passengers?.map((p: any) => p.name).join(', ')}`
-    )
+    navigator.clipboard?.writeText(ticket.ticketNo)
     setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
+    setTimeout(() => setCopied(false), 1600)
+  }
+
+  const handleShareWhatsApp = () => {
+    const text = [
+      `*Uday Travels E-Ticket (${ticket.ticketNo})*`,
+      `Route: ${fromCity} → ${toCity}`,
+      `Date: ${dateShort(ticket.travelDate)} · Departure: ${pickupTime}`,
+      `Pickup: ${ticket.pickup?.name || ''} | Drop: ${ticket.drop?.name || ''}`,
+      `Bus: ${ticket.busNumber || ''} · Seats: ${seatNumbers}`,
+      `Passengers: ${passengers.map((p: any) => `${p.name} (${p.seat})`).join(', ')}`,
+    ].join('\n')
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer')
+  }
+
+  const handleAddToCalendar = () => {
+    const cleanDate = String(ticket.travelDate || '2026-12-01').replace(/-/g, '')
+    const match = rawPickupTime.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i)
+    let hh = match ? parseInt(match[1] || '6', 10) : 6
+    const mm = match ? parseInt(match[2] || '0', 10) : 0
+    if (match?.[3]?.toUpperCase() === 'PM' && hh < 12) hh += 12
+    if (match?.[3]?.toUpperCase() === 'AM' && hh === 12) hh = 0
+    const endTotal = hh * 60 + mm + 195
+    const endH = Math.floor((endTotal % (24 * 60)) / 60)
+    const endM = endTotal % 60
+    const startStr = `${cleanDate}T${String(hh).padStart(2, '0')}${String(mm).padStart(2, '0')}00`
+    const endStr = `${cleanDate}T${String(endH).padStart(2, '0')}${String(endM).padStart(2, '0')}00`
+
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Uday Travels//E-Ticket//EN',
+      'BEGIN:VEVENT',
+      `UID:${ticket.ticketNo}@udaytravels.in`,
+      `SUMMARY:Uday Travels Bus (${fromCity} to ${toCity}) - ${ticket.ticketNo}`,
+      `DTSTART;TZID=Asia/Kolkata:${startStr}`,
+      `DTEND;TZID=Asia/Kolkata:${endStr}`,
+      `LOCATION:${ticket.pickup?.name || fromCity}`,
+      `DESCRIPTION:Booking ID ${ticket.ticketNo}. Bus ${ticket.busNumber || ''}. Seats: ${seatNumbers}.`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n')
+
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `UdayTravels-${ticket.ticketNo}.ics`
+    a.click()
+    URL.revokeObjectURL(url)
   }
 
   return (
     <main className="ticket-page min-h-screen bg-[#F8F9FA] text-[#0F172A] font-jakarta pb-16">
-      {/* Top Header matching Availability Page Header */}
+      {/* Top Navbar */}
       <header className="availability-header sticky top-0 z-50 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-xs font-jakarta">
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.push('/bookings')}
+          <Link
+            href="/bookings"
             aria-label="Back to bookings"
             className="ticket-header-back p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl transition-colors cursor-pointer"
             title="Back to bookings"
           >
             <ArrowLeft size={18} />
-          </button>
+          </Link>
         </div>
 
         <div className="flex items-center gap-4">
@@ -331,6 +404,7 @@ export default function TicketPage() {
             </button>
           </nav>
           <button
+            type="button"
             onClick={() => setSheet(true)}
             aria-label="Open menu"
             className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
@@ -340,484 +414,498 @@ export default function TicketPage() {
         </div>
       </header>
 
-      <div className="ticket-shell w-full max-w-lg lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-16">
-        {/* Full-Width Confirmation Hero Banner so Left & Right columns align evenly on Laptop */}
-        <div
-          className={`mb-6 rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-2xs font-jakarta ${
-            isCancelled
-              ? 'bg-rose-50/70 border-rose-200/80'
-              : 'bg-emerald-50/60 border-emerald-200/80'
-          }`}
-        >
-          <div className="flex items-center gap-3.5">
+      <div className="ticket-shell w-full max-w-2xl lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-12">
+        {/* Centered Confirmation Hero matching target design */}
+        <div className="text-center mb-7 space-y-3">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
             {isCancelled ? (
-              <div className="w-11 h-11 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-md shadow-rose-500/20 shrink-0">
-                <XCircle size={24} strokeWidth={2.5} />
+              <div className="w-14 h-14 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-md shadow-rose-500/25">
+                  <XCircle size={22} strokeWidth={2.5} />
+                </div>
               </div>
             ) : (
-              <div className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
-                <Check size={24} strokeWidth={3} />
+              <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/25">
+                  <Check size={22} strokeWidth={3} />
+                </div>
               </div>
             )}
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-gray-950 tracking-tight">
-                {isCancelled ? 'Booking cancelled' : 'Booking confirmed'}
+
+            <div className="text-center sm:text-left">
+              <h1 className="text-2xl sm:text-[28px] font-black text-gray-950 tracking-tight leading-tight">
+                {isCancelled ? 'Booking Cancelled!' : 'Booking Confirmed!'}
               </h1>
-              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+              <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
                 {isCancelled
-                  ? 'This booking has been cancelled and refund processed.'
-                  : 'Your ticket is ready. Present your digital boarding pass at the stop.'}
+                  ? 'This ticket has been cancelled and refund processed as per policy.'
+                  : 'Your ticket has been successfully booked.'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3 sm:text-right pl-14 sm:pl-0">
-            <div>
-              <span className="block text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
-                PNR / TICKET NO.
-              </span>
-              <span className="font-mono text-sm sm:text-base font-black text-gray-950 tracking-wide">
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={copyTicket}
+              className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-amber-50 border border-[#F8B018]/60 hover:bg-amber-100/70 transition-colors cursor-pointer shadow-2xs"
+            >
+              <span className="text-xs font-medium text-gray-600">Booking ID</span>
+              <strong className="font-mono text-xs sm:text-sm font-black text-gray-950 tracking-wide">
                 {ticket.ticketNo}
-              </span>
-            </div>
+              </strong>
+              <Copy size={13} className={copied ? 'text-emerald-600' : 'text-gray-500'} />
+              {copied && <span className="text-[11px] font-bold text-emerald-700">Copied!</span>}
+            </button>
           </div>
         </div>
 
-        <div className="lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start">
-          {/* Main Ticket Receipt Column (Left on Desktop, Full on Mobile) */}
-          <div className="lg:col-span-7">
-
-            {/* Ticket Pass Card matching media_1795521592435_2b6873c9.jpg receipt style */}
-            <div className="relative mb-6 drop-shadow-md">
-              <section
-                className="bg-white rounded-t-2xl border-t border-x border-gray-200/90 overflow-hidden"
-                aria-labelledby="ticket-title"
+        {/* 2-Column Laptop Grid */}
+        <div className="lg:grid lg:grid-cols-12 lg:gap-7 lg:items-start">
+          {/* Left Column: Gold Boarding Pass E-Ticket + Primary Actions Row */}
+          <div className="lg:col-span-8 space-y-4">
+            <div
+              className={`bg-white rounded-3xl border overflow-hidden shadow-md ${
+                isCancelled ? 'border-rose-300' : 'border-[#F8B018]/65'
+              }`}
+            >
+              {/* Gold Boarding Pass Header Strip */}
+              <div
+                className={`px-5 sm:px-6 py-3.5 flex items-center justify-between ${
+                  isCancelled ? 'bg-rose-600 text-white' : 'bg-[#F8B018] text-[#0B0F19]'
+                }`}
               >
-                {/* Golden Yellow PNR Banner */}
-                <div className="bg-[#F8B018] px-5 py-3.5 text-white flex items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="block text-[11px] font-extrabold tracking-wider uppercase text-amber-950/80">
-                        TICKET NO. (PNR)
-                      </span>
-                      {isCancelled ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white tracking-wider uppercase inline-flex items-center gap-1 shadow-xs">
-                          <XCircle size={11} className="stroke-[2.5]" /> CANCELLED
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-700 text-white tracking-wider uppercase inline-flex items-center gap-1 shadow-xs">
-                          <CheckCircle2 size={11} className="stroke-[2.5]" /> CONFIRMED
-                        </span>
-                      )}
-                    </div>
-                    <strong
-                      id="ticket-title"
-                      className="block text-2xl sm:text-3xl font-black tracking-wide font-mono text-white mt-0.5"
-                    >
-                      {ticket.ticketNo}
-                    </strong>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={`/api/tickets/${ticket.ticketNo}/pdf`}
-                      download={`UdayTravels-${ticket.ticketNo}.pdf`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/10 hover:bg-black/20 border border-white/30 text-white font-bold text-xs active:scale-95 transition-all cursor-pointer shadow-2xs"
-                      title="Download Ticket as PDF"
-                    >
-                      <Download size={14} />
-                      <span className="hidden sm:inline">Download PDF</span>
-                      <span className="sm:hidden">PDF</span>
-                    </a>
-                    <button
-                      onClick={copyTicket}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/10 border border-white/30 text-white font-bold text-xs hover:bg-black/20 transition-all cursor-pointer ${
-                        copied ? 'bg-emerald-900/60 border-emerald-400 text-emerald-200' : ''
-                      }`}
-                      aria-live="polite"
-                      title="Copy PNR and ticket details"
-                    >
-                      {copied ? (
-                        <>
-                          <Check size={14} className="text-emerald-300" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy size={14} />
-                          <span>Copy</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-            <div className="p-5 space-y-5">
-              {/* Route & Coach Overview */}
-              <div>
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-2 text-xl sm:text-2xl font-black text-gray-950">
-                    <span>{ticket.route?.from}</span>
-                    <span className="text-[#F8B018]">➔</span>
-                    <span>{ticket.route?.to}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {isCancelled ? (
-                      <span
-                        data-testid="ticket-status-badge"
-                        className="px-2.5 py-1 rounded-full text-xs font-black bg-red-50 text-red-700 border border-red-200 whitespace-nowrap inline-flex items-center gap-1.5 shadow-2xs"
-                      >
-                        <XCircle size={13} className="text-red-600 stroke-[2.5]" /> CANCELLED
-                      </span>
-                    ) : (
-                      <span
-                        data-testid="ticket-status-badge"
-                        className="px-2.5 py-1 rounded-full text-xs font-black bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap inline-flex items-center gap-1.5 shadow-2xs"
-                      >
-                        <CheckCircle2 size={13} className="text-emerald-600 stroke-[2.5]" /> CONFIRMED
-                      </span>
-                    )}
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-                      NH60 Express
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 mt-1.5 text-xs text-gray-500 font-medium">
-                  <span className="flex items-center gap-1">
-                    <Calendar size={13} className="text-amber-500" />
-                    <span>{date(ticket.travelDate)}</span>
+                <div className="flex items-center gap-2.5">
+                  <span className="w-7 h-7 rounded-lg bg-[#0B0F19] text-[#F8B018] font-black text-[11px] flex items-center justify-center tracking-tight shadow-2xs">
+                    UT
                   </span>
-                  <span>•</span>
-                  <span>{ticket.busName}</span>
-                </div>
-
-                {/* Bus number card */}
-                <div className="mt-3 inline-flex items-center gap-3 px-3.5 py-2 rounded-xl bg-gray-50 border border-gray-200/80">
-                  <BusFront size={18} className="text-[#F8B018]" />
-                  <div>
-                    <strong className="block text-sm font-black font-mono text-gray-950 tracking-wider">
-                      {ticket.busNumber}
-                    </strong>
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
-                      BUS NUMBER
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Boarding & Drop-off Timeline with center duration connector */}
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] gap-4 sm:gap-5 items-start pt-4 border-t border-dashed border-gray-200">
-                {/* Pickup Point */}
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
-                      PICKUP POINT
-                    </span>
-                  </div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-gray-950 line-clamp-1">
-                    {ticket.pickup?.name}
-                  </h3>
-                  <div className="text-xl sm:text-2xl font-black font-mono text-gray-950 tracking-tight">
-                    {pickupTime}
-                  </div>
-                  <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[10px] font-bold border border-amber-200/60">
-                    <Clock size={11} className="text-amber-600" />
-                    <span>Be at the stop by {pickupTime}</span>
-                  </div>
-                  <div>
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                        ticket.pickup?.name || ''
-                      )}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 hover:text-amber-800 mt-1 transition-colors"
-                    >
-                      <span>Open in Maps</span>
-                      <ExternalLink size={11} />
-                    </a>
-                  </div>
-                </div>
-
-                {/* Center Duration Connector */}
-                <div className="hidden sm:flex flex-col items-center justify-center pt-5 px-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-6 border-t border-dashed border-gray-300" />
-                    <span className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-extrabold text-slate-700 whitespace-nowrap">
-                      ~3h 15m
-                    </span>
-                    <span className="w-6 border-t border-dashed border-gray-300" />
-                  </div>
-                  <span className="text-[10px] font-semibold text-gray-400 mt-1 uppercase tracking-wider">
-                    NH60 Express
+                  <span className="font-black text-sm sm:text-base tracking-wide uppercase">
+                    UDAY TRAVELS
                   </span>
                 </div>
-
-                {/* Drop Point */}
-                <div className="space-y-1 pt-3 sm:pt-0 border-t sm:border-t-0 sm:pl-4 border-dashed border-gray-200">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-500">
-                      DROP POINT
-                    </span>
-                  </div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-gray-950 line-clamp-1">
-                    {ticket.drop?.name}
-                  </h3>
-                  <div className="text-xl sm:text-2xl font-black font-mono text-gray-950 tracking-tight">
-                    {dropTime}
-                  </div>
-                  <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold border border-slate-200/70">
-                    <Clock size={11} className="text-slate-500" />
-                    <span>Estimated arrival</span>
-                  </div>
-                  <div>
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                        ticket.drop?.name || ''
-                      )}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 hover:text-amber-800 mt-1 transition-colors"
-                    >
-                      <span>Open in Maps</span>
-                      <ExternalLink size={11} />
-                    </a>
-                  </div>
-                </div>
-              </div>
-
-              {/* Passenger Details */}
-              <div className="pt-4 border-t border-dashed border-gray-200">
-                <div className="flex items-center gap-1.5 mb-3">
-                  <Users size={14} className="text-gray-400" />
-                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-gray-500">
-                    PASSENGER DETAILS ({ticket.passengers?.length || 0})
-                  </h3>
-                </div>
-                <div className="space-y-2">
-                  {ticket.passengers?.map((passenger: any) => (
-                    <div
-                      key={passenger.seat}
-                      className="flex items-center justify-between p-2.5 rounded-xl border border-gray-200/80 bg-gray-50/60"
-                    >
-                      <div className="flex items-center gap-3">
-                        {/* Yellow Square Seat Box */}
-                        <div className="w-12 h-11 rounded-lg bg-amber-50 border border-amber-300 flex flex-col items-center justify-center shrink-0">
-                          <span className="text-[9px] font-black uppercase tracking-wider text-amber-800 leading-none">
-                            SEAT
-                          </span>
-                          <strong className="text-sm font-black font-mono text-amber-950 leading-none mt-0.5">
-                            {passenger.seat}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-sm font-bold text-gray-950">
-                            {passenger.title ? `${passenger.title} ` : ''}
-                            {passenger.name}
-                          </span>
-                          <span className="text-xs text-gray-500 ml-1.5">
-                            ({passenger.age} yrs)
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Gender Tag */}
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                          passenger.gender === 'female'
-                            ? 'bg-rose-50 text-rose-700 border-rose-200'
-                            : 'bg-blue-50 text-blue-700 border-blue-200'
-                        }`}
-                      >
-                        {passenger.gender === 'female' ? 'F Female' : 'M Male'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Fare Summary */}
-              <div className="pt-4 border-t border-dashed border-gray-200">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs sm:text-sm font-medium text-gray-600">
-                    Fare ({ticket.passengers?.length} seat
-                    {ticket.passengers?.length === 1 ? '' : 's'} × {money(perSeatRupees)})
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <strong className="text-lg sm:text-xl font-black font-mono text-gray-950">
-                      {money(totalRupees)}
-                    </strong>
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold">
+                  {isCancelled && (
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-black border ${
-                        isCancelled
-                          ? 'bg-rose-50 text-rose-700 border-rose-200'
-                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      }`}
+                      data-testid="ticket-status-badge"
+                      className="px-2.5 py-0.5 rounded-full bg-white text-rose-700 font-black text-[11px] uppercase tracking-wider"
                     >
-                      {isCancelled ? 'REFUND PROCESSED' : 'PAID'}
+                      CANCELLED
                     </span>
-                  </div>
+                  )}
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>E-Ticket</span>
+                    <TicketIcon size={15} />
+                  </span>
                 </div>
               </div>
 
-              {/* Boarding QR Section (matching media_1795521592435_2b6873c9.jpg receipt style) */}
-              {!isCancelled && (
-                <div className="pt-4 border-t border-dashed border-gray-200 text-center">
+              {/* Ticket Body Split with Perforated Vertical Line + Side Cutout Notches */}
+              <div className="relative grid grid-cols-1 md:grid-cols-12">
+                {/* Decorative semicircular ticket cutouts on left/right outer edges */}
+                <span
+                  aria-hidden="true"
+                  className="hidden md:block absolute -left-3 top-[60%] w-6 h-6 rounded-full bg-[#F8F9FA] border-r border-gray-200 z-10"
+                />
+                <span
+                  aria-hidden="true"
+                  className="hidden md:block absolute -right-3 top-[60%] w-6 h-6 rounded-full bg-[#F8F9FA] border-l border-gray-200 z-10"
+                />
+
+                {/* Main Left Section (8/12) */}
+                <div className="md:col-span-8 p-5 sm:p-6 md:border-r md:border-dashed md:border-gray-200 space-y-5">
+                  {/* Route Header with City Codes */}
+                  <div className="flex flex-wrap items-center gap-4 sm:gap-7">
+                    <div>
+                      <div className="text-lg sm:text-xl font-black text-gray-950 tracking-tight">
+                        {`${fromCity} (${fromCode})`}
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium mt-1">
+                        <MapPin size={12} className="text-[#F8B018] shrink-0" />
+                        <span className="line-clamp-1">{ticket.pickup?.name}</span>
+                      </div>
+                    </div>
+
+                    <div className="w-8 h-8 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                      <ArrowRight size={15} className="text-gray-800" />
+                    </div>
+
+                    <div>
+                      <div className="text-lg sm:text-xl font-black text-gray-950 tracking-tight">
+                        {`${toCity} (${toCode})`}
+                      </div>
+                      <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium mt-1">
+                        <MapPin size={12} className="text-[#F8B018] shrink-0" />
+                        <span className="line-clamp-1">{ticket.drop?.name}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 5-Column Metadata Strip */}
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 py-3.5 border-y border-gray-100">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
+                        <Calendar size={12} className="text-[#F8B018] shrink-0" />
+                        <span>Travel Date</span>
+                      </div>
+                      <strong className="block text-xs font-extrabold text-gray-950 leading-snug">
+                        {dateShort(ticket.travelDate)}
+                      </strong>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
+                        <BusFront size={12} className="text-[#F8B018] shrink-0" />
+                        <span>Departure</span>
+                      </div>
+                      <strong className="block text-xs font-extrabold text-gray-950 font-mono">
+                        {pickupTime}
+                      </strong>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
+                        <Clock size={12} className="text-[#F8B018] shrink-0" />
+                        <span>Arrival (Est.)</span>
+                      </div>
+                      <strong className="block text-xs font-extrabold text-gray-950 font-mono">
+                        {dropTime}
+                      </strong>
+                      <span className="block text-[10px] text-gray-400 font-semibold">~3h 15m</span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
+                        <Armchair size={12} className="text-[#F8B018] shrink-0" />
+                        <span>Seats</span>
+                      </div>
+                      <strong className="block text-xs font-extrabold text-gray-950 font-mono">
+                        {seatNumbers}
+                      </strong>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
+                        <Users size={12} className="text-[#F8B018] shrink-0" />
+                        <span>Passengers</span>
+                      </div>
+                      <strong className="block text-xs font-extrabold text-gray-950">
+                        {paxCount}
+                      </strong>
+                    </div>
+                  </div>
+
+                  {/* Passenger Details List */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center">
+                        <UserRound size={12} className="text-[#B45309]" />
+                      </span>
+                      <h2 className="text-xs sm:text-sm font-extrabold text-gray-900">
+                        Passenger Details
+                      </h2>
+                    </div>
+
+                    <div className="divide-y divide-gray-100">
+                      {passengers.map((passenger: any, idx: number) => (
+                        <div
+                          key={`${passenger.seat}-${idx}`}
+                          className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-950 font-black text-xs flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-gray-900">
+                              <strong className="font-extrabold text-gray-950">{passenger.name}</strong>
+                              <span className="text-gray-300">•</span>
+                              <span className="text-xs text-gray-500 capitalize">
+                                {passenger.gender || 'Passenger'}
+                                {passenger.age ? `, ${passenger.age} yrs` : ''}
+                              </span>
+                              <span className="text-gray-300">•</span>
+                              <span className="text-xs text-gray-700 font-semibold">
+                                Seat <strong className="font-mono font-black text-gray-950">{passenger.seat}</strong>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right QR Stub Section (4/12) */}
+                <div className="md:col-span-4 p-5 sm:p-6 border-t md:border-t-0 border-dashed border-gray-200 flex flex-col items-center justify-center text-center bg-gray-50/40">
                   <button
                     type="button"
                     onClick={() => setQr(true)}
-                    className="inline-flex flex-col items-center cursor-pointer group"
-                    aria-label="Enlarge boarding QR"
+                    className="relative p-2.5 bg-white rounded-2xl border border-gray-200 shadow-xs hover:border-[#F8B018] transition-colors cursor-pointer group"
+                    aria-label="Enlarge boarding QR code"
                   >
-                    <div className="p-3 bg-white rounded-xl shadow-2xs group-hover:scale-105 transition-transform">
-                      <QRCodeSVG value={ticket.qrToken || ticket.ticketNo} size={150} level="M" />
-                    </div>
-                    <strong className="mt-2 text-xs font-black tracking-widest text-gray-900 uppercase">
-                      SCAN FOR BOARDING
-                    </strong>
+                    <QRCodeSVG
+                      value={ticket.qrToken || ticket.ticketNo}
+                      size={112}
+                      level="M"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-0 m-auto w-6 h-6 rounded-md bg-[#F8B018] border-2 border-white text-[#0B0F19] font-black text-[9px] flex items-center justify-center shadow-xs"
+                    >
+                      UT
+                    </span>
                   </button>
-                </div>
-              )}
 
-              {/* Cancelled Notice Banner if cancelled */}
-              {isCancelled && (
-                <div className="pt-4 border-t border-dashed border-gray-200">
-                  <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-950 space-y-1">
-                    <div className="flex items-center gap-1.5 font-bold text-amber-900">
-                      <AlertCircle size={15} className="text-amber-600 shrink-0" />
-                      <span>Refund Summary</span>
-                    </div>
-                    <p className="leading-relaxed">
-                      25% ({money(Math.round(totalRupees * 0.25))}) refunded to original payment method.
-                    </p>
-                    <p className="leading-relaxed">
-                      75% ({money(Math.round(totalRupees * 0.75))}) credited to your Uday Travels Wallet.
-                    </p>
+                  <span className="text-[11px] text-gray-500 font-medium mt-3">Ticket No.</span>
+                  <strong className="font-mono text-xs sm:text-sm font-black text-gray-950 tracking-wide mt-0.5">
+                    {ticket.ticketNo}
+                  </strong>
+
+                  {/* Crisp Decorative Barcode Strip */}
+                  <div className="mt-3 flex items-stretch justify-center gap-[2px] h-7 opacity-85" aria-hidden="true">
+                    {BARCODE_WIDTHS.map((w, idx) => (
+                      <span
+                        key={idx}
+                        className="bg-gray-900 rounded-[0.5px]"
+                        style={{ width: `${w}px` }}
+                      />
+                    ))}
                   </div>
                 </div>
-              )}
-            </div>
-          </section>
-
-          {/* Sawtooth Perforated Receipt Bottom Edge matching media_1795521592435_2b6873c9.jpg */}
-          <div className="w-full overflow-hidden leading-none -mt-[1px]">
-            <svg
-              className="w-full h-3 text-white fill-current filter drop-shadow-[0_2px_1px_rgba(0,0,0,0.06)]"
-              viewBox="0 0 400 12"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <path d="M0,0 L10,12 L20,0 L30,12 L40,0 L50,12 L60,0 L70,12 L80,0 L90,12 L100,0 L110,12 L120,0 L130,12 L140,0 L150,12 L160,0 L170,12 L180,0 L190,12 L200,0 L210,12 L220,0 L230,12 L240,0 L250,12 L260,0 L270,12 L280,0 L290,12 L300,0 L310,12 L320,0 L330,12 L340,0 L350,12 L360,0 L370,12 L380,0 L390,12 L400,0 Z" />
-            </svg>
-          </div>
-        </div>
-      </div>
-
-        {/* Side Actions Column (Right on Desktop, Below on Mobile) */}
-        <div className="lg:col-span-5 space-y-4 lg:sticky lg:top-24">
-          <div className="bg-white rounded-2xl border border-gray-200/90 p-5 shadow-xs space-y-3 font-jakarta">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
-                TICKET ACTIONS
-              </span>
-              <span className="text-xs font-bold font-mono text-amber-600">
-                {ticket.ticketNo}
-              </span>
+              </div>
             </div>
 
-            {/* Download Ticket (PDF) Option */}
-            <a
-              href={`/api/tickets/${ticket.ticketNo}/pdf`}
-              download={`UdayTravels-${ticket.ticketNo}.pdf`}
-              className="w-full min-h-[48px] py-3 px-4 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100/90 text-amber-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow-2xs active:scale-[0.99] transition-all cursor-pointer"
-            >
-              <Download size={17} className="text-amber-700 shrink-0 stroke-[2.4]" />
-              <span>Download Ticket (PDF)</span>
-            </a>
-
-            {/* Go to Wallet Button */}
-            <Link
-              href="/account"
-              className="w-full min-h-[48px] bg-[#F8B018] hover:bg-[#e5a010] text-[#0B0F19] font-black text-xs sm:text-sm rounded-xl flex items-center justify-center gap-2.5 shadow-xs shadow-amber-500/20 active:scale-[0.99] transition-all cursor-pointer border border-[#F59E0B]"
-            >
-              <Wallet size={17} className="text-[#0B0F19]" />
-              <span>Go to Wallet</span>
-            </Link>
-
-            {/* Track Bus Live */}
-            {!isCancelled ? (
-              <Link
-                href={`/track${ticket.tripId ? `?tripId=${encodeURIComponent(ticket.tripId)}` : ''}`}
-                className="track-button w-full min-h-[44px] py-2.5 px-4 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-900 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-2xs active:scale-[0.99] transition-all cursor-pointer"
+            {/* 4 Primary Action Buttons below Boarding Pass */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+              <a
+                href={`/api/tickets/${ticket.ticketNo}/pdf`}
+                download={`UdayTravels-${ticket.ticketNo}.pdf`}
+                className="min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white border border-gray-200 hover:border-amber-400 hover:bg-amber-50/40 text-gray-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer text-center"
               >
-                <Navigation size={15} className="text-emerald-700 shrink-0" />
-                <span>Track Bus Live</span>
-              </Link>
-            ) : (
-              <span className="track-button hidden" aria-hidden="true" />
-            )}
+                <Download size={15} className="text-gray-700 shrink-0" />
+                <span>Download Ticket (PDF)</span>
+              </a>
 
-            {/* View all bookings & Cancel booking */}
-            <div className={`grid gap-2.5 ${!isCancelled ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
-              <Link
-                href="/bookings"
-                className="w-full min-h-[44px] py-2.5 px-4 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-gray-800 font-bold text-xs flex items-center justify-center gap-2 shadow-2xs active:scale-[0.99] transition-all cursor-pointer"
+              <button
+                type="button"
+                onClick={handleShareWhatsApp}
+                className="min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white border border-gray-200 hover:border-emerald-300 hover:bg-emerald-50/40 text-gray-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
               >
-                <TicketIcon size={15} className="text-amber-600 shrink-0" />
-                <span>View all bookings</span>
+                <MessageCircle size={15} className="text-emerald-600 shrink-0" />
+                <span>Share on WhatsApp</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleAddToCalendar}
+                className="min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white border border-gray-200 hover:border-amber-400 hover:bg-amber-50/40 text-gray-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+              >
+                <CalendarPlus size={15} className="text-gray-700 shrink-0" />
+                <span>Add to Calendar</span>
+              </button>
+
+              <Link
+                href={`/availability?from=${encodeURIComponent(toCity)}&to=${encodeURIComponent(fromCity)}`}
+                className="min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-[#F8B018] hover:bg-[#e5a010] border border-[#F59E0B] text-[#0B0F19] font-black text-xs flex items-center justify-center gap-2 shadow-xs shadow-amber-500/20 transition-all cursor-pointer"
+              >
+                <ArrowLeftRight size={15} className="text-[#0B0F19] shrink-0" />
+                <span>Book Return Trip</span>
               </Link>
+            </div>
+
+            {/* Compact Manage & Tracking Action Strip */}
+            <div className="bg-white rounded-2xl border border-gray-200/90 p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  href="/account"
+                  className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Wallet size={14} className="text-[#B45309]" />
+                  <span>Go to Wallet</span>
+                </Link>
+
+                {!isCancelled ? (
+                  <Link
+                    href={`/track${ticket.tripId ? `?tripId=${encodeURIComponent(ticket.tripId)}` : ''}`}
+                    className="track-button px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <Navigation size={14} className="text-emerald-700" />
+                    <span>Track Bus Live</span>
+                  </Link>
+                ) : (
+                  <span className="track-button hidden" aria-hidden="true" />
+                )}
+
+                <Link
+                  href="/bookings"
+                  className="px-3.5 py-2 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-800 font-bold text-xs inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <TicketIcon size={14} className="text-amber-600" />
+                  <span>View all bookings</span>
+                </Link>
+              </div>
 
               {!isCancelled && (
                 <button
                   type="button"
                   onClick={() => setCancelModal(true)}
-                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl border border-rose-200 bg-rose-50/80 hover:bg-rose-100 text-rose-700 font-bold text-xs flex items-center justify-center gap-2 shadow-2xs active:scale-[0.99] transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <XCircle size={15} className="text-rose-600 shrink-0" />
+                  <XCircle size={14} className="text-rose-600" />
                   <span>Cancel booking</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Dedicated Traveller Support Card */}
-          <div className="bg-gradient-to-br from-amber-50/70 via-white to-gray-50/80 rounded-2xl border border-amber-200/70 p-5 shadow-xs font-jakarta space-y-3">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-[#F8B018]/20 border border-[#F8B018]/40 flex items-center justify-center text-amber-950 shrink-0">
-                <BusFront size={16} className="text-[#B45309]" />
+          {/* Right Column: Booking Summary, Trip Information & Important Notes */}
+          <div className="lg:col-span-4 space-y-4 mt-6 lg:mt-0 lg:sticky lg:top-24">
+            {/* 1. Booking Summary Card */}
+            <div className="bg-white rounded-2xl border border-gray-200/90 p-5 shadow-xs space-y-3.5">
+              <div className="flex items-center gap-2.5 pb-2 border-b border-gray-100">
+                <span className="w-7 h-7 rounded-lg bg-amber-100 text-[#B45309] flex items-center justify-center shrink-0">
+                  <Receipt size={15} />
+                </span>
+                <h2 className="text-sm sm:text-base font-black text-gray-950">Booking Summary</h2>
               </div>
-              <div>
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-amber-950">
-                  DEDICATED TRAVELLER SUPPORT
-                </h3>
-                <p className="text-[11px] text-gray-500 font-medium">
-                  24/7 Priority Travel Assistance
-                </p>
+
+              <div className="space-y-2 text-xs sm:text-sm">
+                <div className="flex items-center justify-between text-gray-600">
+                  <span>Base Fare (₹{perSeatRupees} × {paxCount})</span>
+                  <strong className="font-mono font-bold text-gray-900">₹{totalRupees}</strong>
+                </div>
+                <div className="flex items-center justify-between text-gray-600">
+                  <span>Convenience Fee</span>
+                  <strong className="font-mono font-bold text-gray-900">₹0</strong>
+                </div>
               </div>
+
+              <div className="rounded-xl bg-amber-50/90 border border-amber-200/70 px-3.5 py-2.5 flex items-center justify-between">
+                <strong className="text-xs sm:text-sm font-black text-gray-950">Total Paid</strong>
+                <strong className="text-sm sm:text-base font-black font-mono text-gray-950">
+                  ₹{totalRupees}
+                </strong>
+              </div>
+
+              {isCancelled ? (
+                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 flex items-start gap-2.5">
+                  <span className="w-6 h-6 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+                    <XCircle size={13} />
+                  </span>
+                  <div className="text-xs">
+                    <strong className="block font-extrabold text-rose-800">Booking Cancelled</strong>
+                    <span className="text-[11px] text-rose-700 block mt-0.5">
+                      Refund split processed: 25% source + 75% Uday Wallet.
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-emerald-50/80 border border-emerald-200/80 p-3 flex items-center justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span className="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+                      <Check size={13} strokeWidth={3} />
+                    </span>
+                    <div className="min-w-0">
+                      <strong className="block text-xs font-extrabold text-emerald-800">
+                        Payment Successful
+                      </strong>
+                      <span className="block text-[11px] text-emerald-700 truncate">
+                        Paid via <b>{paymentMethodLabel}</b> · Ref: {paymentRef}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
-            <p className="text-xs text-gray-600 leading-relaxed">
-              Need help with boarding, stops, or luggage? Our dispatch desk and highway assistance team are available 24/7.
-            </p>
-            <div className="pt-2 border-t border-amber-200/50 flex flex-col sm:flex-row gap-2">
-              <a
-                href="tel:+919890066580"
-                className="flex-1 py-2 px-3 rounded-lg bg-white border border-gray-200 text-gray-900 font-bold text-xs text-center hover:bg-gray-50 transition-colors"
-              >
-                📞 +91 98900 66580
-              </a>
-              <a
-                href="mailto:support@udaytravels.in"
-                className="flex-1 py-2 px-3 rounded-lg bg-white border border-gray-200 text-gray-900 font-bold text-xs text-center hover:bg-gray-50 transition-colors"
-              >
-                ✉️ Support Desk
-              </a>
+
+            {/* 2. Trip Information Card */}
+            <div className="bg-white rounded-2xl border border-gray-200/90 p-5 shadow-xs space-y-3.5">
+              <div className="flex items-center gap-2.5 pb-2 border-b border-gray-100">
+                <span className="w-7 h-7 rounded-lg bg-amber-100 text-[#B45309] flex items-center justify-center shrink-0">
+                  <BusFront size={15} />
+                </span>
+                <h2 className="text-sm sm:text-base font-black text-gray-950">Trip Information</h2>
+              </div>
+
+              <dl className="space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-gray-500 font-medium">Route</dt>
+                  <dd className="font-bold text-gray-950 text-right">{fromCity} → {toCity}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-gray-500 font-medium">Service</dt>
+                  <dd className="font-bold text-gray-950 text-right">
+                    NH60 Express {ticket.busName ? `· ${ticket.busName}` : ''}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-gray-500 font-medium">Bus Number</dt>
+                  <dd className="font-mono font-extrabold text-gray-950 text-right">
+                    {ticket.busNumber}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="text-gray-500 font-medium shrink-0">Boarding Point</dt>
+                  <dd className="font-bold text-gray-950 text-right">
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ticket.pickup?.name || '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-[#D97706] inline-flex items-center gap-1"
+                    >
+                      <span>{ticket.pickup?.name}</span>
+                      <ExternalLink size={10} className="text-amber-600 shrink-0" />
+                    </a>
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="text-gray-500 font-medium shrink-0">Dropping Point</dt>
+                  <dd className="font-bold text-gray-950 text-right">
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ticket.drop?.name || '')}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-[#D97706] inline-flex items-center gap-1"
+                    >
+                      <span>{ticket.drop?.name}</span>
+                      <ExternalLink size={10} className="text-amber-600 shrink-0" />
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            {/* 3. Important Notes Card */}
+            <div className="bg-white rounded-2xl border border-gray-200/90 p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-100">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-7 h-7 rounded-lg bg-amber-100 text-[#B45309] flex items-center justify-center shrink-0">
+                    <Info size={15} />
+                  </span>
+                  <h2 className="text-sm sm:text-base font-black text-gray-950">Important Notes</h2>
+                </div>
+                <Link
+                  href="/policies"
+                  className="text-[11px] font-bold text-[#D97706] hover:text-[#B45309] whitespace-nowrap"
+                >
+                  View Travel Policy →
+                </Link>
+              </div>
+
+              <ul className="space-y-2 text-xs text-gray-600 list-disc pl-4">
+                <li>Please carry a valid photo ID if asked.</li>
+                <li>Reach your boarding point 15 minutes before departure.</li>
+                <li>Ticket can be cancelled as per travel policy.</li>
+                <li>
+                  For any assistance, contact us at{' '}
+                  <a href="tel:+919890066580" className="font-extrabold text-gray-950 hover:text-[#D97706]">
+                    +91 98900 66580
+                  </a>.
+                </li>
+              </ul>
             </div>
           </div>
         </div>
       </div>
-    </div>
 
       {/* Full-screen QR Modal */}
       {qr && (
@@ -838,7 +926,7 @@ export default function TicketPage() {
         </div>
       )}
 
-      {/* Cancellation Modal */}
+      {/* Cancellation Modal (with Yes/No confirmation step) */}
       {cancelModal && (
         <CancellationModal
           ticketNo={ticket.ticketNo}
@@ -856,7 +944,6 @@ export default function TicketPage() {
         />
       )}
 
-      {/* Navigation Drawer matching Availability Page in Light Theme */}
       <NavDrawer
         open={sheet}
         onClose={() => setSheet(false)}
