@@ -45,10 +45,28 @@ export async function GET(req: Request) {
     // Availability doc lookup safe catch
   }
 
+  // Look up matching daily default trip metadata so partial availability docs preserve true timing and bus capacity
+  const defaultTrip = TripsRepository.generateDefaultTrips(date, route).find(
+    (d) => d.tripId === tripId
+  )
+
   // Look for trip in trips or customTrips
   let tripData: any = availabilityDoc?.trips?.[tripId]
   if (!tripData && availabilityDoc?.customTrips) {
     tripData = availabilityDoc.customTrips.find((t) => t.tripId === tripId)
+  }
+
+  if (tripData && defaultTrip) {
+    tripData = {
+      ...defaultTrip,
+      ...tripData,
+      busName: tripData.busName || defaultTrip.busName,
+      busType: tripData.busType || defaultTrip.coachLabel,
+      departureTime: tripData.departureTime || defaultTrip.departureTime,
+      arrivalTime: tripData.arrivalTime || defaultTrip.arrivalTime,
+      fare: tripData.fare || defaultTrip.fare || BASE_FARE_INR,
+      totalSeats: tripData.totalSeats || defaultTrip.totalSeats,
+    }
   }
 
   if (!tripData) {
@@ -59,11 +77,11 @@ export async function GET(req: Request) {
         tripData = {
           tripId: repoTrip.tripId || repoTrip.id,
           busName: 'Uday Bus',
-          busType: '3+2 Seater Coach',
-          departureTime: repoTrip.departureTime,
-          arrivalTime: repoTrip.arrivalTime || '08:45',
+          busType: repoTrip.coachLabel || defaultTrip?.coachLabel || '2+3 Coach (55 Seats)',
+          departureTime: repoTrip.departureTime || defaultTrip?.departureTime,
+          arrivalTime: repoTrip.arrivalTime || defaultTrip?.arrivalTime || '09:45',
           fare: repoTrip.fare || BASE_FARE_INR,
-          totalSeats: repoTrip.totalSeats || SEATS_PER_BUS,
+          totalSeats: repoTrip.totalSeats || defaultTrip?.totalSeats || SEATS_PER_BUS,
           booked: (repoTrip.bookedSeats || []).length,
         }
       }
@@ -72,9 +90,22 @@ export async function GET(req: Request) {
     }
   }
 
+  if (!tripData && defaultTrip) {
+    tripData = {
+      tripId: defaultTrip.tripId,
+      busName: defaultTrip.busName || 'Uday Bus',
+      busType: defaultTrip.coachLabel || '2+3 Coach (55 Seats)',
+      departureTime: defaultTrip.departureTime,
+      arrivalTime: defaultTrip.arrivalTime,
+      fare: defaultTrip.fare || BASE_FARE_INR,
+      totalSeats: defaultTrip.totalSeats,
+      booked: 0,
+    }
+  }
+
   if (!tripData) {
     // Fallback for standard route departures
-    const match = tripId.match(/^(AHM_PUN|PUN_AHM)_(\d{2})(\d{2})$/)
+    const match = tripId.match(/^(?:trip_)?(AHM_PUN|PUN_AHM)_(\d{2})(\d{2})(?:_\d{8})?$/)
     if (match) {
       const depHour = match[2]
       const depMin = match[3]

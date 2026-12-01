@@ -100,5 +100,6 @@ export interface AvailabilityDoc {
   date?: string
   trips?: Record<string, Partial<TripScheduleData> & { booked?: number }>
   customTrips?: TripScheduleData[]
+  disabledTripIds?: string[]
   updatedAt?: string
 }

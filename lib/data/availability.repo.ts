@@ -1,7 +1,8 @@
 import { getAdminDb } from '../firebase/admin'
 import { firestoreMeter } from '../firebase/meter'
 import { AvailabilityDoc } from '../schema/availability'
-import { SEATS_PER_BUS } from '../config/rules'
+import { BASE_FARE_INR, SEATS_PER_BUS } from '../config/rules'
+import { TripsRepository } from './trips.repo'
 import { AppError, ErrorCodes } from '../errors/app-error'
 
 export class AvailabilityRepository {
@@ -40,20 +41,24 @@ export class AvailabilityRepository {
     const snap = await t.get(docRef)
     const docData = snap.exists ? (snap.data() as AvailabilityDoc) : {}
 
+    const defaultTrip = TripsRepository.generateDefaultTrips(date, routeId).find(
+      (d) => d.tripId === tripId
+    )
+
     let currentBooked = 0
-    let capacity = SEATS_PER_BUS
+    let capacity = defaultTrip?.totalSeats || SEATS_PER_BUS
 
     // Check customTrips array or trips object
     if (docData.customTrips) {
-      const ct = docData.customTrips.find((t) => t.tripId === tripId)
+      const ct = docData.customTrips.find((c) => c.tripId === tripId)
       if (ct) {
         currentBooked = ct.booked || 0
-        capacity = ct.totalSeats || SEATS_PER_BUS
+        capacity = ct.totalSeats || defaultTrip?.totalSeats || SEATS_PER_BUS
       }
     } else if (docData.trips?.[tripId]) {
       const tr = docData.trips[tripId]
       currentBooked = tr.booked || 0
-      capacity = tr.totalSeats || SEATS_PER_BUS
+      capacity = tr.totalSeats || defaultTrip?.totalSeats || SEATS_PER_BUS
     }
 
     let nextBooked: number
@@ -81,14 +86,34 @@ export class AvailabilityRepository {
       })
       t.set(docRef, { customTrips: updatedCustom, updatedAt: isoNow }, { merge: true })
     } else {
+      const existingEntry = docData.trips?.[tripId] || {}
+      const hydratedEntry = defaultTrip
+        ? {
+            busName: defaultTrip.busName || 'Uday Bus',
+            busNumber: defaultTrip.busNumber,
+            coachLabel: defaultTrip.coachLabel,
+            busType: defaultTrip.coachLabel,
+            departureTime: defaultTrip.departureTime,
+            arrivalTime: defaultTrip.arrivalTime,
+            durationMin: 195,
+            duration: defaultTrip.duration || '03h 15m',
+            fare: defaultTrip.fare || BASE_FARE_INR,
+            totalSeats: defaultTrip.totalSeats,
+            ...existingEntry,
+            booked: nextBooked,
+            updatedAt: isoNow,
+          }
+        : {
+            ...existingEntry,
+            booked: nextBooked,
+            updatedAt: isoNow,
+          }
+
       t.set(
         docRef,
         {
           trips: {
-            [tripId]: {
-              booked: nextBooked,
-              updatedAt: isoNow,
-            },
+            [tripId]: hydratedEntry,
           },
           updatedAt: isoNow,
         },

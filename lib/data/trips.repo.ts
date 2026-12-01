@@ -65,17 +65,56 @@ export class TripsRepository {
           setTimeout(() => reject(new Error('Firestore timeout')), 350)
         ),
       ])
+      const defaults = this.generateDefaultTrips(travelDate, routeId)
+      const defaultMap = new Map(defaults.map((d) => [d.tripId, d]))
+
       if (snap.empty) {
         return await this.ensureTripsForDate(travelDate, routeId)
       }
-      const currentDocs = snap.docs
+
+      const rawDocs = snap.docs
         .map((doc) => doc.data() as TripDocument)
         .filter((doc) => !LEGACY_DEFAULT_TRIP_RE.test(doc.tripId || doc.id || ''))
 
-      if (currentDocs.length === 0) {
-        return await this.ensureTripsForDate(travelDate, routeId)
+      const cancelledIds = new Set(
+        rawDocs.filter((d) => d.status === 'cancelled').map((d) => d.tripId || d.id)
+      )
+
+      // Merge Firestore docs with canonical daily defaults so booking updates or partial writes never drop or corrupt daily buses
+      const mergedMap = new Map<string, TripDocument>()
+      for (const def of defaults) {
+        if (!cancelledIds.has(def.tripId)) {
+          mergedMap.set(def.tripId, def)
+        }
       }
-      return currentDocs
+
+      for (const doc of rawDocs) {
+        const tId = doc.tripId || doc.id
+        if (doc.status === 'cancelled') {
+          mergedMap.delete(tId)
+          continue
+        }
+        const def = defaultMap.get(tId)
+        mergedMap.set(tId, {
+          ...(def || {}),
+          ...doc,
+          tripId: tId,
+          id: doc.id || tId,
+          departureTime: doc.departureTime || def?.departureTime || '06:30',
+          arrivalTime: doc.arrivalTime || def?.arrivalTime || '09:45',
+          busNumber: doc.busNumber || def?.busNumber || 'MH 16 DP 4951',
+          busName: doc.busName || def?.busName || 'Uday Bus',
+          coachLabel: doc.coachLabel || def?.coachLabel || '2+3 Coach (55 Seats)',
+          totalSeats: doc.totalSeats || def?.totalSeats || 55,
+          duration: doc.duration || def?.duration || '03h 15m',
+          fare: doc.fare || def?.fare || 200,
+        })
+      }
+
+      const merged = Array.from(mergedMap.values()).sort((a, b) =>
+        (a.departureTime || '').localeCompare(b.departureTime || '')
+      )
+      return merged.length > 0 ? merged : await this.ensureTripsForDate(travelDate, routeId)
     } catch (err) {
       console.warn('[TripsRepository] getTripsByDate failed or timed out, creating defaults in-memory:', err)
       return this.generateDefaultTrips(travelDate, routeId)

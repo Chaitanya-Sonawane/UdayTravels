@@ -67,35 +67,52 @@ export async function GET(req: Request) {
     const snap = await db.collection('availability').doc(docId).get()
     const availabilityData = snap.exists ? (snap.data() as AvailabilityDoc) : null
 
-    // Extract all scheduled trips
+    const defaultTrips = TripsRepository.generateDefaultTrips(date, routeId)
+    const defaultMap = new Map(defaultTrips.map((d) => [d.tripId, d]))
+    const disabledSet = new Set(availabilityData?.disabledTripIds || [])
+
+    // Extract all scheduled trips (hydrating partial entries against daily default bus specs)
     const tripsList: any[] = []
     if (availabilityData?.customTrips) {
-      tripsList.push(...availabilityData.customTrips)
+      availabilityData.customTrips.forEach((ct) => {
+        if (ct.tripId && !disabledSet.has(ct.tripId)) {
+          tripsList.push(ct)
+        }
+      })
     }
     if (availabilityData?.trips) {
       Object.entries(availabilityData.trips).forEach(([tId, t]) => {
+        if (disabledSet.has(tId) || (t as any)?.status === 'cancelled') return
         if (!tripsList.some((existing) => existing.tripId === tId)) {
-          tripsList.push({ tripId: tId, ...t })
+          const def = defaultMap.get(tId)
+          const totalSeats = (t as any).totalSeats || def?.totalSeats || 55
+          const tplId = (t as any).templateId || (totalSeats === 44 ? 'BUS_44' : totalSeats === 33 ? 'BUS_33' : 'BUS_55')
+          tripsList.push({
+            ...(def || {}),
+            ...(t as any),
+            tripId: tId,
+            busName: cleanBusName((t as any).busName || def?.busName),
+            busNumber: (t as any).busNumber || def?.busNumber || 'MH 16 DP 4951',
+            templateId: tplId,
+            departureTime: (t as any).departureTime || def?.departureTime || '06:30',
+            arrivalTime: (t as any).arrivalTime || def?.arrivalTime || '09:45',
+            totalSeats,
+            totalCapacity: totalSeats,
+            fare: (t as any).fare || def?.fare || 200,
+          })
         }
       })
     }
 
-    // Also query trips collection for this date & route
+    // Always merge active trips and daily default buses from TripsRepository (respecting disabledTripIds & cancelled status)
     try {
-      const tripsSnap = await db
-        .collection('trips')
-        .where('travelDate', '==', date)
-        .where('routeId', '==', routeId)
-        .get()
-
-      tripsSnap.docs.forEach((doc) => {
-        const t = doc.data() as any
+      const repoTrips = await TripsRepository.getTripsByDate(date, routeId)
+      repoTrips.forEach((t) => {
         const tId = t.tripId || t.id
-        if (t.status !== 'cancelled' && !tripsList.some((existing) => existing.tripId === tId)) {
-          const tplId = t.templateId || (t.totalSeats === 44 ? 'BUS_44' : t.totalSeats === 33 ? 'BUS_33' : 'BUS_55')
+        if (t.status !== 'cancelled' && !disabledSet.has(tId) && !tripsList.some((existing) => existing.tripId === tId)) {
+          const tplId = (t as any).templateId || (t.totalSeats === 44 ? 'BUS_44' : t.totalSeats === 33 ? 'BUS_33' : 'BUS_55')
           const defaultCap = tplId === 'BUS_44' ? 44 : tplId === 'BUS_33' ? 33 : 55
           const totalSeats = t.totalSeats || defaultCap
-
           tripsList.push({
             tripId: tId,
             busId: t.busId || 'bus_mh16dp4951',
@@ -103,50 +120,18 @@ export async function GET(req: Request) {
             busNumber: t.busNumber || 'MH 16 DP 4951',
             templateId: tplId,
             departureTime: t.departureTime,
-            arrivalTime: t.arrivalTime,
+            arrivalTime: t.arrivalTime || addMinutesToTime(t.departureTime, 195),
             fare: t.fare || 200,
             booked: Array.isArray(t.bookedSeats) ? t.bookedSeats.length : 0,
             totalSeats,
             totalCapacity: totalSeats,
             seatsLeft: typeof t.availableSeats === 'number' ? t.availableSeats : totalSeats,
-            status: t.status || 'active',
+            status: t.status || 'available',
           })
         }
       })
     } catch (err) {
-      console.warn('[Admin Schedule GET] Notice querying trips collection:', err)
-    }
-
-    // If still empty for this date, fetch default/existing trips via TripsRepository
-    if (tripsList.length === 0) {
-      try {
-        const repoTrips = await TripsRepository.getTripsByDate(date, routeId)
-        repoTrips.forEach((t) => {
-          const tId = t.tripId || t.id
-          if (t.status !== 'cancelled' && !tripsList.some((existing) => existing.tripId === tId)) {
-            const tplId = (t as any).templateId || (t.totalSeats === 44 ? 'BUS_44' : t.totalSeats === 33 ? 'BUS_33' : 'BUS_55')
-            const defaultCap = tplId === 'BUS_44' ? 44 : tplId === 'BUS_33' ? 33 : 55
-            const totalSeats = t.totalSeats || defaultCap
-            tripsList.push({
-              tripId: tId,
-              busId: t.busId || 'bus_mh16dp4951',
-              busName: cleanBusName(t.busName),
-              busNumber: t.busNumber || 'MH 16 DP 4951',
-              templateId: tplId,
-              departureTime: t.departureTime,
-              arrivalTime: t.arrivalTime || addMinutesToTime(t.departureTime, 195),
-              fare: t.fare || 200,
-              booked: Array.isArray(t.bookedSeats) ? t.bookedSeats.length : 0,
-              totalSeats,
-              totalCapacity: totalSeats,
-              seatsLeft: typeof t.availableSeats === 'number' ? t.availableSeats : totalSeats,
-              status: t.status || 'available',
-            })
-          }
-        })
-      } catch (err) {
-        console.warn('[Admin Schedule GET] Fallback TripsRepository notice:', err)
-      }
+      console.warn('[Admin Schedule GET] Merge TripsRepository notice:', err)
     }
 
     // Enrich trips with authoritative live seat_public booking data
@@ -290,6 +275,7 @@ export async function POST(req: Request) {
       ...existingTripsObj,
       [tripId]: tripItem,
     }
+    const updatedDisabledIds = (existingAvail?.disabledTripIds || []).filter((id) => id !== tripId)
 
     await availRef.set(
       {
@@ -298,6 +284,7 @@ export async function POST(req: Request) {
         weekday: new Date(`${date}T12:00:00+05:30`).toLocaleDateString('en-US', { weekday: 'long' }),
         customTrips: updatedCustom,
         trips: updatedTripsObj,
+        disabledTripIds: updatedDisabledIds,
         updatedAt: isoNow,
       },
       { merge: true }
@@ -405,21 +392,21 @@ export async function DELETE(req: Request) {
     const availRef = db.collection('availability').doc(docId)
 
     const snap = await availRef.get()
-    if (snap.exists) {
-      const data = snap.data() as AvailabilityDoc
-      const custom = (data.customTrips || []).filter((t) => t.tripId !== tripId)
-      const tripsObj = { ...(data.trips || {}) }
-      delete tripsObj[tripId]
+    const data = snap.exists ? (snap.data() as AvailabilityDoc) : {}
+    const custom = (data.customTrips || []).filter((t) => t.tripId !== tripId)
+    const tripsObj = { ...(data.trips || {}) }
+    delete tripsObj[tripId]
+    const disabledTripIds = Array.from(new Set([...(data.disabledTripIds || []), tripId]))
 
-      await availRef.set(
-        {
-          customTrips: custom,
-          trips: tripsObj,
-          updatedAt: new Date().toISOString(),
-        },
-        { merge: true }
-      )
-    }
+    await availRef.set(
+      {
+        customTrips: custom,
+        trips: tripsObj,
+        disabledTripIds,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    )
 
     // Also mark trip cancelled in trips collection
     try {
