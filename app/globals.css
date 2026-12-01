@@ -1902,17 +1902,65 @@
 }
 
 @media (min-width: 1024px) {
+  .availability-hero-copy {
+    max-width: 1320px;
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
   .availability-search {
-    max-width: 760px;
+    max-width: 1320px;
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+  .availability-search.has-results {
+    padding-left: 2rem;
+    padding-right: 2rem;
   }
   .availability-results {
-    max-width: 760px;
+    max-width: 1320px;
+    padding-left: 2rem;
+    padding-right: 2rem;
   }
   .availability-footer {
-    max-width: 760px;
+    max-width: 1320px;
   }
   .search-card {
-    padding: 1.65rem 1.85rem;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 1.15rem 1.5rem;
+    align-items: start;
+    padding: 1.35rem 1.65rem;
+  }
+  .search-card .passenger-step .search-step-label {
+    margin-bottom: .65rem;
+  }
+  .search-card .passenger-step > div:last-child {
+    min-height: 56px;
+    padding-top: .5rem;
+    padding-bottom: .5rem;
+    box-sizing: border-box;
+  }
+  .search-card .search-step:first-child {
+    grid-column: 1 / -1;
+  }
+  .search-card .search-step + .search-step {
+    margin-top: 0;
+  }
+  .route-selector {
+    flex-direction: row;
+    align-items: center;
+    gap: .75rem;
+  }
+  .route-choice {
+    flex: 1;
+  }
+  .swap-route-divider {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 0;
+  }
+  .swap-route-line {
+    display: none;
   }
 }
 .availability-idle { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:150px; border:1.5px dashed #D1D5DB; border-radius:1.25rem; background:#fff; color:#9CA3AF; text-align:center; }.availability-idle svg { margin-bottom:.5rem; color:#F8B018; }.availability-idle p { margin:0; font-size:.78rem; font-weight:600; color:#4B5563; }.availability-idle small { margin-top:.4rem; color:#9CA3AF; font: .65rem 'JetBrains Mono',monospace; }.try-button { margin-top:.8rem; min-height:42px; border:1.5px solid #F8B018; border-radius:.75rem; background:#fff; padding:0 .9rem; color:#B45309; font-size:.72rem; font-weight:800; transition:all .15s ease; }.try-button:hover { background:#FFF8E8; }.results-summary { display:flex; align-items:center; justify-content:space-between; gap:.4rem; margin:.5rem 0 .8rem; font-size:.76rem; }.results-summary b { font-weight:800; color:#111827; }.results-summary em { display:flex; align-items:center; gap:.3rem; color:#059669; font-size:.62rem; font-style:normal; white-space:nowrap; }.results-summary i { width:7px; height:7px; border-radius:50%; background:#10B981; }.bus-list { display:flex; flex-direction:column; gap:.85rem; }.bus-card { border:1px solid #E5E7EB; border-radius:1.25rem; background:#fff; padding:1.15rem; box-shadow:0 3px 12px rgba(17,24,39,.05); transition:transform .15s ease,box-shadow .15s ease; }.bus-card:hover { box-shadow:0 8px 24px rgba(17,24,39,.08); }.bus-card.closed { opacity:.6; }.bus-time { display:flex; align-items:flex-start; justify-content:space-between; gap:.5rem; }.bus-time strong { font:800 1.35rem 'JetBrains Mono',monospace; letter-spacing:-.04em; color:#111827; }.bus-time strong span { color:#9CA3AF; }.status-badge { border:1px solid; border-radius:.5rem; padding:.28rem .45rem; font-size:.58rem; font-weight:800; letter-spacing:.05em; white-space:nowrap; }.status-badge.available { border-color:#34D399; background:#F0FDF4; color:#059669; }.status-badge.almost-full { border-color:#FBBF24; background:#FFFBEB; color:#D97706; }.status-badge.closed,.status-badge.sold-out { border-color:#D1D5DB; background:#F9FAFB; color:#6B7280; }.bus-duration { display:flex; align-items:center; gap:.25rem; margin-top:.35rem; color:#6B7280; font: .67rem 'JetBrains Mono',monospace; }.bus-info { display:flex; align-items:flex-end; justify-content:space-between; gap:.5rem; margin-top:.8rem; }.bus-info h2 { margin:0; font-size:.95rem; font-weight:800; color:#111827; }.bus-info p { margin:.25rem 0 0; color:#6B7280; font-size:.63rem; }.bus-info p b { color:#374151; font-weight:700; }.select-seats { display:inline-flex; align-items:center; justify-content:center; gap:.35rem; min-height:42px; border:1.5px solid #F8B018; border-radius:.75rem; background:#fff; padding:0 .85rem; color:#B45309; font-size:.72rem; font-weight:800; white-space:nowrap; transition:all .15s ease; }.select-seats.primary { background:#F8B018; color:#fff; box-shadow:0 3px 10px rgba(248,176,24,.28); }.select-seats.primary:hover:not(:disabled) { background:#E09E14; transform:translateY(-1px); }.select-seats:disabled { border-color:#D1D5DB; color:#9CA3AF; }.mini-spinner { width:13px; height:13px; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; animation:spin .7s linear infinite; }.skeleton-list { display:flex; flex-direction:column; gap:.75rem; }.bus-skeleton { height:146px; border-radius:1.25rem; background:linear-gradient(90deg,#E5E7EB,#F9FAFB,#E5E7EB); background-size:200% 100%; animation:availability-shimmer 1.2s infinite; }.availability-footer { width:100%; max-width:440px; margin:1.5rem auto 0; padding:1rem 1rem calc(1rem + env(safe-area-inset-bottom)); color:#6B7280; text-align:center; font-size:.72rem; }.availability-footer a { color:#F8B018; font-weight:800; }.sheet-overlay { position:fixed; inset:0; z-index:30; background:rgba(11,15,25,.75); backdrop-filter:blur(3px); }.availability-sheet { position:absolute; top:0; right:0; bottom:0; width:min(82%,310px); padding:1.5rem; background:#0B0F19; border-left:1px solid rgba(248,176,24,.25); box-shadow:-8px 0 30px rgba(0,0,0,.6); color:#fff; }.sheet-close { display:grid; place-items:center; width:40px; height:40px; margin-left:auto; border:0; background:none; color:rgba(255,255,255,.6); border-radius:.5rem; cursor:pointer; }.sheet-close:hover { color:#F8B018; background:rgba(255,255,255,.08); }.availability-sheet strong { display:block; margin:1rem 0 1.5rem; color:#F8B018; letter-spacing:.15em; font-weight:800; }.availability-sheet nav { display:flex; flex-direction:column; gap:.75rem; }.availability-sheet nav a { display:flex; align-items:center; justify-content:space-between; padding:.75rem 1rem; border-radius:.75rem; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:rgba(255,255,255,.9); font-size:.88rem; font-weight:600; text-decoration:none; transition:all .15s ease; }.availability-sheet nav a:hover { background:rgba(248,176,24,.15); border-color:rgba(248,176,24,.4); color:#F8B018; }
