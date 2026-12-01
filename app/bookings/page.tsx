@@ -33,6 +33,7 @@ import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/cl
 import { CancellationModal } from '@/components/cancellation/CancellationModal'
 import NavDrawer from '@/components/navigation/NavDrawer'
 import { CancelBookingButton } from '@/components/ui/CancelBookingButton'
+import { EmptyBookingsState } from '@/components/bookings/EmptyBookingsState'
 
 function isTicketCancelled(t: any): boolean {
   if (!t) return false
@@ -494,33 +495,43 @@ export default function BookingsPage() {
         )}
 
         {!loading && visibleBookings.length === 0 && (
-          <div className="bg-white rounded-2xl border border-gray-200 p-8 sm:p-10 text-center space-y-3 shadow-xs">
-            <TicketIcon size={38} className="text-gray-300 mx-auto" />
-            <h3 className="text-base font-bold text-gray-900">
-              {currentUser ? 'No Matching Bookings Found' : 'Sign in to see your bookings'}
-            </h3>
-            <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
-              {currentUser
-                ? 'Try switching tabs above, clearing your search query, or book your next Ahilyanagar ⇄ Pune journey.'
-                : 'Log in to your Uday Travels account or search directly by PNR ticket number above.'}
-            </p>
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-              <Link
-                href="/availability"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#F8B018] text-gray-950 font-bold text-xs rounded-xl shadow-xs hover:bg-[#e09b0b] transition-colors"
-              >
-                Book a Journey <ArrowRight size={14} />
-              </Link>
-              {!currentUser && (
-                <Link
-                  href="/account?mode=login&redirect=/bookings"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-white border border-gray-300 text-gray-800 font-bold text-xs rounded-xl hover:bg-gray-50 transition-colors"
-                >
-                  Sign In
-                </Link>
-              )}
-            </div>
-          </div>
+          <EmptyBookingsState
+            title={
+              searchQuery.trim()
+                ? 'No matching trips found.'
+                : activeFilter === 'COMPLETED'
+                ? 'You have no completed trips.'
+                : activeFilter === 'CANCELLED'
+                ? 'You have no cancelled trips.'
+                : 'You have no upcoming trips.'
+            }
+            subtitle={
+              searchQuery.trim()
+                ? 'Try clearing your search query or switching tabs above.'
+                : 'Plan your next journey today!'
+            }
+            extraAction={
+              <>
+                {searchQuery.trim() && (
+                  <button
+                    type="button"
+                    onClick={handleResetSearch}
+                    className="inline-flex items-center justify-center px-6 h-11 rounded-full bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
+                  >
+                    Clear search
+                  </button>
+                )}
+                {!currentUser && (
+                  <Link
+                    href="/account?mode=login&redirect=/bookings"
+                    className="inline-flex items-center justify-center px-6 h-11 rounded-full bg-white border border-gray-200 text-gray-800 font-bold text-xs sm:text-sm hover:bg-gray-50 transition-colors"
+                  >
+                    Sign In
+                  </Link>
+                )}
+              </>
+            }
+          />
         )}
 
         {/* 2-Column Laptop Grid of Visually Distinct Booking Cards */}

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
 import AccountPage, { AccountPageContent } from '@/app/account/page'
+import { WalletPageContent } from '@/app/wallet/page'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -119,5 +120,59 @@ describe('Profile / Account Page - Screenshot-matched UI', () => {
     expect(html).toContain('Upcoming Journey')
     expect(html).toContain('View All Bookings')
     expect(html).not.toMatch(/reward\s*point/i)
+  })
+
+  it('renders editable Personal information window when settings tab is active', () => {
+    const mockUser = {
+      uid: 'user_settings_1',
+      displayName: 'Chaitanya',
+      email: 'chaitanya@example.com',
+      phoneNumber: '+917972425676',
+    } as any
+
+    const html = renderToString(
+      <AccountPageContent
+        initialUser={mockUser}
+        initialLoadingAuth={false}
+        initialSection="settings"
+      />
+    )
+
+    expect(html).toContain('Personal information')
+    expect(html).toContain('Personal details')
+    expect(html).toContain('Date of birth')
+    expect(html).toContain('Contact details')
+    expect(html).toContain('State of residence')
+    expect(html).toContain('Required for GST tax invoicing')
+    expect(html).toContain('+91 (IND)')
+    expect(html).toContain('Save changes')
+  })
+
+  it('renders dedicated Uday Wallet page with live wallet value and transactions', () => {
+    const mockUser = {
+      uid: 'user_wallet_1',
+      displayName: 'Chaitanya',
+      phoneNumber: '+917972425676',
+    } as any
+
+    const mockWallet = {
+      balancePaise: 42000,
+      availablePaise: 42000,
+      balanceDisplay: '₹420.00',
+      availableDisplay: '₹420.00',
+    }
+
+    const html = renderToString(
+      <WalletPageContent
+        initialUser={mockUser}
+        initialLoadingAuth={false}
+        initialWallet={mockWallet}
+      />
+    )
+
+    expect(html).toContain('Uday Wallet')
+    expect(html).toContain('₹420.00')
+    expect(html).toContain('Available Wallet Value')
+    expect(html).toContain('Wallet Transactions')
   })
 })

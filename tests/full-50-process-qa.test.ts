@@ -43,15 +43,21 @@ describe('50 Full Process QA Test Suite — Uday Travels Complete Verification',
     expect(pageContent).toContain('menuOpen &&')
   })
 
-  it('04. Navigation Routing - Bookings: navigates to /availability', () => {
+  it('04. Navigation Routing - Bookings: navigates to /bookings (My Bookings page)', () => {
     const pageContent = fs.readFileSync(path.join(process.cwd(), 'app/page.tsx'), 'utf-8')
-    expect(pageContent).toMatch(/href="\/availability"[^>]*>[\s\S]*?Bookings/)
+    const drawerContent = fs.readFileSync(path.join(process.cwd(), 'components/navigation/NavDrawer.tsx'), 'utf-8')
+    expect(pageContent).toMatch(/href="\/bookings"[^>]*>[\s\S]*?Bookings/)
+    expect(drawerContent).toContain('href="/bookings"')
+    expect(drawerContent).toContain('label="Bookings"')
   })
 
-  it('05. Navigation Routing - Profile & Wallet: Personal Info and Uday Wallet navigate to /account', () => {
+  it('05. Navigation Routing - Profile & Wallet: Personal Info navigates to /account?tab=settings and Uday Wallet to /wallet', () => {
     const pageContent = fs.readFileSync(path.join(process.cwd(), 'app/page.tsx'), 'utf-8')
-    expect(pageContent).toMatch(/href="\/account"[^>]*>[\s\S]*?Personal information/)
-    expect(pageContent).toMatch(/href="\/account"[^>]*>[\s\S]*?Uday Wallet/)
+    const drawerContent = fs.readFileSync(path.join(process.cwd(), 'components/navigation/NavDrawer.tsx'), 'utf-8')
+    expect(pageContent).toMatch(/href="\/account\?tab=settings"[^>]*>[\s\S]*?Personal information/)
+    expect(pageContent).toMatch(/href="\/wallet"[^>]*>[\s\S]*?Uday Wallet/)
+    expect(drawerContent).toContain('href="/account?tab=settings"')
+    expect(drawerContent).toContain('href="/wallet"')
   })
 
   it('06. Navigation Routing - Redeem Gift Card: navigates to /gift-cards and renders "No Gift Card Found"', () => {

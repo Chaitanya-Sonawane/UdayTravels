@@ -73,6 +73,7 @@ vi.mock('@/lib/firebase/admin', () => ({
 }))
 
 import BookingsPage from '@/app/bookings/page'
+import { EmptyBookingsState } from '@/components/bookings/EmptyBookingsState'
 import { TicketsRepository } from '@/lib/data/tickets.repo'
 
 describe('My Bookings Page & Historical Tickets Repository', () => {
@@ -97,6 +98,14 @@ describe('My Bookings Page & Historical Tickets Repository', () => {
     expect(html).toContain('Search PNR, route, or passenger...')
     expect(html).toContain('Book a seat')
     expect(html).toContain('/availability')
+  })
+
+  it('renders clean no-bookings empty state with luggage illustration and Book now CTA', () => {
+    const html = renderToString(<EmptyBookingsState />)
+    expect(html).toContain('You have no upcoming trips.')
+    expect(html).toContain('Plan your next journey today!')
+    expect(html).toContain('Book now')
+    expect(html).toContain('href="/availability"')
   })
 
   it('lists all user tickets (uid + legacy userId), normalizes cancelled/refunded, sorts newest first, and isolates accounts', async () => {

@@ -30,6 +30,8 @@ export const AccountCreateSchema = z.object({
     .max(120, 'Age must not exceed 120'),
   gender: GenderEnum,
   email: z.string().trim().email('Invalid email address').optional().or(z.literal('')),
+  dob: z.string().trim().max(20).optional().or(z.literal('')),
+  state: z.string().trim().max(60).optional().or(z.literal('')),
   savedPassengers: z.array(SavedPassengerSchema).optional(),
 })
 

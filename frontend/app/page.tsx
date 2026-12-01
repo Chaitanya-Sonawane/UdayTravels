@@ -268,7 +268,7 @@ export default function Page() {
                 {/* 2. Primary Navigation Links */}
                 <div className="space-y-1 pt-2">
                   <Link
-                    href="/availability"
+                    href="/bookings"
                     onClick={() => setMenuOpen(false)}
                     className="px-4 py-3 rounded-2xl flex items-center justify-between bg-white/[0.03] hover:bg-white/[0.08] hover:border-[#F8B018]/30 border border-white/5 text-white/90 font-medium transition-all group cursor-pointer"
                   >
@@ -282,7 +282,7 @@ export default function Page() {
                   </Link>
 
                   <Link
-                    href="/account"
+                    href="/account?tab=settings"
                     onClick={() => setMenuOpen(false)}
                     className="px-4 py-3 rounded-2xl flex items-center justify-between bg-white/[0.03] hover:bg-white/[0.08] hover:border-[#F8B018]/30 border border-white/5 text-white/90 font-medium transition-all group cursor-pointer"
                   >
@@ -296,7 +296,7 @@ export default function Page() {
                   </Link>
 
                   <Link
-                    href="/account"
+                    href="/wallet"
                     onClick={() => setMenuOpen(false)}
                     className="px-4 py-3 rounded-2xl flex items-center justify-between bg-white/[0.03] hover:bg-white/[0.08] hover:border-[#F8B018]/30 border border-white/5 text-white/90 font-medium transition-all group cursor-pointer"
                   >

@@ -222,9 +222,9 @@ export default function NavDrawer({
               My details
             </h3>
 
-            {/* Bookings -> Go to Availability Page */}
+            {/* Bookings -> My Bookings Page */}
             <NavLinkItem
-              href="/availability"
+              href="/bookings"
               icon={List}
               label="Bookings"
               isActive
@@ -232,9 +232,9 @@ export default function NavDrawer({
               onClick={onClose}
             />
 
-            {/* Personal information -> Profile Page */}
+            {/* Personal information -> Editable Personal Information Section */}
             <NavLinkItem
-              href="/account"
+              href="/account?tab=settings"
               icon={UserRound}
               label="Personal information"
               isLight={isLight}
@@ -251,9 +251,9 @@ export default function NavDrawer({
               Payments
             </h3>
 
-            {/* Uday Wallet -> Profile Page */}
+            {/* Uday Wallet -> Dedicated Wallet Page */}
             <NavLinkItem
-              href="/account"
+              href="/wallet"
               icon={Wallet}
               label="Uday Wallet"
               isLight={isLight}

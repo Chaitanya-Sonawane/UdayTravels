@@ -48,6 +48,7 @@ import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { ThemedDropdown } from '@/components/ui/ThemedDropdown'
 import NavDrawer from '@/components/navigation/NavDrawer'
 import { CancelBookingButton } from '@/components/ui/CancelBookingButton'
+import { EmptyBookingsState } from '@/components/bookings/EmptyBookingsState'
 
 function formatDisplayMobile(val: string | null | undefined): string {
   if (!val) return '—'
@@ -130,11 +131,54 @@ function isTicketCancelledStatus(ticket: any): boolean {
   return false
 }
 
+const INDIAN_STATES = [
+  'Maharashtra',
+  'Karnataka',
+  'Gujarat',
+  'Goa',
+  'Delhi',
+  'Telangana',
+  'Tamil Nadu',
+  'Rajasthan',
+  'Madhya Pradesh',
+  'Uttar Pradesh',
+  'West Bengal',
+  'Kerala',
+  'Punjab',
+  'Haryana',
+  'Bihar',
+  'Odisha',
+  'Assam',
+  'Jharkhand',
+  'Chhattisgarh',
+  'Uttarakhand',
+  'Himachal Pradesh',
+]
+
+function deriveAgeFromDob(dob: string): number | null {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null
+  const [y = 0, m = 0, d = 0] = dob.split('-').map(Number)
+  if (!y || !m || !d) return null
+  const birth = new Date(y, m - 1, d)
+  if (Number.isNaN(birth.getTime())) return null
+  const now = new Date()
+  let age = now.getFullYear() - birth.getFullYear()
+  const monthDiff = now.getMonth() - birth.getMonth()
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < birth.getDate())) {
+    age--
+  }
+  return age >= 1 && age <= 120 ? age : null
+}
+
+type AccountSection = 'overview' | 'bookings' | 'wallet' | 'passengers' | 'settings'
+const VALID_SECTIONS: AccountSection[] = ['overview', 'bookings', 'wallet', 'passengers', 'settings']
+
 export function AccountPageContent({
   initialUser = null,
   initialLoadingAuth = true,
   initialWallet = null,
   initialAuthMode,
+  initialSection,
 }: {
   initialUser?: User | null
   initialLoadingAuth?: boolean
@@ -145,11 +189,13 @@ export function AccountPageContent({
     availableDisplay: string
   } | null
   initialAuthMode?: 'register' | 'login'
+  initialSection?: AccountSection
 } = {}) {
   const searchParams = useSearchParams()
   const router = useRouter()
   const redirectUrl = searchParams.get('redirect')
   const modeParam = searchParams.get('mode')
+  const tabParam = searchParams.get('tab') as AccountSection | null
 
   const [currentUser, setCurrentUser] = useState<User | null>(initialUser)
   const [loadingAuth, setLoadingAuth] = useState(initialLoadingAuth)
@@ -165,19 +211,29 @@ export function AccountPageContent({
   const [walletTransactions, setWalletTransactions] = useState<any[]>([])
 
   // Account Dashboard Tabs & Bookings
-  const [activeSection, setActiveSection] = useState<
-    'overview' | 'bookings' | 'wallet' | 'passengers' | 'settings'
-  >('overview')
+  const [activeSection, setActiveSection] = useState<AccountSection>(() => {
+    if (initialSection && VALID_SECTIONS.includes(initialSection)) return initialSection
+    if (tabParam && VALID_SECTIONS.includes(tabParam)) return tabParam
+    return 'overview'
+  })
   const [bookings, setBookings] = useState<any[]>([])
   const [loadingBookings, setLoadingBookings] = useState(false)
 
   // Profile Edit State
-  const [editName, setEditName] = useState('')
+  const [editName, setEditName] = useState(() => initialUser?.displayName || '')
   const [editAge, setEditAge] = useState('')
+  const [editDob, setEditDob] = useState('')
   const [editGender, setEditGender] = useState<'Male' | 'Female'>('Male')
-  const [editEmail, setEditEmail] = useState('')
+  const [editState, setEditState] = useState('')
+  const [editEmail, setEditEmail] = useState(() => initialUser?.email || '')
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileNotice, setProfileNotice] = useState<{ type: 'error' | 'success'; message: string } | null>(null)
+
+  useEffect(() => {
+    if (tabParam && VALID_SECTIONS.includes(tabParam)) {
+      setActiveSection(tabParam)
+    }
+  }, [tabParam])
 
   // Auth Mode: 'register' | 'login'
   const [authMode, setAuthMode] = useState<'register' | 'login'>(() => {
@@ -360,11 +416,13 @@ export function AccountPageContent({
     if (profile) {
       setEditName(profile.name || '')
       setEditAge(profile.age ? String(profile.age) : '')
+      setEditDob(profile.dob || '')
       setEditGender(
         profile.gender?.toLowerCase() === 'female' || profile.gender?.toLowerCase() === 'woman'
           ? 'Female'
           : 'Male'
       )
+      setEditState(profile.state || '')
       setEditEmail(profile.email || '')
     }
   }, [profile])
@@ -374,11 +432,13 @@ export function AccountPageContent({
     if (profile) {
       setEditName(profile.name || '')
       setEditAge(profile.age ? String(profile.age) : '')
+      setEditDob(profile.dob || '')
       setEditGender(
         profile.gender?.toLowerCase() === 'female' || profile.gender?.toLowerCase() === 'woman'
           ? 'Female'
           : 'Male'
       )
+      setEditState(profile.state || '')
       setEditEmail(profile.email || '')
     }
     setActiveSection('settings')
@@ -390,10 +450,10 @@ export function AccountPageContent({
     if (!editName.trim() || editName.trim().length < 2) {
       return setProfileNotice({ type: 'error', message: 'Please enter a valid full name (at least 2 characters).' })
     }
-    const ageNum = parseInt(editAge, 10)
-    if (isNaN(ageNum) || ageNum < 18 || ageNum > 100) {
-      return setProfileNotice({ type: 'error', message: 'Age must be between 18 and 100.' })
-    }
+    const derivedFromDob = deriveAgeFromDob(editDob)
+    const parsedAge = parseInt(editAge, 10)
+    const ageNum =
+      derivedFromDob ?? (!isNaN(parsedAge) && parsedAge >= 1 && parsedAge <= 120 ? parsedAge : profile?.age || 25)
 
     setSavingProfile(true)
     try {
@@ -406,6 +466,8 @@ export function AccountPageContent({
           age: ageNum,
           gender: editGender,
           email: editEmail.trim() || '',
+          dob: editDob || '',
+          state: editState || '',
         }),
       })
       if (!res.ok) {
@@ -419,16 +481,19 @@ export function AccountPageContent({
         age: ageNum,
         gender: editGender,
         email: editEmail.trim() || '',
+        dob: editDob || '',
+        state: editState || '',
         updatedAt: new Date().toISOString(),
       }
       setProfile(updatedProfile)
+      setEditAge(String(ageNum))
       syncAccountToBookingStore(updatedProfile)
       if (typeof window !== 'undefined') {
         try {
           localStorage.setItem('uday_user_profile', JSON.stringify(updatedProfile))
         } catch {}
       }
-      setProfileNotice({ type: 'success', message: 'Your profile details have been updated.' })
+      setProfileNotice({ type: 'success', message: 'Your personal information has been saved.' })
     } catch (err: any) {
       setProfileNotice({ type: 'error', message: err.message || 'Could not update profile.' })
     } finally {
@@ -1551,21 +1616,7 @@ export function AccountPageContent({
                         Loading bookings...
                       </div>
                     ) : bookings.length === 0 ? (
-                      <div className="text-center py-10 px-4 bg-gray-50/70 rounded-xl border border-dashed border-gray-200 space-y-3">
-                        <Ticket size={28} className="mx-auto text-gray-400" />
-                        <div>
-                          <p className="text-sm font-bold text-gray-800 m-0">No bookings yet</p>
-                          <p className="text-xs text-gray-500 mt-1">
-                            Your confirmed and cancelled journeys will appear here.
-                          </p>
-                        </div>
-                        <Link
-                          href="/availability"
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F8B018] text-gray-950 font-bold text-xs"
-                        >
-                          <span>Book a Seat &rarr;</span>
-                        </Link>
-                      </div>
+                      <EmptyBookingsState />
                     ) : (
                       <div className="space-y-3">
                         {bookings.map((b) => {
@@ -1897,112 +1948,199 @@ export function AccountPageContent({
                 )}
 
                 {/* ---------------------------------------------------------- */}
-                {/* TAB 5: PROFILE SETTINGS / EDIT PROFILE                     */}
+                {/* TAB 5: PERSONAL INFORMATION (EDITABLE WINDOW)              */}
                 {/* ---------------------------------------------------------- */}
                 {activeSection === 'settings' && (
-                  <section className="profile-card !p-4 sm:!p-6 bg-white border border-gray-200/90 shadow-sm rounded-2xl space-y-4">
-                    <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                      <div className="flex items-center gap-2">
-                        <Settings size={18} className="text-[#F8B018]" />
-                        <h2 className="text-base font-bold text-gray-900 m-0">
-                          Personal Profile &amp; Settings
-                        </h2>
-                      </div>
-                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                        <Check size={12} /> Verified Profile
-                      </span>
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg sm:text-xl font-black text-gray-950 m-0">
+                        Personal information
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSection('overview')}
+                        className="text-xs font-bold text-gray-600 hover:text-gray-950 px-3 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 transition-colors cursor-pointer"
+                      >
+                        Back to Overview
+                      </button>
                     </div>
 
-                    {profileNotice && (
-                      <ThemedErrorBanner
-                        variant={profileNotice.type === 'success' ? 'success' : 'error'}
-                        message={profileNotice.message}
-                        onDismiss={() => setProfileNotice(null)}
-                        compact
-                      />
-                    )}
+                    <section className="bg-white border border-amber-100/90 shadow-sm rounded-3xl p-5 sm:p-7 space-y-6">
+                      {profileNotice && (
+                        <ThemedErrorBanner
+                          variant={profileNotice.type === 'success' ? 'success' : 'error'}
+                          message={profileNotice.message}
+                          onDismiss={() => setProfileNotice(null)}
+                          compact
+                        />
+                      )}
 
-                    <form onSubmit={handleSaveProfile} className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div className="sm:col-span-2">
-                          <label className="account-label">Full Name</label>
-                          <input
-                            type="text"
-                            value={editName}
-                            onChange={(e) => setEditName(formatTitleCaseWhileTyping(e.target.value))}
-                            onBlur={() => setEditName(formatTitleCaseClean(editName))}
-                            placeholder="As per ID proof"
-                            required
-                          />
+                      <form onSubmit={handleSaveProfile} className="space-y-6">
+                        {/* Personal details block */}
+                        <div className="space-y-4">
+                          <h3 className="text-base sm:text-lg font-extrabold text-gray-950 m-0">
+                            Personal details
+                          </h3>
+
+                          {/* Name Floating Label Box */}
+                          <div className="rounded-2xl border border-gray-800/80 focus-within:border-[#F8B018] focus-within:ring-2 focus-within:ring-[#F8B018]/20 px-4 py-2.5 bg-white transition-all">
+                            <label
+                              htmlFor="personal-info-name"
+                              className="block text-[11px] font-medium text-gray-500 mb-0.5"
+                            >
+                              Name
+                            </label>
+                            <input
+                              id="personal-info-name"
+                              type="text"
+                              value={editName}
+                              onChange={(e) => setEditName(formatTitleCaseWhileTyping(e.target.value))}
+                              onBlur={() => setEditName(formatTitleCaseClean(editName))}
+                              placeholder="Enter your name"
+                              required
+                              className="w-full bg-transparent border-0 outline-none text-sm sm:text-base font-bold text-gray-950 p-0 focus:ring-0"
+                            />
+                          </div>
+
+                          {/* Date of Birth Floating Label Box */}
+                          <div className="rounded-2xl border border-gray-800/80 focus-within:border-[#F8B018] focus-within:ring-2 focus-within:ring-[#F8B018]/20 px-4 py-2.5 bg-white transition-all">
+                            <label
+                              htmlFor="personal-info-dob"
+                              className="block text-[11px] font-medium text-gray-500 mb-0.5"
+                            >
+                              Date of birth
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <input
+                                id="personal-info-dob"
+                                type="date"
+                                value={editDob}
+                                max={todayIST()}
+                                onChange={(e) => setEditDob(e.target.value)}
+                                className="w-full bg-transparent border-0 outline-none text-sm sm:text-base font-bold text-gray-950 p-0 focus:ring-0"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Gender Radio Pills */}
+                          <div className="space-y-2">
+                            <span className="block text-[11px] font-bold text-gray-500">
+                              Gender
+                            </span>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              {(['Male', 'Female'] as const).map((g) => {
+                                const selected = editGender === g
+                                return (
+                                  <button
+                                    key={g}
+                                    type="button"
+                                    onClick={() => setEditGender(g)}
+                                    aria-pressed={selected}
+                                    className={`w-full rounded-2xl px-4 py-3 flex items-center justify-between text-sm font-semibold transition-all cursor-pointer ${
+                                      selected
+                                        ? 'border border-gray-900 bg-white text-gray-950 shadow-2xs'
+                                        : 'border border-amber-100 bg-amber-50/20 text-gray-700 hover:border-amber-200 hover:bg-white'
+                                    }`}
+                                  >
+                                    <span>{g}</span>
+                                    <span
+                                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${
+                                        selected ? 'border-[#F59E0B]' : 'border-gray-400'
+                                      }`}
+                                    >
+                                      {selected && (
+                                        <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" />
+                                      )}
+                                    </span>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
                         </div>
 
-                        <div>
-                          <label className="account-label">Age</label>
-                          <input
-                            type="number"
-                            min={18}
-                            max={100}
-                            value={editAge}
-                            onChange={(e) => setEditAge(e.target.value)}
-                            required
-                          />
+                        <hr className="border-amber-100/80" />
+
+                        {/* Contact details block */}
+                        <div className="space-y-3.5">
+                          <h3 className="text-base sm:text-lg font-extrabold text-gray-950 m-0">
+                            Contact details
+                          </h3>
+
+                          <div>
+                            <div className="rounded-2xl border border-gray-800/80 focus-within:border-[#F8B018] focus-within:ring-2 focus-within:ring-[#F8B018]/20 px-4 py-2.5 bg-white transition-all relative">
+                              <label
+                                htmlFor="personal-info-state"
+                                className="block text-[11px] font-medium text-gray-500 mb-0.5"
+                              >
+                                State of residence
+                              </label>
+                              <select
+                                id="personal-info-state"
+                                value={editState}
+                                onChange={(e) => setEditState(e.target.value)}
+                                className="w-full bg-transparent border-0 outline-none text-sm sm:text-base font-bold text-gray-950 p-0 focus:ring-0 cursor-pointer"
+                              >
+                                <option value="">Select state</option>
+                                {INDIAN_STATES.map((st) => (
+                                  <option key={st} value={st}>
+                                    {st}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <p className="text-xs text-gray-500 mt-1.5 mb-0 pl-1">
+                              Required for GST tax invoicing
+                            </p>
+                          </div>
+
+                          {/* Warm Cream Mobile Card */}
+                          <div className="rounded-2xl bg-[#F5EFE2] px-4 py-3 grid grid-cols-[auto_1fr] gap-5 items-center">
+                            <div>
+                              <span className="block text-[11px] font-medium text-gray-500">
+                                Country code
+                              </span>
+                              <span className="text-sm font-bold text-gray-900">+91 (IND)</span>
+                            </div>
+                            <div>
+                              <span className="block text-[11px] font-medium text-gray-500">
+                                Mobile number
+                              </span>
+                              <span className="text-sm font-bold text-gray-900 font-mono">
+                                {displayMobile || 'Not linked'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Warm Cream Email Card */}
+                          <div className="rounded-2xl bg-[#F5EFE2] px-4 py-3">
+                            <label
+                              htmlFor="personal-info-email"
+                              className="block text-[11px] font-medium text-gray-500 mb-0.5"
+                            >
+                              Email
+                            </label>
+                            <input
+                              id="personal-info-email"
+                              type="email"
+                              value={editEmail}
+                              onChange={(e) => setEditEmail(e.target.value)}
+                              placeholder="you@example.com"
+                              className="w-full bg-transparent border-0 outline-none text-sm font-bold text-gray-900 placeholder:text-gray-400 p-0 focus:ring-0"
+                            />
+                          </div>
                         </div>
 
-                        <div>
-                          <label className="account-label">Gender</label>
-                          <ThemedDropdown
-                            id="editProfileGender"
-                            value={editGender}
-                            onChange={(val) => setEditGender(val as 'Male' | 'Female')}
-                            placeholder="Select"
-                            required
-                            icon={null}
-                            options={[
-                              { value: 'Male', label: 'Male' },
-                              { value: 'Female', label: 'Female' },
-                            ]}
-                          />
-                        </div>
-
-                        <div>
-                          <label className="account-label">Registered Mobile</label>
-                          <input
-                            type="text"
-                            value={displayMobile}
-                            disabled
-                            className="bg-gray-100 text-gray-500 cursor-not-allowed"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="account-label">Email Address</label>
-                          <input
-                            type="email"
-                            value={editEmail}
-                            onChange={(e) => setEditEmail(e.target.value)}
-                            placeholder="you@example.com"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3 pt-2">
                         <button
                           type="submit"
                           disabled={savingProfile}
-                          className="account-primary text-xs sm:text-sm py-2.5 px-6 !w-auto cursor-pointer"
+                          className="w-full h-12 rounded-full bg-[#F8B018] hover:bg-[#e5a212] text-gray-950 font-extrabold text-sm sm:text-base shadow-sm transition-all cursor-pointer disabled:opacity-60"
                         >
-                          {savingProfile ? 'Saving Changes...' : 'Save Changes'}
+                          {savingProfile ? 'Saving changes...' : 'Save changes'}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveSection('overview')}
-                          className="px-4 py-2.5 text-xs sm:text-sm font-semibold text-gray-600 hover:bg-gray-100 rounded-xl border border-gray-300 transition-colors cursor-pointer"
-                        >
-                          Back to Overview
-                        </button>
-                      </div>
-                    </form>
-                  </section>
+                      </form>
+                    </section>
+                  </div>
                 )}
               </div>
             </div>
