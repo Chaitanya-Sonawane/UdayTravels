@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useRef, useState } from 'react'
-import { Bus, ShieldCheck, HeartHandshake } from 'lucide-react'
+import { Bus, ShieldCheck, HeartHandshake, Navigation, UserCheck } from 'lucide-react'
 
 interface FeatureCardItem {
   id: string
@@ -43,6 +43,26 @@ const FEATURE_CARDS: FeatureCardItem[] = [
     image: '/images/features/in-bus-comfort.jpg',
     link: '/availability',
     icon: ShieldCheck,
+  },
+  {
+    id: 'gps-tracking',
+    badge: 'Live GPS Tracking',
+    title: 'Real-Time Journey Tracking',
+    description:
+      'Stay updated on every kilometer along the NH60 corridor. Track your live coach location, upcoming pickup stops, and accurate arrival ETAs right from your phone.',
+    image: '/images/features/gps-tracking.jpg',
+    link: '/track',
+    icon: Navigation,
+  },
+  {
+    id: 'women-safe',
+    badge: 'Safe Seating',
+    title: 'Women-Safe & Family Seating',
+    description:
+      'Travel with complete peace of mind. Our smart reservation engine protects adjacent seats for solo women passengers and ensures families sit comfortably together.',
+    image: '/images/features/women-safe-seating.jpg',
+    link: '/availability',
+    icon: UserCheck,
   },
 ]
 
@@ -95,11 +115,11 @@ export default function PremiumTravelExperienceSection() {
           </h2>
         </div>
 
-        {/* 3 CARDS IN HORIZONTAL PATTERN ACROSS ALL SCREENS (SWIPEABLE HORIZONTAL ROW ON MOBILE, 3-COLUMN GRID ON DESKTOP) */}
+        {/* 5 CARDS IN BALANCED PATTERN (SWIPEABLE HORIZONTAL ROW ON MOBILE, CENTERED 3+2 FLOW ON DESKTOP) */}
         <div
           ref={scrollContainerRef}
           onScroll={handleScroll}
-          className="flex md:grid md:grid-cols-3 gap-5 sm:gap-6 lg:gap-8 overflow-x-auto md:overflow-visible pb-4 md:pb-0 snap-x snap-mandatory scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0"
+          className="flex md:flex-wrap md:justify-center gap-5 sm:gap-6 lg:gap-8 overflow-x-auto md:overflow-visible pb-4 md:pb-0 snap-x snap-mandatory scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {FEATURE_CARDS.map((card) => {
@@ -109,7 +129,7 @@ export default function PremiumTravelExperienceSection() {
               <div
                 key={card.id}
                 data-card-item
-                className="w-[84vw] max-w-[340px] flex-shrink-0 snap-center md:w-auto md:max-w-none md:flex-shrink group bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-stone-200/90 shadow-[0_6px_24px_-6px_rgba(0,0,0,0.07)] hover:shadow-[0_20px_40px_-12px_rgba(248,176,24,0.25)] hover:border-[#F8B018] hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-start"
+                className="w-[84vw] max-w-[340px] flex-shrink-0 snap-center md:w-[calc((100%-3.1rem)/3)] lg:w-[calc((100%-4.1rem)/3)] md:max-w-none md:flex-shrink-0 group bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-stone-200/90 shadow-[0_6px_24px_-6px_rgba(0,0,0,0.07)] hover:shadow-[0_20px_40px_-12px_rgba(248,176,24,0.25)] hover:border-[#F8B018] hover:-translate-y-1.5 transition-all duration-300 ease-out flex flex-col justify-start"
               >
                 {/* TOP 16:9 HORIZONTAL PHOTO WITH BRAND GOLD BADGE */}
                 <div className="relative rounded-xl sm:rounded-2xl overflow-hidden aspect-[16/10] sm:aspect-[16/9] bg-stone-100 shadow-xs mb-4 sm:mb-5">
