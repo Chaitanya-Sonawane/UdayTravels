@@ -19,7 +19,6 @@ import {
   X,
   MapPin,
   Calendar,
-  Navigation,
   Users,
   Menu,
 } from 'lucide-react'
@@ -584,22 +583,6 @@ export default function BookingsPage() {
                             <CheckCircle2 size={13} className="text-emerald-600 stroke-[2.5]" /> CONFIRMED
                           </span>
                         )}
-
-                        <span
-                          className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${
-                            lifecycle === 'UPCOMING'
-                              ? 'bg-amber-100 text-amber-900'
-                              : lifecycle === 'COMPLETED'
-                              ? 'bg-slate-100 text-slate-600'
-                              : 'bg-rose-50 text-rose-700'
-                          }`}
-                        >
-                          {lifecycle === 'UPCOMING'
-                            ? 'Upcoming Trip'
-                            : lifecycle === 'COMPLETED'
-                            ? 'Past Journey'
-                            : 'Refunded / Void'}
-                        </span>
                       </div>
 
                       <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg">
@@ -740,17 +723,6 @@ export default function BookingsPage() {
                       <Download size={14} className="text-amber-600 shrink-0" />
                       <span>PDF</span>
                     </a>
-
-                    {lifecycle === 'UPCOMING' && t.tripId && (
-                      <Link
-                        href={`/track?tripId=${encodeURIComponent(t.tripId)}&ticketNo=${encodeURIComponent(t.ticketNo)}`}
-                        className="min-h-[42px] px-3.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
-                        title="Live GPS Bus Tracking"
-                      >
-                        <Navigation size={13} />
-                        <span>Track</span>
-                      </Link>
-                    )}
 
                     {canCancelTicket && (
                       <button
