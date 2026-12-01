@@ -408,7 +408,7 @@ export default function TicketPage() {
         </div>
       </header>
 
-      <div className="ticket-shell w-full max-w-2xl lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-12">
+      <div className="ticket-shell w-full max-w-xl sm:max-w-2xl lg:max-w-6xl xl:max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-12">
         {/* Centered Confirmation Hero matching target design */}
         <div className="text-center mb-7 space-y-3">
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
@@ -669,20 +669,20 @@ export default function TicketPage() {
             </div>
 
             {/* 4 Primary Action Buttons below Boarding Pass */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-1">
               <a
                 href={`/api/tickets/${ticket.ticketNo}/pdf`}
                 download={`UdayTravels-${ticket.ticketNo}.pdf`}
-                className="min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white border border-gray-200 hover:border-amber-400 hover:bg-amber-50/40 text-gray-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer text-center"
+                className="w-full h-12 px-3 rounded-xl bg-white border border-slate-200/90 hover:border-amber-400 hover:bg-amber-50/40 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
-                <Download size={15} className="text-gray-700 shrink-0" />
+                <Download size={15} className="text-slate-700 shrink-0" />
                 <span>Download Ticket (PDF)</span>
               </a>
 
               <button
                 type="button"
                 onClick={handleShareWhatsApp}
-                className="min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white border border-gray-200 hover:border-emerald-300 hover:bg-emerald-50/40 text-gray-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                className="w-full h-12 px-3 rounded-xl bg-white border border-slate-200/90 hover:border-emerald-400 hover:bg-emerald-50/40 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
                 <MessageCircle size={15} className="text-emerald-600 shrink-0" />
                 <span>Share on WhatsApp</span>
@@ -691,26 +691,26 @@ export default function TicketPage() {
               <button
                 type="button"
                 onClick={handleAddToCalendar}
-                className="min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white border border-gray-200 hover:border-amber-400 hover:bg-amber-50/40 text-gray-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer"
+                className="w-full h-12 px-3 rounded-xl bg-white border border-slate-200/90 hover:border-amber-400 hover:bg-amber-50/40 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
-                <CalendarPlus size={15} className="text-gray-700 shrink-0" />
+                <CalendarPlus size={15} className="text-slate-700 shrink-0" />
                 <span>Add to Calendar</span>
               </button>
 
               <Link
                 href={`/availability?from=${encodeURIComponent(toCity)}&to=${encodeURIComponent(fromCity)}`}
-                className="min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-[#F8B018] hover:bg-[#e5a010] border border-[#F59E0B] text-[#0B0F19] font-black text-xs flex items-center justify-center gap-2 shadow-xs shadow-amber-500/20 transition-all cursor-pointer"
+                className="w-full h-12 px-3 rounded-xl bg-[#F8B018] hover:bg-[#e5a010] border border-[#F59E0B] text-[#0B0F19] font-extrabold text-xs flex items-center justify-center gap-2 shadow-sm shadow-amber-500/20 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
                 <ArrowLeftRight size={15} className="text-[#0B0F19] shrink-0" />
                 <span>Book Return Trip</span>
               </Link>
             </div>
 
-            {/* 4 Secondary Action Buttons aligned cleanly across full card width */}
-            <div className={`grid gap-3 ${!isCancelled ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}>
+            {/* 4 Secondary Action Buttons aligned cleanly across all viewports */}
+            <div className={`grid gap-3 ${!isCancelled ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4' : 'grid-cols-1 sm:grid-cols-2'}`}>
               <Link
                 href="/account"
-                className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer text-center"
+                className="w-full h-12 px-3 rounded-xl bg-amber-50/90 hover:bg-amber-100 border border-amber-300/90 text-amber-950 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
                 <Wallet size={15} className="text-[#B45309] shrink-0" />
                 <span>Go to Wallet</span>
@@ -719,7 +719,7 @@ export default function TicketPage() {
               {!isCancelled ? (
                 <Link
                   href={`/track${ticket.tripId ? `?tripId=${encodeURIComponent(ticket.tripId)}` : ''}`}
-                  className="track-button w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer text-center"
+                  className="track-button w-full h-12 px-3 rounded-xl bg-emerald-50/90 hover:bg-emerald-100 border border-emerald-300/90 text-emerald-950 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
                 >
                   <Navigation size={15} className="text-emerald-700 shrink-0" />
                   <span>Track Bus Live</span>
@@ -730,7 +730,7 @@ export default function TicketPage() {
 
               <Link
                 href="/bookings"
-                className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl bg-white hover:bg-gray-50 border border-gray-200 hover:border-amber-400 text-gray-900 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer text-center"
+                className="w-full h-12 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 hover:border-slate-300 text-slate-900 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
                 <TicketIcon size={15} className="text-amber-600 shrink-0" />
                 <span>View all bookings</span>
@@ -740,7 +740,7 @@ export default function TicketPage() {
                 <button
                   type="button"
                   onClick={() => setCancelModal(true)}
-                  className="w-full min-h-[46px] px-3.5 py-2.5 rounded-2xl border border-rose-200 bg-rose-50 hover:bg-rose-100 hover:border-rose-300 text-rose-700 font-extrabold text-xs flex items-center justify-center gap-2 shadow-xs transition-all cursor-pointer text-center"
+                  className="w-full h-12 px-3 rounded-xl border border-rose-200 bg-rose-50/85 hover:bg-rose-100 hover:border-rose-300 text-rose-700 font-bold text-xs flex items-center justify-center gap-2 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
                 >
                   <XCircle size={15} className="text-rose-600 shrink-0" />
                   <span>Cancel booking</span>
