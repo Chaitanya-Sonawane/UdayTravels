@@ -21,9 +21,13 @@ describe('Profile / Account Page - Screenshot-matched UI', () => {
     expect(htmlLogin).toContain('aria-label="Open menu"')
 
     // User requirement: put the navigation header on top of CREATE YOUR ACCOUNT
-    const htmlRegister = renderToString(<AccountPageContent initialAuthMode="register" />)
+    const htmlRegister = renderToString(
+      <AccountPageContent initialAuthMode="register" initialLoadingAuth={false} />
+    )
     expect(htmlRegister).toContain('availability-header')
     expect(htmlRegister).toContain('aria-label="Open menu"')
+    expect(htmlRegister).toContain('/images/account-hero-illustration.png')
+    expect(htmlRegister).not.toContain('Instant Wallet Refunds:')
   })
 
   it('renders the hero section with bold typography', () => {

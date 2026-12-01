@@ -2208,35 +2208,15 @@ export function AccountPageContent({
 
         {/* LOGGED OUT: TABBED LOGIN / CREATE ACCOUNT FORM */}
         {!loadingAuth && !currentUser && (
-          <div className="w-full max-w-[460px] md:max-w-5xl mx-auto md:grid md:grid-cols-12 md:gap-8 items-start">
-            {/* Left side on laptop: Uday Travels Benefits Card */}
-            <div className="hidden md:block md:col-span-5 space-y-4 pt-1">
-              <div className="bg-gradient-to-br from-amber-500/10 via-amber-100/30 to-purple-900/10 border border-amber-200/80 rounded-2xl p-6 shadow-xs space-y-4">
-                <div className="flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-xl bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center text-xs">UT</span>
-                  <span className="text-xs font-black uppercase tracking-wider text-gray-900">Uday Travels Account</span>
-                </div>
-                <h3 className="text-xl font-black text-gray-900 leading-snug">
-                  Fast, seamless bus booking between Ahilyanagar & Pune
-                </h3>
-                <ul className="space-y-3.5 text-xs text-gray-700">
-                  <li className="flex items-start gap-2.5">
-                    <Check size={16} className="text-amber-600 shrink-0 mt-0.5" />
-                    <span><strong>Instant Wallet Refunds:</strong> 100% money back to your Uday Travels Wallet on cancellations.</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Check size={16} className="text-amber-600 shrink-0 mt-0.5" />
-                    <span><strong>1-Click Saved Travellers:</strong> Save family & friends to autofill passenger details instantly.</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Check size={16} className="text-amber-600 shrink-0 mt-0.5" />
-                    <span><strong>Live WhatsApp & SMS Tickets:</strong> Digital QR tickets sent directly to your phone.</span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <Check size={16} className="text-amber-600 shrink-0 mt-0.5" />
-                    <span><strong>Verified Safety:</strong> Guaranteed gender-safe neighbour seating for female passengers.</span>
-                  </li>
-                </ul>
+          <div className="w-full max-w-[460px] md:max-w-5xl mx-auto md:grid md:grid-cols-12 md:gap-8 items-center">
+            {/* Left side on laptop: Account Illustration */}
+            <div className="hidden md:block md:col-span-5 md:sticky md:top-24">
+              <div className="bg-white border border-amber-100/90 rounded-3xl p-4 shadow-sm overflow-hidden">
+                <img
+                  src="/images/account-hero-illustration.png"
+                  alt="Uday Travels Account Features"
+                  className="w-full h-auto rounded-2xl object-contain"
+                />
               </div>
             </div>
 
