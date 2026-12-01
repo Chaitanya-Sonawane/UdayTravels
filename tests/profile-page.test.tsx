@@ -27,6 +27,7 @@ describe('Profile / Account Page - Screenshot-matched UI', () => {
     expect(htmlRegister).toContain('availability-header')
     expect(htmlRegister).toContain('aria-label="Open menu"')
     expect(htmlRegister).toContain('/images/account-hero-illustration.png')
+    expect(htmlRegister).toContain('mix-blend-multiply')
     expect(htmlRegister).not.toContain('Instant Wallet Refunds:')
   })
 

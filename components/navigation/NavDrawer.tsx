@@ -367,7 +367,8 @@ export default function NavDrawer({
               onClick={handleLogoutClick}
               disabled={loggingOut}
               data-testid="nav-logout-button"
-              className="w-full h-11 flex items-center justify-center gap-2 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 active:scale-[0.99] border border-red-600 shadow-sm shadow-red-600/20 transition-all cursor-pointer disabled:opacity-60"
+              style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+              className="w-full h-11 flex items-center justify-center gap-2 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 active:scale-[0.98] border border-red-700/80 shadow-md shadow-red-600/25 transition-all cursor-pointer disabled:opacity-60"
             >
               <LogOut size={16} />
               <span>{loggingOut ? 'Logging out...' : 'Logout'}</span>

@@ -384,7 +384,8 @@ export async function signInUser(
 export async function signOutUser(): Promise<void> {
   invalidateProfileCache()
 
-  if (typeof window !== 'undefined') {
+  const clearLocalAuthData = () => {
+    if (typeof window === 'undefined') return
     try {
       const explicitKeys = [
         'uday_auth_token',
@@ -412,7 +413,8 @@ export async function signOutUser(): Promise<void> {
           (key.startsWith('uday_ticket_') ||
             key.startsWith('uday_route_') ||
             key.startsWith('uday_cancelled_') ||
-            key.startsWith('firebase:authUser:'))
+            key.startsWith('firebase:authUser:') ||
+            key.startsWith('firebase:persistence:'))
         ) {
           localStorage.removeItem(key)
         }
@@ -424,17 +426,27 @@ export async function signOutUser(): Promise<void> {
       document.cookie = 'uday_account_created=; path=/; max-age=0; SameSite=Lax'
       useBookingStore.getState().clear()
       syncAccountToBookingStore(null)
-      window.dispatchEvent(new CustomEvent('uday_auth_changed', { detail: null }))
     } catch {}
   }
 
+  clearLocalAuthData()
+
+  // Sign out Firebase Auth before emitting uday_auth_changed so auth.currentUser is null for listeners
   try {
     const auth = getClientAuth()
     await Promise.race([
       signOut(auth),
-      new Promise<void>((resolve) => setTimeout(resolve, 600)),
+      new Promise<void>((resolve) => setTimeout(resolve, 2000)),
     ])
   } catch {}
+
+  clearLocalAuthData()
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('uday_auth_changed', { detail: null }))
+    } catch {}
+  }
 }
 
 export function subscribeToAuth(callback: (user: User | null) => void): () => void {

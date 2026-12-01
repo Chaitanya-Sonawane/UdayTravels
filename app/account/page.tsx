@@ -996,7 +996,7 @@ export function AccountPageContent({
               </div>
             )}
 
-            {/* Mobile Section Switcher Pills */}
+            {/* Mobile Section Switcher Pills + Red Logout Button */}
             <div className="flex md:hidden items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
               {[
                 { id: 'overview', label: 'Account Overview', icon: UserRound },
@@ -1023,6 +1023,15 @@ export function AccountPageContent({
                   </button>
                 )
               })}
+              <button
+                type="button"
+                onClick={handleLogout}
+                style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer shrink-0 font-bold text-white bg-red-600 hover:bg-red-700 shadow-xs"
+              >
+                <LogOut size={14} />
+                <span>Logout</span>
+              </button>
             </div>
 
             {/* 2-Column Responsive Dashboard Layout Matching Screenshot (Sidebar Left, Content Stack Right) */}
@@ -1100,7 +1109,8 @@ export function AccountPageContent({
                       type="button"
                       onClick={handleLogout}
                       data-testid="account-logout-button"
-                      className="w-full h-11 flex items-center justify-center gap-2 px-4 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 active:scale-[0.99] shadow-sm shadow-red-600/20 transition-all cursor-pointer"
+                      style={{ backgroundColor: '#DC2626', color: '#FFFFFF' }}
+                      className="w-full h-11 flex items-center justify-center gap-2 px-4 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 active:scale-[0.98] shadow-md shadow-red-600/20 border border-red-700/80 transition-all cursor-pointer"
                     >
                       <LogOut size={16} />
                       <span>Logout</span>
@@ -1142,7 +1152,7 @@ export function AccountPageContent({
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-center">
+                        <div className="flex items-center gap-2.5 self-start sm:self-center">
                           <button
                             type="button"
                             onClick={openProfileSettings}
@@ -1150,14 +1160,6 @@ export function AccountPageContent({
                           >
                             <Pencil size={14} className="text-gray-600" />
                             <span>Edit Profile</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleLogout}
-                            className="md:hidden inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
-                          >
-                            <LogOut size={14} />
-                            <span>Logout</span>
                           </button>
                         </div>
                       </div>
@@ -2209,15 +2211,13 @@ export function AccountPageContent({
         {/* LOGGED OUT: TABBED LOGIN / CREATE ACCOUNT FORM */}
         {!loadingAuth && !currentUser && (
           <div className="w-full max-w-[460px] md:max-w-5xl mx-auto md:grid md:grid-cols-12 md:gap-8 items-center">
-            {/* Left side on laptop: Account Illustration */}
-            <div className="hidden md:block md:col-span-5 md:sticky md:top-24">
-              <div className="bg-white border border-amber-100/90 rounded-3xl p-4 shadow-sm overflow-hidden">
-                <img
-                  src="/images/account-hero-illustration.png"
-                  alt="Uday Travels Account Features"
-                  className="w-full h-auto rounded-2xl object-contain"
-                />
-              </div>
+            {/* Left side on laptop: Account Illustration seamlessly merged into background */}
+            <div className="hidden md:flex md:col-span-5 md:sticky md:top-24 items-center justify-center">
+              <img
+                src="/images/account-hero-illustration.png"
+                alt="Uday Travels Account Features"
+                className="w-full max-w-[440px] h-auto object-contain mix-blend-multiply select-none pointer-events-none [mask-image:radial-gradient(ellipse_96%_94%_at_50%_50%,black_80%,transparent_100%)]"
+              />
             </div>
 
             {/* Right side (Mobile: 100%, Laptop: 7 cols): Mode Tabs + Auth Form */}
