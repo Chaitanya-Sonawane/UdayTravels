@@ -57,6 +57,24 @@ export class WalletsRepository {
     }
   }
 
+  static async getLedger(uid: string, limitCount = 20): Promise<LedgerEntry[]> {
+    try {
+      firestoreMeter.recordRead('wallets_ledger', uid)
+      const db = getAdminDb()
+      const snap = await db
+        .collection('wallets')
+        .doc(uid)
+        .collection('ledger')
+        .orderBy('createdAt', 'desc')
+        .limit(limitCount)
+        .get()
+      if (snap.empty) return []
+      return snap.docs.map((doc) => doc.data() as LedgerEntry)
+    } catch {
+      return []
+    }
+  }
+
   static async getWalletDocInTx(
     t: FirebaseFirestore.Transaction,
     uid: string

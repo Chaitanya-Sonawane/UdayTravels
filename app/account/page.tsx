@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, Suspense } from 'react'
+import { useEffect, useMemo, useState, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
@@ -22,7 +22,14 @@ import {
   Wallet,
   RefreshCw,
   BusFront,
+  Calendar,
+  Clock,
+  Pencil,
+  Settings,
+  Armchair,
+  XCircle,
 } from 'lucide-react'
+import { todayIST } from '@/lib/time/ist'
 import {
   subscribeToAuth,
   signUpUser,
@@ -47,6 +54,78 @@ function formatDisplayMobile(val: string | null | undefined): string {
     return `+91 ${digits.slice(-10)}`
   }
   return val
+}
+
+function getUserInitials(name?: string | null): string {
+  if (!name || !name.trim()) return 'U'
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length >= 2) {
+    return `${parts[0]!.charAt(0)}${parts[parts.length - 1]!.charAt(0)}`.toUpperCase()
+  }
+  return parts[0]!.charAt(0).toUpperCase()
+}
+
+function formatAccountJourneyDate(dateStr?: string): string {
+  if (!dateStr) return '—'
+  try {
+    return new Date(`${dateStr}T12:00:00+05:30`).toLocaleDateString('en-IN', {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
+  } catch {
+    return dateStr
+  }
+}
+
+function format12hClock(timeStr?: string): string {
+  if (!timeStr) return '05:30 AM'
+  const trimmed = timeStr.trim()
+  if (/AM|PM/i.test(trimmed)) return trimmed.toUpperCase()
+  const parts = trimmed.split(':')
+  let hh = parseInt(parts[0] ?? '5', 10)
+  const mm = (parts[1] || '30').slice(0, 2).padStart(2, '0')
+  if (isNaN(hh)) return trimmed
+  const period = hh >= 12 ? 'PM' : 'AM'
+  hh = hh % 12 || 12
+  return `${String(hh).padStart(2, '0')}:${mm} ${period}`
+}
+
+function computeArrivalClock(depStr?: string, durationMin = 195): string {
+  if (!depStr) return '08:45 AM'
+  const clean = depStr.trim()
+  let hh = 5
+  let mm = 30
+  if (/AM|PM/i.test(clean)) {
+    const m = clean.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i)
+    if (m) {
+      hh = parseInt(m[1]!, 10)
+      mm = parseInt(m[2]!, 10)
+      if (m[3]!.toUpperCase() === 'PM' && hh !== 12) hh += 12
+      if (m[3]!.toUpperCase() === 'AM' && hh === 12) hh = 0
+    }
+  } else {
+    const parts = clean.split(':')
+    hh = parseInt(parts[0] ?? '5', 10) || 0
+    mm = parseInt(parts[1] ?? '30', 10) || 0
+  }
+  const total = hh * 60 + mm + durationMin
+  const arrH = Math.floor(total / 60) % 24
+  const arrM = total % 60
+  return format12hClock(`${String(arrH).padStart(2, '0')}:${String(arrM).padStart(2, '0')}`)
+}
+
+function isTicketCancelledStatus(ticket: any): boolean {
+  const s = String(ticket?.status || '').toUpperCase()
+  if (s === 'CANCELLED' || s === 'CANCELED') return true
+  if (Array.isArray(ticket?.passengers) && ticket.passengers.length > 0) {
+    const active = ticket.passengers.filter(
+      (p: any) => String(p?.status || '').toUpperCase() !== 'CANCELLED'
+    )
+    if (active.length === 0) return true
+  }
+  return false
 }
 
 export function AccountPageContent({
@@ -81,6 +160,22 @@ export function AccountPageContent({
     availableDisplay: string
   } | null>(initialWallet)
   const [loadingWallet, setLoadingWallet] = useState(false)
+  const [walletTransactions, setWalletTransactions] = useState<any[]>([])
+
+  // Account Dashboard Tabs & Bookings
+  const [activeSection, setActiveSection] = useState<
+    'overview' | 'bookings' | 'wallet' | 'passengers' | 'settings'
+  >('overview')
+  const [bookings, setBookings] = useState<any[]>([])
+  const [loadingBookings, setLoadingBookings] = useState(false)
+
+  // Profile Edit State
+  const [editName, setEditName] = useState('')
+  const [editAge, setEditAge] = useState('')
+  const [editGender, setEditGender] = useState<'Male' | 'Female'>('Male')
+  const [editEmail, setEditEmail] = useState('')
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [profileNotice, setProfileNotice] = useState<{ type: 'error' | 'success'; message: string } | null>(null)
 
   // Auth Mode: 'register' | 'login'
   const [authMode, setAuthMode] = useState<'register' | 'login'>(() => {
@@ -192,6 +287,9 @@ export function AccountPageContent({
           balanceDisplay: data.balanceDisplay || '₹0.00',
           availableDisplay: data.availableDisplay || '₹0.00',
         })
+        if (Array.isArray(data.transactions)) {
+          setWalletTransactions(data.transactions)
+        }
       } else {
         setWallet({
           balancePaise: 0,
@@ -210,6 +308,129 @@ export function AccountPageContent({
       })
     } finally {
       setLoadingWallet(false)
+    }
+  }
+
+  const fetchUserBookings = async (uid?: string) => {
+    setLoadingBookings(true)
+    let fetched: any[] = []
+    try {
+      const headers = await getApiAuthHeaders()
+      const res = await fetch('/api/bookings', { headers })
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data.tickets)) {
+          fetched = data.tickets
+        }
+      }
+    } catch {
+      // Safe catch for bookings fetch
+    }
+
+    if (typeof window !== 'undefined' && uid) {
+      try {
+        const localRaw = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
+        if (Array.isArray(localRaw)) {
+          for (const localT of localRaw) {
+            const ownerUid = localT?.uid || localT?.userId
+            if (
+              ownerUid === uid &&
+              localT?.ticketNo &&
+              !fetched.some((ft) => ft.ticketNo === localT.ticketNo)
+            ) {
+              fetched.push(localT)
+            }
+          }
+        }
+      } catch {}
+    }
+
+    const reconciled = fetched
+      .map((item) => (isTicketCancelledStatus(item) ? { ...item, status: 'CANCELLED' } : item))
+      .sort((a, b) => String(b.travelDate || '').localeCompare(String(a.travelDate || '')))
+
+    setBookings(reconciled)
+    setLoadingBookings(false)
+  }
+
+  // Sync profile edit fields whenever profile updates
+  useEffect(() => {
+    if (profile) {
+      setEditName(profile.name || '')
+      setEditAge(profile.age ? String(profile.age) : '')
+      setEditGender(
+        profile.gender?.toLowerCase() === 'female' || profile.gender?.toLowerCase() === 'woman'
+          ? 'Female'
+          : 'Male'
+      )
+      setEditEmail(profile.email || '')
+    }
+  }, [profile])
+
+  const openProfileSettings = () => {
+    setProfileNotice(null)
+    if (profile) {
+      setEditName(profile.name || '')
+      setEditAge(profile.age ? String(profile.age) : '')
+      setEditGender(
+        profile.gender?.toLowerCase() === 'female' || profile.gender?.toLowerCase() === 'woman'
+          ? 'Female'
+          : 'Male'
+      )
+      setEditEmail(profile.email || '')
+    }
+    setActiveSection('settings')
+  }
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setProfileNotice(null)
+    if (!editName.trim() || editName.trim().length < 2) {
+      return setProfileNotice({ type: 'error', message: 'Please enter a valid full name (at least 2 characters).' })
+    }
+    const ageNum = parseInt(editAge, 10)
+    if (isNaN(ageNum) || ageNum < 18 || ageNum > 100) {
+      return setProfileNotice({ type: 'error', message: 'Age must be between 18 and 100.' })
+    }
+
+    setSavingProfile(true)
+    try {
+      const headers = await getApiAuthHeaders()
+      const res = await fetch('/api/account', {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({
+          name: editName.trim(),
+          age: ageNum,
+          gender: editGender,
+          email: editEmail.trim() || '',
+        }),
+      })
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null)
+        throw new Error(errJson?.error?.message || 'Failed to update profile')
+      }
+
+      const updatedProfile: UserProfile = {
+        ...(profile as UserProfile),
+        name: editName.trim(),
+        age: ageNum,
+        gender: editGender,
+        email: editEmail.trim() || '',
+        updatedAt: new Date().toISOString(),
+      }
+      setProfile(updatedProfile)
+      syncAccountToBookingStore(updatedProfile)
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('uday_user_profile', JSON.stringify(updatedProfile))
+        } catch {}
+      }
+      setProfileNotice({ type: 'success', message: 'Your profile details have been updated.' })
+    } catch (err: any) {
+      setProfileNotice({ type: 'error', message: err.message || 'Could not update profile.' })
+    } finally {
+      setSavingProfile(false)
     }
   }
 
@@ -254,13 +475,15 @@ export function AccountPageContent({
         } catch {
           // Safe catch for profile fetch
         }
-        await fetchWallet()
+        await Promise.all([fetchWallet(), fetchUserBookings(user.uid)])
       } else {
         lastHandledUid = null
         setCurrentUser(null)
         setProfile(null)
         setSavedPassengers([])
         setWallet(null)
+        setWalletTransactions([])
+        setBookings([])
       }
       setLoadingAuth(false)
     })
@@ -368,7 +591,9 @@ export function AccountPageContent({
       setProfile(createdProfile)
       setSavedPassengers(createdProfile?.savedPassengers || [])
       syncAccountToBookingStore(createdProfile)
-      await fetchWallet()
+      setBookings([])
+      setWalletTransactions([])
+      await Promise.all([fetchWallet(), fetchUserBookings(createdProfile?.uid)])
       if (redirectUrl) {
         setSuccessMessage('Opening bus availability...')
         setTimeout(() => {
@@ -431,7 +656,7 @@ export function AccountPageContent({
         syncAccountToBookingStore(data.profile)
       }
       if (data.savedPassengers) setSavedPassengers(data.savedPassengers)
-      await fetchWallet()
+      await Promise.all([fetchWallet(), fetchUserBookings(data.profile?.uid)])
       setSuccessMessage(
         redirectUrl
           ? 'Logged in successfully! Opening bus availability...'
@@ -469,8 +694,28 @@ export function AccountPageContent({
     setProfile(null)
     setSavedPassengers([])
     setWallet(null)
+    setWalletTransactions([])
+    setBookings([])
+    setActiveSection('overview')
     setAuthMode('login')
   }
+
+  // Computed booking & profile metrics for Account Overview
+  const todayStr = useMemo(() => todayIST(), [])
+  const upcomingBookings = useMemo(() => {
+    return bookings
+      .filter((b) => !isTicketCancelledStatus(b) && (!b.travelDate || String(b.travelDate) >= todayStr))
+      .sort((a, b) => String(a.travelDate || '').localeCompare(String(b.travelDate || '')))
+  }, [bookings, todayStr])
+
+  const nextUpcomingTrip = upcomingBookings[0] || null
+  const displayFullName = profile?.name || currentUser?.displayName || regName || 'Passenger'
+  const displayMobile = formatDisplayMobile(
+    profile?.mobile ||
+      currentUser?.phoneNumber ||
+      (currentUser?.email ? currentUser.email.split('@')[0] : '—')
+  )
+  const displayInitials = getUserInitials(displayFullName)
 
   // 5. Add Saved Passenger
   const handleAddPassenger = async (e: React.FormEvent) => {
@@ -676,254 +921,1039 @@ export function AccountPageContent({
               </div>
             )}
 
-            {/* Horizontal Personal Profile Card */}
-            <section className="profile-card !p-4 sm:!p-5 md:!p-6 bg-white border border-gray-200/90 shadow-sm rounded-2xl space-y-4">
-              <div className="profile-card-title border-b border-gray-100 pb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#F8B018]">
-                  <UserRound size={18} />
-                  <h2 className="text-sm sm:text-base font-bold text-gray-900 m-0">Personal Profile</h2>
-                </div>
-                <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full flex items-center gap-1">
-                  <Check size={12} className="text-emerald-600" /> Verified Profile
-                </span>
-              </div>
+            {/* Mobile Section Switcher Pills */}
+            <div className="flex md:hidden items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              {[
+                { id: 'overview', label: 'Account Overview', icon: UserRound },
+                { id: 'bookings', label: 'My Bookings', icon: Ticket },
+                { id: 'wallet', label: 'Wallet & Transactions', icon: Wallet },
+                { id: 'passengers', label: 'Saved Passengers', icon: Users },
+                { id: 'settings', label: 'Profile Settings', icon: Settings },
+              ].map((item) => {
+                const TabIcon = item.icon
+                const active = activeSection === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveSection(item.id as typeof activeSection)}
+                    className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer shrink-0 border ${
+                      active
+                        ? 'bg-[#F8B018] border-[#F8B018] text-gray-950 font-bold shadow-xs'
+                        : 'bg-white border-gray-200 text-gray-700 font-semibold hover:bg-gray-50'
+                    }`}
+                  >
+                    <TabIcon size={14} />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
 
-              {/* Horizontal layout on desktop, stacked on mobile */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6 pt-1">
-                {/* Left: Avatar & Contact Info */}
-                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-                  <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-[#F8B018] to-[#F59E0B] text-gray-950 font-black text-xl flex items-center justify-center shadow-xs shrink-0">
-                    {profile?.name
-                      ? profile.name.trim().charAt(0).toUpperCase()
-                      : currentUser.displayName
-                      ? currentUser.displayName.trim().charAt(0).toUpperCase()
-                      : 'U'}
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-[10px] sm:text-[11px] font-semibold text-gray-400 uppercase tracking-wider block truncate">
-                      Full Name
-                    </span>
-                    <strong className="block text-base sm:text-lg text-gray-900 font-extrabold truncate">
-                      {profile?.name || currentUser.displayName || regName || '—'}
-                    </strong>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-gray-600">
-                      <span className="flex items-center gap-1 font-mono font-medium text-gray-800">
-                        <Phone size={12} className="text-gray-400 shrink-0" />
-                        <span className="text-[10px] text-gray-400 font-sans uppercase font-semibold mr-0.5 hidden sm:inline">Mobile Number:</span>
-                        {formatDisplayMobile(
-                          profile?.mobile || currentUser.phoneNumber || (currentUser.email ? currentUser.email.split('@')[0] : '—')
-                        )}
-                      </span>
-                      {profile?.email && (
-                        <span className="flex items-center gap-1 font-mono text-gray-500 text-[11px] sm:text-xs truncate max-w-[200px]">
-                          <Mail size={12} className="text-gray-400 shrink-0" />
-                          {profile.email}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right: Gender, Age, Wallet Balance, Log out */}
-                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 md:border-l md:border-gray-100 md:pl-5 lg:pl-6">
-                  {/* Gender */}
-                  <div className="bg-gray-50/80 px-3 py-1.5 sm:py-2 rounded-xl border border-gray-100 min-w-[70px]">
-                    <span className="text-[9px] sm:text-[10px] font-semibold text-gray-400 uppercase tracking-wider block">
-                      Gender
-                    </span>
-                    <div className="mt-0.5">
-                      {profile?.gender ? (
-                        <span
-                          className={`inline-block uppercase text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full ${
-                            profile.gender.toLowerCase() === 'female' || profile.gender.toLowerCase() === 'woman'
-                              ? 'bg-pink-100 text-pink-700'
-                              : profile.gender.toLowerCase() === 'male' || profile.gender.toLowerCase() === 'man'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-gray-100 text-gray-700'
-                          }`}
-                        >
-                          {profile.gender}
-                        </span>
-                      ) : (
-                        <span className="text-xs text-gray-900 font-bold">—</span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Age */}
-                  <div className="bg-gray-50/80 px-3 py-1.5 sm:py-2 rounded-xl border border-gray-100 min-w-[65px]">
-                    <span className="text-[9px] sm:text-[10px] font-semibold text-gray-400 uppercase tracking-wider block">
-                      Age
-                    </span>
-                    <strong className="block text-xs sm:text-sm text-gray-900 font-mono font-bold mt-0.5">
-                      {profile?.age ? `${profile.age} yrs` : '—'}
-                    </strong>
-                  </div>
-
-                  {/* Wallet Balance */}
-                  <div className="bg-amber-50/70 px-3 py-1.5 sm:py-2 rounded-xl border border-amber-200/60 min-w-[95px]">
-                    <span className="text-[9px] sm:text-[10px] font-semibold text-amber-800 uppercase tracking-wider block">
-                      Wallet Balance
-                    </span>
-                    <strong className="block text-xs sm:text-sm text-[#B45309] font-mono font-bold mt-0.5">
-                      {loadingWallet ? '...' : (wallet ? wallet.availableDisplay : '₹0.00')}
-                    </strong>
-                  </div>
-
-                  {/* Logout Button */}
+            {/* 2-Column Responsive Dashboard Layout Matching Screenshot (Sidebar Left, Content Stack Right) */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+              {/* LEFT SIDEBAR NAVIGATION */}
+              <aside className="hidden md:block md:col-span-4 lg:col-span-3">
+                <div className="bg-white border border-gray-200/90 shadow-sm rounded-2xl p-3 space-y-1">
                   <button
                     type="button"
-                    onClick={handleLogout}
-                    className="px-3 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition-colors flex items-center gap-1.5 cursor-pointer ml-auto md:ml-0"
-                    title="Log Out of Account"
+                    onClick={() => setActiveSection('overview')}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-all cursor-pointer ${
+                      activeSection === 'overview'
+                        ? 'bg-[#F8B018] text-gray-950 font-bold shadow-xs'
+                        : 'text-gray-700 hover:bg-gray-50 font-medium'
+                    }`}
                   >
-                    <LogOut size={14} />
-                    <span className="hidden sm:inline">Log out</span>
+                    <UserRound size={17} />
+                    <span>Account Overview</span>
                   </button>
-                </div>
-              </div>
-            </section>
 
-            {/* 2-Column Responsive Layout on Laptop: Left = Saved Travellers, Right = Wallet + Quick Actions */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-              {/* Left Column (Laptop: 7 cols or 8 cols): Saved Travellers / Co-Passenger Directory */}
-              <div className="md:col-span-7 lg:col-span-8 space-y-5">
-                <section className="profile-card !p-4 sm:!p-5 bg-white border border-gray-200/90 shadow-sm rounded-2xl">
-                  <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Users size={18} className="text-[#F8B018] shrink-0" />
-                      <h2 className="text-sm sm:text-base font-bold text-gray-900 m-0 truncate">
-                        Saved Travellers <span className="text-gray-500 font-mono text-xs font-normal">({savedPassengers.length})</span>
-                      </h2>
-                    </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('bookings')}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-all cursor-pointer ${
+                      activeSection === 'bookings'
+                        ? 'bg-[#F8B018] text-gray-950 font-bold shadow-xs'
+                        : 'text-gray-700 hover:bg-gray-50 font-medium'
+                    }`}
+                  >
+                    <Ticket size={17} />
+                    <span>My Bookings</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('wallet')}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-all cursor-pointer ${
+                      activeSection === 'wallet'
+                        ? 'bg-[#F8B018] text-gray-950 font-bold shadow-xs'
+                        : 'text-gray-700 hover:bg-gray-50 font-medium'
+                    }`}
+                  >
+                    <Wallet size={17} />
+                    <span>Wallet &amp; Transactions</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('passengers')}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-all cursor-pointer ${
+                      activeSection === 'passengers'
+                        ? 'bg-[#F8B018] text-gray-950 font-bold shadow-xs'
+                        : 'text-gray-700 hover:bg-gray-50 font-medium'
+                    }`}
+                  >
+                    <Users size={17} />
+                    <span>Saved Passengers</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={openProfileSettings}
+                    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm transition-all cursor-pointer ${
+                      activeSection === 'settings'
+                        ? 'bg-[#F8B018] text-gray-950 font-bold shadow-xs'
+                        : 'text-gray-700 hover:bg-gray-50 font-medium'
+                    }`}
+                  >
+                    <Settings size={17} />
+                    <span>Profile Settings</span>
+                  </button>
+
+                  <div className="border-t border-gray-100 my-2 pt-2">
                     <button
                       type="button"
-                      onClick={() => setShowAddPassenger(true)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#92400E] bg-[#FEF3C7] hover:bg-[#FDE68A] border border-amber-300/80 px-2.5 sm:px-3 py-1.5 rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-gray-700 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                     >
-                      <Plus size={14} className="text-[#B45309]" />
-                      <span>Add Co-Passenger</span>
+                      <LogOut size={17} />
+                      <span>Logout</span>
                     </button>
                   </div>
+                </div>
+              </aside>
 
-                  <p className="text-xs text-gray-500 mb-1">
-                    Travellers saved here are available for 1-click selection during booking.
-                  </p>
-
-                  {/* Passenger Notice */}
-                  {passengerNotice && (
-                    <div className="pt-1">
-                      <ThemedErrorBanner
-                        variant={passengerNotice.type === 'success' ? 'success' : 'error'}
-                        message={passengerNotice.message}
-                        onDismiss={() => setPassengerNotice(null)}
-                        compact
-                      />
-                    </div>
-                  )}
-
-                  {/* Saved Passengers List */}
-                  <div className="space-y-2.5 pt-1">
-                    {savedPassengers.length === 0 ? (
-                      <div className="text-center py-6 px-4 bg-gray-50/60 rounded-xl border border-dashed border-gray-200">
-                        <Users size={24} className="mx-auto text-gray-400 mb-2" />
-                        <p className="text-xs text-gray-600 font-medium">No saved co-passengers yet.</p>
-                        <p className="text-[11px] text-gray-400 mt-0.5">Click &quot;Add Co-Passenger&quot; to save frequent travellers.</p>
-                      </div>
-                    ) : (
-                      savedPassengers.map((pass) => {
-                        const isFemale = pass.gender?.toLowerCase() === 'woman' || pass.gender?.toLowerCase() === 'female'
-                        return (
-                          <div
-                            key={pass.id}
-                            className="flex items-center justify-between p-3.5 border border-gray-200 rounded-xl bg-gray-50/70 hover:bg-white hover:border-amber-300/60 hover:shadow-2xs transition-all"
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <span
-                                className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                                  isFemale
-                                    ? 'bg-pink-100 text-pink-700'
-                                    : 'bg-blue-100 text-blue-700'
-                                }`}
-                              >
-                                {isFemale ? '♀' : '♂'}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <strong className="text-sm text-gray-900 truncate">{pass.name}</strong>
-                                  {pass.isSelf && (
-                                    <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold shrink-0">
-                                      Self
-                                    </span>
-                                  )}
-                                </div>
-                                <span className="text-xs text-gray-500 block truncate">
-                                  {pass.age} years · {isFemale ? 'Female' : 'Male'}
-                                </span>
-                              </div>
-                            </div>
-
-                            {!pass.isSelf && (
-                              <button
-                                type="button"
-                                onClick={() => setPassengerToDelete(pass)}
-                                className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
-                                title="Delete passenger"
-                                aria-label={`Delete ${pass.name}`}
-                              >
-                                <Trash2 size={16} />
-                              </button>
-                            )}
+              {/* RIGHT CONTENT STACK */}
+              <div className="md:col-span-8 lg:col-span-9 space-y-5">
+                {/* ---------------------------------------------------------- */}
+                {/* TAB 1: ACCOUNT OVERVIEW (DEFAULT)                         */}
+                {/* ---------------------------------------------------------- */}
+                {activeSection === 'overview' && (
+                  <>
+                    {/* 1. User Greeting & Edit Profile Card */}
+                    <section className="profile-card !p-4 sm:!p-5 md:!p-6 bg-white border border-gray-200/90 shadow-sm rounded-2xl">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex items-center gap-4 min-w-0">
+                          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#FEF3C7] text-gray-950 font-black text-xl sm:text-2xl flex items-center justify-center shrink-0 border border-amber-200/80 shadow-2xs">
+                            {displayInitials}
                           </div>
-                        )
-                      })
-                    )}
-                  </div>
+                          <div className="min-w-0">
+                            <span className="text-xs font-medium text-gray-500 block">
+                              Hello,
+                            </span>
+                            <strong className="block text-lg sm:text-xl text-gray-900 font-extrabold truncate">
+                              {displayFullName}
+                            </strong>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-0.5 text-xs sm:text-sm text-gray-600 font-medium">
+                              <span>{displayMobile}</span>
+                              <span className="sr-only">Personal Profile</span>
+                              {profile?.email && (
+                                <span className="text-gray-400 text-xs truncate max-w-[210px]">
+                                  · {profile.email}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
 
-                  {/* Inline Add Passenger Form */}
-                  {showAddPassenger && (
-                    <form onSubmit={handleAddPassenger} className="mt-3 p-4 border border-amber-200 bg-amber-50/60 rounded-xl space-y-3.5 shadow-2xs">
-                      <div className="flex items-center justify-between border-b border-amber-200/60 pb-2">
-                        <strong className="text-xs font-bold text-gray-900 uppercase tracking-wider">
-                          Add New Co-Passenger
-                        </strong>
+                        <div className="flex items-center gap-2.5 self-start sm:self-center">
+                          <button
+                            type="button"
+                            onClick={openProfileSettings}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 bg-white hover:bg-gray-50 hover:border-gray-300 text-xs sm:text-sm font-semibold text-gray-800 shadow-2xs transition-all cursor-pointer"
+                          >
+                            <Pencil size={14} className="text-gray-600" />
+                            <span>Edit Profile</span>
+                          </button>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* 2. 3-Metric Quick Summary Strip (NO Reward Points) */}
+                    <section className="bg-white border border-gray-200/90 shadow-sm rounded-2xl p-3.5 sm:p-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                        {/* Total Bookings */}
+                        <div className="rounded-xl bg-[#FAF5FF] border border-purple-100/80 p-3.5 sm:p-4 flex items-center gap-3.5">
+                          <div className="w-11 h-11 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
+                            <Ticket size={20} />
+                          </div>
+                          <div>
+                            <span className="text-xs font-medium text-gray-600 block">
+                              Total Bookings
+                            </span>
+                            <strong className="text-xl sm:text-2xl font-extrabold text-gray-900 leading-tight block mt-0.5">
+                              {loadingBookings ? '...' : bookings.length}
+                            </strong>
+                          </div>
+                        </div>
+
+                        {/* Upcoming Trips */}
+                        <div className="rounded-xl bg-[#FFFBEB] border border-amber-100/80 p-3.5 sm:p-4 flex items-center gap-3.5">
+                          <div className="w-11 h-11 rounded-xl bg-amber-100/90 text-amber-600 flex items-center justify-center shrink-0">
+                            <Calendar size={20} />
+                          </div>
+                          <div>
+                            <span className="text-xs font-medium text-gray-600 block">
+                              Upcoming Trips
+                            </span>
+                            <strong className="text-xl sm:text-2xl font-extrabold text-gray-900 leading-tight block mt-0.5">
+                              {loadingBookings ? '...' : upcomingBookings.length}
+                            </strong>
+                          </div>
+                        </div>
+
+                        {/* Wallet Balance */}
+                        <div className="rounded-xl bg-[#FAF5FF] border border-purple-100/80 p-3.5 sm:p-4 flex items-center gap-3.5">
+                          <div className="w-11 h-11 rounded-xl bg-purple-100/80 text-purple-700 flex items-center justify-center shrink-0">
+                            <Wallet size={20} />
+                          </div>
+                          <div>
+                            <span className="text-xs font-medium text-gray-600 block">
+                              Wallet Balance
+                            </span>
+                            <strong className="text-xl sm:text-2xl font-extrabold text-gray-900 leading-tight block mt-0.5">
+                              {loadingWallet ? '...' : wallet ? wallet.availableDisplay : '₹0.00'}
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
+                    </section>
+
+                    {/* 3. Upcoming Journey Card */}
+                    <section className="bg-white border border-gray-200/90 shadow-sm rounded-2xl p-4 sm:p-5 space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Calendar size={18} className="text-[#F8B018]" />
+                          <h2 className="text-sm sm:text-base font-bold text-gray-900 m-0">
+                            Upcoming Journey
+                          </h2>
+                        </div>
                         <button
                           type="button"
-                          onClick={() => setShowAddPassenger(false)}
-                          className="text-xs text-gray-500 hover:text-gray-800 cursor-pointer"
+                          onClick={() => setActiveSection('bookings')}
+                          className="text-xs sm:text-sm font-bold text-[#B45309] hover:text-[#92400E] hover:underline flex items-center gap-1 cursor-pointer bg-transparent border-0"
                         >
-                          Cancel
+                          <span>View All Bookings</span>
+                          <ArrowRight size={14} />
                         </button>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {loadingBookings ? (
+                        <div className="py-8 text-center text-xs text-gray-500">
+                          Loading your upcoming journeys...
+                        </div>
+                      ) : nextUpcomingTrip ? (
+                        (() => {
+                          const fromCity =
+                            nextUpcomingTrip.routeId === 'PUN_AHM' ? 'Pune' : 'Ahilyanagar'
+                          const toCity =
+                            nextUpcomingTrip.routeId === 'PUN_AHM' ? 'Ahilyanagar' : 'Pune'
+                          const depRaw =
+                            nextUpcomingTrip.pickup?.pickupTime ||
+                            nextUpcomingTrip.pickup?.time ||
+                            nextUpcomingTrip.departureTime ||
+                            '05:30'
+                          const depClock = format12hClock(depRaw)
+                          const arrClock = nextUpcomingTrip.arrivalTime
+                            ? format12hClock(nextUpcomingTrip.arrivalTime)
+                            : computeArrivalClock(depRaw)
+                          const seatList = Array.isArray(nextUpcomingTrip.passengers)
+                            ? nextUpcomingTrip.passengers
+                                .map((p: any) => p.seat || p.seatId)
+                                .filter(Boolean)
+                            : []
+                          const paxCount = Array.isArray(nextUpcomingTrip.passengers)
+                            ? nextUpcomingTrip.passengers.length
+                            : 1
+                          return (
+                            <div className="border border-gray-200/90 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white">
+                              {/* Route & Passenger Info */}
+                              <div className="space-y-2 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-[#FEF3C7] text-[#92400E] px-2.5 py-0.5 rounded-full border border-amber-200/80">
+                                    <BusFront size={12} />
+                                    {nextUpcomingTrip.ticketNo}
+                                  </span>
+                                  <span className="inline-flex items-center text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-200/80">
+                                    Confirmed
+                                  </span>
+                                </div>
+
+                                <div className="text-base sm:text-lg font-extrabold text-gray-900 flex items-center gap-2">
+                                  <span>{fromCity}</span>
+                                  <ArrowRight size={15} className="text-gray-400" />
+                                  <span>{toCity}</span>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600">
+                                  <span className="flex items-center gap-1">
+                                    <Calendar size={13} className="text-gray-400" />
+                                    {formatAccountJourneyDate(nextUpcomingTrip.travelDate)}
+                                  </span>
+                                  <span className="flex items-center gap-1">
+                                    <Users size={13} className="text-gray-400" />
+                                    {paxCount} Passenger{paxCount > 1 ? 's' : ''}
+                                  </span>
+                                  {seatList.length > 0 && (
+                                    <span className="flex items-center gap-1 font-semibold text-gray-800">
+                                      <Armchair size={13} className="text-gray-400" />
+                                      {seatList.join(', ')}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Departure / Arrival Timeline */}
+                              <div className="flex items-center gap-2.5 sm:gap-4 lg:border-l lg:border-gray-100 lg:pl-5">
+                                <div className="text-center bg-gray-50 border border-gray-100 rounded-xl px-3 py-2">
+                                  <span className="text-[10px] text-gray-500 flex items-center justify-center gap-1">
+                                    <Clock size={10} /> Departure
+                                  </span>
+                                  <strong className="text-sm font-extrabold text-gray-900 block mt-0.5">
+                                    {depClock}
+                                  </strong>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 text-gray-400">
+                                  <span className="w-2 h-2 rounded-full border-2 border-[#F8B018]" />
+                                  <span className="text-[11px] font-bold bg-[#FAF5FF] text-gray-700 px-2 py-0.5 rounded-full border border-purple-100">
+                                    3h 15m
+                                  </span>
+                                  <span className="w-2 h-2 rounded-full border-2 border-[#F8B018]" />
+                                </div>
+
+                                <div className="text-center bg-gray-50 border border-gray-100 rounded-xl px-3 py-2">
+                                  <span className="text-[10px] text-gray-500 flex items-center justify-center gap-1">
+                                    <Clock size={10} /> Arrival
+                                  </span>
+                                  <strong className="text-sm font-extrabold text-gray-900 block mt-0.5">
+                                    {arrClock}
+                                  </strong>
+                                </div>
+                              </div>
+
+                              {/* Ticket Actions */}
+                              <div className="flex sm:flex-row lg:flex-col gap-2 shrink-0">
+                                <Link
+                                  href={`/ticket/${nextUpcomingTrip.ticketNo}`}
+                                  className="px-4 py-2 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-bold text-xs flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                                >
+                                  <Ticket size={14} />
+                                  <span>View Ticket</span>
+                                </Link>
+                                <Link
+                                  href={`/ticket/${nextUpcomingTrip.ticketNo}/cancel`}
+                                  className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-gray-700 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                                >
+                                  <XCircle size={14} />
+                                  <span>Cancel Booking</span>
+                                </Link>
+                              </div>
+                            </div>
+                          )
+                        })()
+                      ) : (
+                        <div className="border border-dashed border-gray-200 rounded-xl p-5 flex flex-col sm:flex-row items-center justify-between gap-3 bg-gray-50/50">
+                          <div className="text-center sm:text-left">
+                            <p className="text-sm font-bold text-gray-800 m-0">
+                              No upcoming journeys scheduled
+                            </p>
+                            <p className="text-xs text-gray-500 mt-0.5">
+                              Book a seat along our daily Ahilyanagar ⇄ Pune corridor at flat ₹200.
+                            </p>
+                          </div>
+                          <Link
+                            href="/availability"
+                            className="px-4 py-2.5 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-bold text-xs flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+                          >
+                            <BusFront size={14} />
+                            <span>Book a Seat &rarr;</span>
+                          </Link>
+                        </div>
+                      )}
+                    </section>
+
+                    {/* 4. Quick Saved Travellers + Uday Travels Wallet Strip */}
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                      {/* Saved Travellers Directory */}
+                      <section className="lg:col-span-7 profile-card !p-4 sm:!p-5 bg-white border border-gray-200/90 shadow-sm rounded-2xl">
+                        <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Users size={18} className="text-[#F8B018] shrink-0" />
+                            <h2 className="text-sm sm:text-base font-bold text-gray-900 m-0 truncate">
+                              Saved Travellers{' '}
+                              <span className="text-gray-500 font-mono text-xs font-normal">
+                                ({savedPassengers.length})
+                              </span>
+                            </h2>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddPassenger(true)}
+                            className="inline-flex items-center gap-1 text-xs font-bold text-[#92400E] bg-[#FEF3C7] hover:bg-[#FDE68A] border border-amber-300/80 px-2.5 sm:px-3 py-1.5 rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                          >
+                            <Plus size={14} className="text-[#B45309]" />
+                            <span>Add Co-Passenger</span>
+                          </button>
+                        </div>
+
+                        <p className="text-xs text-gray-500 mb-1">
+                          Travellers saved here are available for 1-click selection during booking.
+                        </p>
+
+                        {passengerNotice && (
+                          <div className="pt-1">
+                            <ThemedErrorBanner
+                              variant={passengerNotice.type === 'success' ? 'success' : 'error'}
+                              message={passengerNotice.message}
+                              onDismiss={() => setPassengerNotice(null)}
+                              compact
+                            />
+                          </div>
+                        )}
+
+                        <div className="space-y-2.5 pt-1">
+                          {savedPassengers.length === 0 ? (
+                            <div className="text-center py-6 px-4 bg-gray-50/60 rounded-xl border border-dashed border-gray-200">
+                              <Users size={24} className="mx-auto text-gray-400 mb-2" />
+                              <p className="text-xs text-gray-600 font-medium">No saved co-passengers yet.</p>
+                              <p className="text-[11px] text-gray-400 mt-0.5">
+                                Click &quot;Add Co-Passenger&quot; to save frequent travellers.
+                              </p>
+                            </div>
+                          ) : (
+                            savedPassengers.map((pass) => {
+                              const isFemale =
+                                pass.gender?.toLowerCase() === 'woman' ||
+                                pass.gender?.toLowerCase() === 'female'
+                              return (
+                                <div
+                                  key={pass.id}
+                                  className="flex items-center justify-between p-3.5 border border-gray-200 rounded-xl bg-gray-50/70 hover:bg-white hover:border-amber-300/60 hover:shadow-2xs transition-all"
+                                >
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <span
+                                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                                        isFemale
+                                          ? 'bg-pink-100 text-pink-700'
+                                          : 'bg-blue-100 text-blue-700'
+                                      }`}
+                                    >
+                                      {isFemale ? '♀' : '♂'}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2">
+                                        <strong className="text-sm text-gray-900 truncate">
+                                          {pass.name}
+                                        </strong>
+                                        {pass.isSelf && (
+                                          <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold shrink-0">
+                                            Self
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span className="text-xs text-gray-500 block truncate">
+                                        {pass.age} years · {isFemale ? 'Female' : 'Male'}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {!pass.isSelf && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setPassengerToDelete(pass)}
+                                      className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                                      title="Delete passenger"
+                                      aria-label={`Delete ${pass.name}`}
+                                    >
+                                      <Trash2 size={16} />
+                                    </button>
+                                  )}
+                                </div>
+                              )
+                            })
+                          )}
+                        </div>
+
+                        {showAddPassenger && (
+                          <form
+                            onSubmit={handleAddPassenger}
+                            className="mt-3 p-4 border border-amber-200 bg-amber-50/60 rounded-xl space-y-3.5 shadow-2xs"
+                          >
+                            <div className="flex items-center justify-between border-b border-amber-200/60 pb-2">
+                              <strong className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+                                Add New Co-Passenger
+                              </strong>
+                              <button
+                                type="button"
+                                onClick={() => setShowAddPassenger(false)}
+                                className="text-xs text-gray-500 hover:text-gray-800 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div className="sm:col-span-2">
+                                <label className="account-label">Full Name</label>
+                                <input
+                                  type="text"
+                                  value={newPassName}
+                                  onChange={(e) => setNewPassName(e.target.value)}
+                                  placeholder="As per ID proof"
+                                  required
+                                />
+                              </div>
+                              <div>
+                                <label className="account-label">Age</label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={120}
+                                  value={newPassAge}
+                                  onChange={(e) => setNewPassAge(e.target.value)}
+                                  required
+                                />
+                              </div>
+                              <div>
+                                <label className="account-label">Gender</label>
+                                <ThemedDropdown
+                                  id="newPassGender"
+                                  value={newPassGender}
+                                  onChange={(val) => setNewPassGender(val as 'Male' | 'Female')}
+                                  placeholder="Select"
+                                  required
+                                  icon={null}
+                                  options={[
+                                    { value: 'Male', label: 'Male' },
+                                    { value: 'Female', label: 'Female' },
+                                  ]}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                type="submit"
+                                disabled={savingPass}
+                                className="account-primary text-xs py-2.5 !min-h-[40px] flex-1 cursor-pointer"
+                              >
+                                {savingPass ? 'Saving...' : 'Save Passenger'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setShowAddPassenger(false)}
+                                className="px-4 py-2.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl border border-gray-300 transition-colors cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                      </section>
+
+                      {/* Uday Travels In-Wallet Amount Card */}
+                      <section className="lg:col-span-5 profile-card !p-4 sm:!p-5 border border-amber-200/90 bg-gradient-to-br from-[#FFFDF5] via-[#FEF3C7]/40 to-white shadow-sm overflow-hidden !gap-3 rounded-2xl">
+                        <div className="flex items-center justify-between gap-2 border-b border-amber-100/80 pb-2.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-[#F8B018] to-[#F59E0B] flex items-center justify-center text-white shadow-xs shrink-0">
+                              <Wallet size={15} />
+                            </div>
+                            <span className="text-xs font-bold uppercase tracking-wider text-[#92400E] truncate">
+                              Uday Travels Wallet
+                            </span>
+                          </div>
+                          <span className="inline-flex items-center text-[10px] font-extrabold uppercase tracking-wide text-[#92400E] bg-[#FEF3C7] px-2 py-0.5 rounded-full border border-amber-300/80 whitespace-nowrap shrink-0">
+                            Remaining Balance
+                          </span>
+                        </div>
+
+                        <div className="flex items-baseline justify-between pt-0.5">
+                          <div>
+                            <span className="text-[11px] text-gray-500 font-medium block">
+                              Available in Wallet
+                            </span>
+                            <div className="text-2xl font-black text-gray-900 font-mono tracking-tight mt-0.5">
+                              {loadingWallet ? '...' : wallet ? wallet.availableDisplay : '₹0.00'}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => fetchWallet()}
+                            disabled={loadingWallet}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1.5 rounded-lg transition-colors shrink-0 cursor-pointer"
+                            title="Refresh wallet balance"
+                            aria-label="Refresh wallet balance"
+                          >
+                            <RefreshCw size={12} className={loadingWallet ? 'animate-spin' : ''} />
+                            <span>Refresh</span>
+                          </button>
+                        </div>
+
+                        {wallet && wallet.balancePaise !== wallet.availablePaise && (
+                          <div className="text-xs text-amber-800 bg-amber-100/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between border border-amber-200/60">
+                            <span>
+                              Total Balance: <strong>{wallet.balanceDisplay}</strong>
+                            </span>
+                            <span className="text-gray-500 text-[10px]">Active Seat Hold</span>
+                          </div>
+                        )}
+
+                        <div className="pt-2.5 border-t border-amber-100/80 flex items-center justify-between gap-2 text-xs text-gray-600">
+                          <p className="text-[11px] text-gray-500 m-0 leading-tight">
+                            Automatically applies toward your next bus booking.
+                          </p>
+                          <Link
+                            href="/availability"
+                            className="text-xs font-bold text-[#B45309] hover:text-[#92400E] hover:underline flex items-center gap-0.5 whitespace-nowrap ml-2 shrink-0"
+                          >
+                            Book Bus &rarr;
+                          </Link>
+                        </div>
+                      </section>
+                    </div>
+                  </>
+                )}
+
+                {/* ---------------------------------------------------------- */}
+                {/* TAB 2: MY BOOKINGS                                         */}
+                {/* ---------------------------------------------------------- */}
+                {activeSection === 'bookings' && (
+                  <section className="bg-white border border-gray-200/90 shadow-sm rounded-2xl p-4 sm:p-6 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                      <div className="flex items-center gap-2">
+                        <Ticket size={18} className="text-[#F8B018]" />
+                        <h2 className="text-base font-bold text-gray-900 m-0">
+                          My Bookings ({bookings.length})
+                        </h2>
+                      </div>
+                      <Link
+                        href="/bookings"
+                        className="text-xs font-bold text-[#B45309] hover:underline flex items-center gap-1"
+                      >
+                        <span>Full Bookings History</span>
+                        <ArrowRight size={13} />
+                      </Link>
+                    </div>
+
+                    {loadingBookings ? (
+                      <div className="py-10 text-center text-xs text-gray-500">
+                        Loading bookings...
+                      </div>
+                    ) : bookings.length === 0 ? (
+                      <div className="text-center py-10 px-4 bg-gray-50/70 rounded-xl border border-dashed border-gray-200 space-y-3">
+                        <Ticket size={28} className="mx-auto text-gray-400" />
+                        <div>
+                          <p className="text-sm font-bold text-gray-800 m-0">No bookings yet</p>
+                          <p className="text-xs text-gray-500 mt-1">
+                            Your confirmed and cancelled journeys will appear here.
+                          </p>
+                        </div>
+                        <Link
+                          href="/availability"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F8B018] text-gray-950 font-bold text-xs"
+                        >
+                          <span>Book a Seat &rarr;</span>
+                        </Link>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {bookings.map((b) => {
+                          const cancelled = isTicketCancelledStatus(b)
+                          const fromCity = b.routeId === 'PUN_AHM' ? 'Pune' : 'Ahilyanagar'
+                          const toCity = b.routeId === 'PUN_AHM' ? 'Ahilyanagar' : 'Pune'
+                          const depRaw = b.pickup?.pickupTime || b.pickup?.time || b.departureTime || '05:30'
+                          const seatList = Array.isArray(b.passengers)
+                            ? b.passengers.map((p: any) => p.seat || p.seatId).filter(Boolean)
+                            : []
+                          return (
+                            <div
+                              key={b.ticketNo}
+                              className="border border-gray-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/40"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-mono font-bold text-gray-900">
+                                    {b.ticketNo}
+                                  </span>
+                                  <span
+                                    className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                                      cancelled
+                                        ? 'bg-rose-100 text-rose-700'
+                                        : 'bg-emerald-100 text-emerald-700'
+                                    }`}
+                                  >
+                                    {cancelled ? 'Cancelled' : 'Confirmed'}
+                                  </span>
+                                </div>
+                                <div className="text-sm font-extrabold text-gray-900">
+                                  {fromCity} &rarr; {toCity}
+                                </div>
+                                <div className="text-xs text-gray-600 flex flex-wrap gap-x-3 gap-y-1">
+                                  <span>{formatAccountJourneyDate(b.travelDate)}</span>
+                                  <span>{format12hClock(depRaw)}</span>
+                                  {seatList.length > 0 && <span>Seats: {seatList.join(', ')}</span>}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                <Link
+                                  href={`/ticket/${b.ticketNo}`}
+                                  className="px-3.5 py-2 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-bold text-xs"
+                                >
+                                  View Ticket
+                                </Link>
+                                {!cancelled && (!b.travelDate || String(b.travelDate) >= todayStr) && (
+                                  <Link
+                                    href={`/ticket/${b.ticketNo}/cancel`}
+                                    className="px-3.5 py-2 rounded-xl border border-gray-200 hover:bg-red-50 hover:border-red-200 hover:text-red-600 text-gray-700 font-semibold text-xs"
+                                  >
+                                    Cancel
+                                  </Link>
+                                )}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </section>
+                )}
+
+                {/* ---------------------------------------------------------- */}
+                {/* TAB 3: WALLET & TRANSACTIONS                               */}
+                {/* ---------------------------------------------------------- */}
+                {activeSection === 'wallet' && (
+                  <div className="space-y-5">
+                    <section className="profile-card !p-5 border border-amber-200/90 bg-gradient-to-br from-[#FFFDF5] via-[#FEF3C7]/40 to-white shadow-sm rounded-2xl space-y-3">
+                      <div className="flex items-center justify-between gap-2 border-b border-amber-100/80 pb-2.5">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-lg bg-[#F8B018] text-gray-950 flex items-center justify-center">
+                            <Wallet size={16} />
+                          </div>
+                          <div>
+                            <h2 className="text-sm font-bold text-gray-900 m-0">
+                              Uday Travels Wallet
+                            </h2>
+                            <span className="text-[11px] text-gray-500">
+                              Remaining Balance · Instant refund credits
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => fetchWallet()}
+                          disabled={loadingWallet}
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-lg cursor-pointer"
+                        >
+                          <RefreshCw size={12} className={loadingWallet ? 'animate-spin' : ''} />
+                          <span>Refresh</span>
+                        </button>
+                      </div>
+
+                      <div className="text-3xl font-black text-gray-900 font-mono tracking-tight">
+                        {loadingWallet ? '...' : wallet ? wallet.availableDisplay : '₹0.00'}
+                      </div>
+                      <p className="text-xs text-gray-600 m-0">
+                        Automatically applies toward your next bus booking with zero expiry.
+                      </p>
+                    </section>
+
+                    <section className="bg-white border border-gray-200/90 shadow-sm rounded-2xl p-4 sm:p-5 space-y-3">
+                      <h3 className="text-sm font-bold text-gray-900 border-b border-gray-100 pb-2.5 m-0">
+                        Wallet Transactions
+                      </h3>
+                      {walletTransactions.length === 0 ? (
+                        <p className="text-xs text-gray-500 py-6 text-center m-0">
+                          No wallet transactions recorded yet. Cancellations and wallet payments will appear here.
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-gray-100">
+                          {walletTransactions.map((tx: any) => {
+                            const isCredit = Number(tx.amountPaise) >= 0
+                            const amountRupees = (Math.abs(Number(tx.amountPaise) || 0) / 100).toFixed(2)
+                            return (
+                              <div
+                                key={tx.entryId}
+                                className="py-3 flex items-center justify-between gap-3"
+                              >
+                                <div className="min-w-0">
+                                  <strong className="text-xs sm:text-sm text-gray-900 block truncate">
+                                    {tx.description || tx.type}
+                                  </strong>
+                                  <span className="text-[11px] text-gray-500 block">
+                                    Ref: {tx.referenceId || '—'} ·{' '}
+                                    {tx.createdAt
+                                      ? new Date(tx.createdAt).toLocaleDateString('en-IN', {
+                                          day: '2-digit',
+                                          month: 'short',
+                                          year: 'numeric',
+                                        })
+                                      : ''}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`text-sm font-mono font-bold shrink-0 ${
+                                    isCredit ? 'text-emerald-600' : 'text-rose-600'
+                                  }`}
+                                >
+                                  {isCredit ? '+' : '-'}₹{amountRupees}
+                                </span>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </section>
+                  </div>
+                )}
+
+                {/* ---------------------------------------------------------- */}
+                {/* TAB 4: SAVED PASSENGERS                                    */}
+                {/* ---------------------------------------------------------- */}
+                {activeSection === 'passengers' && (
+                  <section className="profile-card !p-4 sm:!p-6 bg-white border border-gray-200/90 shadow-sm rounded-2xl">
+                    <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Users size={18} className="text-[#F8B018] shrink-0" />
+                        <h2 className="text-base font-bold text-gray-900 m-0 truncate">
+                          Saved Travellers{' '}
+                          <span className="text-gray-500 font-mono text-xs font-normal">
+                            ({savedPassengers.length})
+                          </span>
+                        </h2>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddPassenger(true)}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#92400E] bg-[#FEF3C7] hover:bg-[#FDE68A] border border-amber-300/80 px-3 py-1.5 rounded-full transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-2xs"
+                      >
+                        <Plus size={14} className="text-[#B45309]" />
+                        <span>Add Co-Passenger</span>
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-gray-500 mb-2">
+                      Manage co-passengers saved to your account for instant 1-click booking.
+                    </p>
+
+                    {passengerNotice && (
+                      <div className="pt-1 mb-2">
+                        <ThemedErrorBanner
+                          variant={passengerNotice.type === 'success' ? 'success' : 'error'}
+                          message={passengerNotice.message}
+                          onDismiss={() => setPassengerNotice(null)}
+                          compact
+                        />
+                      </div>
+                    )}
+
+                    <div className="space-y-2.5 pt-1">
+                      {savedPassengers.length === 0 ? (
+                        <div className="text-center py-8 px-4 bg-gray-50/60 rounded-xl border border-dashed border-gray-200">
+                          <Users size={24} className="mx-auto text-gray-400 mb-2" />
+                          <p className="text-xs text-gray-600 font-medium">No saved co-passengers yet.</p>
+                          <p className="text-[11px] text-gray-400 mt-0.5">
+                            Click &quot;Add Co-Passenger&quot; to save frequent travellers.
+                          </p>
+                        </div>
+                      ) : (
+                        savedPassengers.map((pass) => {
+                          const isFemale =
+                            pass.gender?.toLowerCase() === 'woman' ||
+                            pass.gender?.toLowerCase() === 'female'
+                          return (
+                            <div
+                              key={pass.id}
+                              className="flex items-center justify-between p-3.5 border border-gray-200 rounded-xl bg-gray-50/70 hover:bg-white hover:border-amber-300/60 transition-all"
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <span
+                                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                                    isFemale
+                                      ? 'bg-pink-100 text-pink-700'
+                                      : 'bg-blue-100 text-blue-700'
+                                  }`}
+                                >
+                                  {isFemale ? '♀' : '♂'}
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <strong className="text-sm text-gray-900 truncate">{pass.name}</strong>
+                                    {pass.isSelf && (
+                                      <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold shrink-0">
+                                        Self
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-xs text-gray-500 block truncate">
+                                    {pass.age} years · {isFemale ? 'Female' : 'Male'}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {!pass.isSelf && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPassengerToDelete(pass)}
+                                  className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                                  title="Delete passenger"
+                                  aria-label={`Delete ${pass.name}`}
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })
+                      )}
+                    </div>
+
+                    {showAddPassenger && (
+                      <form
+                        onSubmit={handleAddPassenger}
+                        className="mt-4 p-4 border border-amber-200 bg-amber-50/60 rounded-xl space-y-3.5 shadow-2xs"
+                      >
+                        <div className="flex items-center justify-between border-b border-amber-200/60 pb-2">
+                          <strong className="text-xs font-bold text-gray-900 uppercase tracking-wider">
+                            Add New Co-Passenger
+                          </strong>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddPassenger(false)}
+                            className="text-xs text-gray-500 hover:text-gray-800 cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="sm:col-span-2">
+                            <label className="account-label">Full Name</label>
+                            <input
+                              type="text"
+                              value={newPassName}
+                              onChange={(e) => setNewPassName(e.target.value)}
+                              placeholder="As per ID proof"
+                              required
+                            />
+                          </div>
+                          <div>
+                            <label className="account-label">Age</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={120}
+                              value={newPassAge}
+                              onChange={(e) => setNewPassAge(e.target.value)}
+                              required
+                            />
+                          </div>
+                          <div>
+                            <label className="account-label">Gender</label>
+                            <ThemedDropdown
+                              id="newPassGenderTab"
+                              value={newPassGender}
+                              onChange={(val) => setNewPassGender(val as 'Male' | 'Female')}
+                              placeholder="Select"
+                              required
+                              icon={null}
+                              options={[
+                                { value: 'Male', label: 'Male' },
+                                { value: 'Female', label: 'Female' },
+                              ]}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-1">
+                          <button
+                            type="submit"
+                            disabled={savingPass}
+                            className="account-primary text-xs py-2.5 !min-h-[40px] flex-1 cursor-pointer"
+                          >
+                            {savingPass ? 'Saving...' : 'Save Passenger'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowAddPassenger(false)}
+                            className="px-4 py-2.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl border border-gray-300 transition-colors cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </section>
+                )}
+
+                {/* ---------------------------------------------------------- */}
+                {/* TAB 5: PROFILE SETTINGS / EDIT PROFILE                     */}
+                {/* ---------------------------------------------------------- */}
+                {activeSection === 'settings' && (
+                  <section className="profile-card !p-4 sm:!p-6 bg-white border border-gray-200/90 shadow-sm rounded-2xl space-y-4">
+                    <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                      <div className="flex items-center gap-2">
+                        <Settings size={18} className="text-[#F8B018]" />
+                        <h2 className="text-base font-bold text-gray-900 m-0">
+                          Personal Profile &amp; Settings
+                        </h2>
+                      </div>
+                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                        <Check size={12} /> Verified Profile
+                      </span>
+                    </div>
+
+                    {profileNotice && (
+                      <ThemedErrorBanner
+                        variant={profileNotice.type === 'success' ? 'success' : 'error'}
+                        message={profileNotice.message}
+                        onDismiss={() => setProfileNotice(null)}
+                        compact
+                      />
+                    )}
+
+                    <form onSubmit={handleSaveProfile} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div className="sm:col-span-2">
                           <label className="account-label">Full Name</label>
                           <input
                             type="text"
-                            value={newPassName}
-                            onChange={(e) => setNewPassName(e.target.value)}
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
                             placeholder="As per ID proof"
                             required
                           />
                         </div>
+
                         <div>
                           <label className="account-label">Age</label>
                           <input
                             type="number"
-                            min={1}
-                            max={120}
-                            value={newPassAge}
-                            onChange={(e) => setNewPassAge(e.target.value)}
+                            min={18}
+                            max={100}
+                            value={editAge}
+                            onChange={(e) => setEditAge(e.target.value)}
                             required
                           />
                         </div>
+
                         <div>
                           <label className="account-label">Gender</label>
                           <ThemedDropdown
-                            id="newPassGender"
-                            value={newPassGender}
-                            onChange={(val) => setNewPassGender(val as 'Male' | 'Female')}
+                            id="editProfileGender"
+                            value={editGender}
+                            onChange={(val) => setEditGender(val as 'Male' | 'Female')}
                             placeholder="Select"
                             required
                             icon={null}
@@ -933,121 +1963,47 @@ export function AccountPageContent({
                             ]}
                           />
                         </div>
+
+                        <div>
+                          <label className="account-label">Registered Mobile</label>
+                          <input
+                            type="text"
+                            value={displayMobile}
+                            disabled
+                            className="bg-gray-100 text-gray-500 cursor-not-allowed"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="account-label">Email Address</label>
+                          <input
+                            type="email"
+                            value={editEmail}
+                            onChange={(e) => setEditEmail(e.target.value)}
+                            placeholder="you@example.com"
+                          />
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-3 pt-2">
                         <button
                           type="submit"
-                          disabled={savingPass}
-                          className="account-primary text-xs py-2.5 !min-h-[40px] flex-1 cursor-pointer"
+                          disabled={savingProfile}
+                          className="account-primary text-xs sm:text-sm py-2.5 px-6 !w-auto cursor-pointer"
                         >
-                          {savingPass ? 'Saving...' : 'Save Passenger'}
+                          {savingProfile ? 'Saving Changes...' : 'Save Changes'}
                         </button>
                         <button
                           type="button"
-                          onClick={() => setShowAddPassenger(false)}
-                          className="px-4 py-2.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl border border-gray-300 transition-colors cursor-pointer"
+                          onClick={() => setActiveSection('overview')}
+                          className="px-4 py-2.5 text-xs sm:text-sm font-semibold text-gray-600 hover:bg-gray-100 rounded-xl border border-gray-300 transition-colors cursor-pointer"
                         >
-                          Cancel
+                          Back to Overview
                         </button>
                       </div>
                     </form>
-                  )}
-                </section>
-              </div>
-
-              {/* Right Column: Wallet + Quick Actions */}
-              <div className="md:col-span-5 lg:col-span-4 space-y-5">
-                {/* Uday Travels In-Wallet Amount Card */}
-                <section className="profile-card !p-4 sm:!p-5 border border-amber-200/90 bg-gradient-to-br from-[#FFFDF5] via-[#FEF3C7]/40 to-white shadow-sm overflow-hidden !gap-3 rounded-2xl">
-                  {/* Header: Brand Wallet Title + Remaining Balance Badge */}
-                  <div className="flex items-center justify-between gap-2 border-b border-amber-100/80 pb-2.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-[#F8B018] to-[#F59E0B] flex items-center justify-center text-white shadow-xs shrink-0">
-                        <Wallet size={15} />
-                      </div>
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#92400E] truncate">
-                        Uday Travels Wallet
-                      </span>
-                    </div>
-                    <span className="inline-flex items-center text-[10px] font-extrabold uppercase tracking-wide text-[#92400E] bg-[#FEF3C7] px-2 py-0.5 rounded-full border border-amber-300/80 whitespace-nowrap shrink-0">
-                      Remaining Balance
-                    </span>
-                  </div>
-
-                  {/* Main Balance Row */}
-                  <div className="flex items-baseline justify-between pt-0.5">
-                    <div>
-                      <span className="text-[11px] text-gray-500 font-medium block">Available in Wallet</span>
-                      <div className="text-2xl font-black text-gray-900 font-mono tracking-tight mt-0.5">
-                        {loadingWallet ? '...' : (wallet ? wallet.availableDisplay : '₹0.00')}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => fetchWallet()}
-                      disabled={loadingWallet}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2.5 py-1.5 rounded-lg transition-colors shrink-0 cursor-pointer"
-                      title="Refresh wallet balance"
-                      aria-label="Refresh wallet balance"
-                    >
-                      <RefreshCw size={12} className={loadingWallet ? 'animate-spin' : ''} />
-                      <span>Refresh</span>
-                    </button>
-                  </div>
-
-                  {/* Hold breakdown if active holds exist */}
-                  {wallet && wallet.balancePaise !== wallet.availablePaise && (
-                    <div className="text-xs text-amber-800 bg-amber-100/60 rounded-lg px-2.5 py-1.5 flex items-center justify-between border border-amber-200/60">
-                      <span>Total Balance: <strong>{wallet.balanceDisplay}</strong></span>
-                      <span className="text-gray-500 text-[10px]">Active Seat Hold</span>
-                    </div>
-                  )}
-
-                  <div className="pt-2.5 border-t border-amber-100/80 flex items-center justify-between gap-2 text-xs text-gray-600">
-                    <p className="text-[11px] text-gray-500 m-0 leading-tight">
-                      Automatically applies toward your next bus booking.
-                    </p>
-                    <Link
-                      href="/availability"
-                      className="text-xs font-bold text-[#B45309] hover:text-[#92400E] hover:underline flex items-center gap-0.5 whitespace-nowrap ml-2 shrink-0"
-                    >
-                      Book Bus &rarr;
-                    </Link>
-                  </div>
-                </section>
-
-                {/* Quick Navigation Card */}
-                <section className="profile-card !p-4 sm:!p-5 bg-white border border-gray-200 shadow-sm rounded-2xl space-y-3">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
-                    Quick Navigation
-                  </span>
-
-                  <Link
-                    href="/bookings"
-                    className="w-full flex items-center justify-center gap-2 p-3 bg-amber-50 hover:bg-amber-100/70 border border-amber-200/80 rounded-xl text-xs font-bold text-gray-900 transition-colors"
-                  >
-                    <Ticket size={16} className="text-[#B45309]" />
-                    <span>View My Bookings & Tickets</span>
-                  </Link>
-
-                  <a
-                    href="tel:+919890066580"
-                    className="w-full flex items-center justify-center gap-2 p-2.5 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
-                  >
-                    <Phone size={14} className="text-gray-400" />
-                    <span>Support: +91 98900 66580</span>
-                  </a>
-
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="w-full flex items-center justify-center gap-2 p-2.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                  >
-                    <LogOut size={15} />
-                    <span>Log Out of Account</span>
-                  </button>
-                </section>
+                  </section>
+                )}
               </div>
             </div>
 

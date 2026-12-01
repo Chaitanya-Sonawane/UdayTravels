@@ -83,4 +83,41 @@ describe('Profile / Account Page - Screenshot-matched UI', () => {
     expect(html).toContain('Saved Travellers')
     expect(html).toContain('Add Co-Passenger')
   })
+
+  it('renders sidebar overview dashboard without reward points and preserves font classes', () => {
+    const mockUser = {
+      uid: 'user_456',
+      displayName: 'Chaitanya Sonawane',
+      email: 'cs@example.com',
+      phoneNumber: '+917972425676',
+    } as any
+
+    const mockWallet = {
+      balancePaise: 75000,
+      availablePaise: 75000,
+      balanceDisplay: '₹750.00',
+      availableDisplay: '₹750.00',
+    }
+
+    const html = renderToString(
+      <AccountPageContent
+        initialUser={mockUser}
+        initialLoadingAuth={false}
+        initialWallet={mockWallet}
+      />
+    )
+
+    expect(html).toContain('font-jakarta')
+    expect(html).toContain('Account Overview')
+    expect(html).toContain('My Bookings')
+    expect(html).toContain('Saved Passengers')
+    expect(html).toContain('Profile Settings')
+    expect(html).toContain('Edit Profile')
+    expect(html).toContain('Total Bookings')
+    expect(html).toContain('Upcoming Trips')
+    expect(html).toContain('Wallet Balance')
+    expect(html).toContain('Upcoming Journey')
+    expect(html).toContain('View All Bookings')
+    expect(html).not.toMatch(/reward\s*point/i)
+  })
 })

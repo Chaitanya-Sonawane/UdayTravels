@@ -13,6 +13,7 @@ export async function GET(req: Request) {
 
   try {
     const wallet = await WalletsRepository.getWallet(auth.uid)
+    const transactions = await WalletsRepository.getLedger(auth.uid)
     return NextResponse.json({
       uid: auth.uid,
       balancePaise: wallet.balancePaise,
@@ -20,6 +21,7 @@ export async function GET(req: Request) {
       balanceDisplay: paiseToRupeesDisplay(wallet.balancePaise),
       availableDisplay: paiseToRupeesDisplay(wallet.availablePaise),
       activeHolds: wallet.activeHolds,
+      transactions,
     })
   } catch (err: unknown) {
     return AppError.fromUnknown(err).toResponse()
