@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import ModernLoading from '@/components/ui/ModernLoading'
 
 export default function PaymentPage() {
   const router = useRouter()
@@ -10,8 +11,10 @@ export default function PaymentPage() {
   }, [router])
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-      <div className="w-6 h-6 border-2 border-[#F8B018] border-t-transparent rounded-full animate-spin" />
-    </div>
+    <ModernLoading
+      message="Securing your payment session..."
+      subMessage="Redirecting to Booking Summary"
+      fullScreen={true}
+    />
   )
 }

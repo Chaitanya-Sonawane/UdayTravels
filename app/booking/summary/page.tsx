@@ -829,15 +829,11 @@ function BookingSummaryContent() {
   )
 }
 
+import Loading from '@/app/loading'
+
 export default function BookingSummaryPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-4">
-          <div className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
-        </div>
-      }
-    >
+    <Suspense fallback={<Loading />}>
       <BookingSummaryContent />
     </Suspense>
   )

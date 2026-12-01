@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import ModernLoading from '@/components/ui/ModernLoading'
 
 function LoginRedirect() {
   const router = useRouter()
@@ -16,15 +17,25 @@ function LoginRedirect() {
   }, [router, searchParams])
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] flex items-center justify-center p-4">
-      <div className="w-8 h-8 rounded-full border-2 border-[#F8B018] border-t-transparent animate-spin" />
-    </div>
+    <ModernLoading
+      message="Redirecting to Login..."
+      subMessage="Uday Travels Account Portal"
+      fullScreen={true}
+    />
   )
 }
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <ModernLoading
+          message="Opening Login..."
+          subMessage="Uday Travels Account Portal"
+          fullScreen={true}
+        />
+      }
+    >
       <LoginRedirect />
     </Suspense>
   )
