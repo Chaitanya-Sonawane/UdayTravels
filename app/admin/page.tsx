@@ -8,6 +8,7 @@ import { PassengerManifestDispatch } from '@/components/admin/PassengerManifestD
 import { TicketLookupAndOverrides } from '@/components/admin/TicketLookupAndOverrides'
 import { PaymentTransactionsLedger } from '@/components/admin/PaymentTransactionsLedger'
 import { TicketCancellationsLedger } from '@/components/admin/TicketCancellationsLedger'
+import { DriverLinkManager } from '@/components/admin/DriverLinkManager'
 import {
   Calendar,
   Ticket,
@@ -18,11 +19,12 @@ import {
   Route,
   Receipt,
   RotateCcw,
+  Link2,
 } from 'lucide-react'
 import { RouteId } from '@/lib/config/routes'
 import { todayIST } from '@/lib/time/ist'
 
-type AdminTab = 'scheduler' | 'counter' | 'routesheet' | 'manifest' | 'lookup' | 'payments' | 'cancellations'
+type AdminTab = 'scheduler' | 'counter' | 'routesheet' | 'manifest' | 'driver' | 'lookup' | 'payments' | 'cancellations'
 
 export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('scheduler')
@@ -138,6 +140,19 @@ export default function AdminPage() {
 
           <button
             type="button"
+            onClick={() => setActiveTab('driver')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
+              activeTab === 'driver'
+                ? 'bg-[#F8B018] text-gray-950 shadow-xs'
+                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
+            }`}
+          >
+            <Link2 size={14} />
+            <span>Driver Webapp Link</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('lookup')}
             className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
               activeTab === 'lookup'
@@ -205,6 +220,13 @@ export default function AdminPage() {
         {activeTab === 'manifest' && (
           <div className="animate-in fade-in duration-200">
             <PassengerManifestDispatch />
+          </div>
+        )}
+
+        {/* Tab 4b: Driver Webapp Link Generator */}
+        {activeTab === 'driver' && (
+          <div className="animate-in fade-in duration-200">
+            <DriverLinkManager />
           </div>
         )}
 
