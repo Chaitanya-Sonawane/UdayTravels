@@ -299,7 +299,9 @@ export async function POST(req: Request) {
       message: `Ticket ${ticketNo} successfully cancelled via Manual Admin Override. Seats immediately released back to bus inventory.`,
     })
   } catch (err: unknown) {
-    console.error('[Admin Manual Cancel API] Error:', err)
+    if (!(err instanceof AppError) || err.statusCode >= 500) {
+      console.error('[Admin Manual Cancel API] Error:', err)
+    }
     return AppError.fromUnknown(err).toResponse()
   }
 }

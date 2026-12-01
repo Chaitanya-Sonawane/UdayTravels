@@ -211,8 +211,8 @@ export function HomeBookingCard() {
           )
         }
       }
-    } catch (err) {
-      console.error('Error loading live availability:', err)
+    } catch {
+      // Fallback safely when offline or aborted without noisy browser console errors
     } finally {
       setLoading(false)
     }

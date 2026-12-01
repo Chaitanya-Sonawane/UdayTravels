@@ -62,6 +62,25 @@ function getCityCode(city?: string): string {
   return c.replace(/[^a-z]/g, '').slice(0, 3).toUpperCase() || 'UDY'
 }
 
+function isLocalTicketCancelled(ticketNo?: string): boolean {
+  if (typeof window === 'undefined' || !ticketNo) return false
+  try {
+    const local = localStorage.getItem(`uday_ticket_${ticketNo}`)
+    if (local) {
+      const parsed = JSON.parse(local)
+      const ls = String(parsed.status || '').trim().toUpperCase()
+      if (ls === 'CANCELLED' || ls === 'CANCELED' || parsed.cancelledAt) {
+        return true
+      }
+    }
+    const cancelledList = JSON.parse(localStorage.getItem('uday_cancelled_tickets') || '[]')
+    if (Array.isArray(cancelledList) && cancelledList.includes(ticketNo)) {
+      return true
+    }
+  } catch {}
+  return false
+}
+
 function isTicketCancelled(t: any): boolean {
   if (!t) return false
   const s = String(t.status || '').trim().toUpperCase()
@@ -75,22 +94,6 @@ function isTicketCancelled(t: any): boolean {
   }
   if (t.cancelledAt || t.cancellationReason || t.cancellationSource) {
     return true
-  }
-  if (typeof window !== 'undefined' && t.ticketNo) {
-    try {
-      const local = localStorage.getItem(`uday_ticket_${t.ticketNo}`)
-      if (local) {
-        const parsed = JSON.parse(local)
-        const ls = String(parsed.status || '').trim().toUpperCase()
-        if (ls === 'CANCELLED' || ls === 'CANCELED' || parsed.cancelledAt) {
-          return true
-        }
-      }
-      const cancelledList = JSON.parse(localStorage.getItem('uday_cancelled_tickets') || '[]')
-      if (Array.isArray(cancelledList) && cancelledList.includes(t.ticketNo)) {
-        return true
-      }
-    } catch {}
   }
   return false
 }
@@ -156,11 +159,13 @@ export default function TicketPage() {
         const cached = localStorage.getItem(`uday_ticket_${ticketNo}`)
         if (cached) {
           const parsed = JSON.parse(cached)
-          if (isTicketCancelled(parsed)) {
+          if (isTicketCancelled(parsed) || isLocalTicketCancelled(ticketNo)) {
             parsed.status = 'CANCELLED'
           }
           setTicket(parsed)
           setLoading(false)
+        } else if (isLocalTicketCancelled(ticketNo)) {
+          setTicket((prev: any) => (prev ? { ...prev, status: 'CANCELLED' } : prev))
         }
       } catch {}
     }

@@ -212,8 +212,8 @@ export function HomeAvailableBuses({
             )
           }
         }
-      } catch (err) {
-        console.error('Error fetching live availability:', err)
+      } catch {
+        // Fallback buses already preloaded cleanly without noisy browser console errors
       } finally {
         if (active) setLoading(false)
       }

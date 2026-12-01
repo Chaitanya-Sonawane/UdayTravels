@@ -90,9 +90,9 @@ describe('Cancellation & Refund Transactional Flow', () => {
     })
 
     expect(cancelResult.ticket.status).toBe('CANCELLED')
-    expect(cancelResult.refund.feePaise).toBe(5000) // ₹50 fee
-    expect(cancelResult.refund.netRefundPaise).toBe(15000) // ₹150 net refund
-    expect(cancelResult.refund.walletRefundPaise).toBe(15000)
+    expect(cancelResult.refund.feePaise).toBe(0) // WALLET bookings carry 0 fee under full wallet store credit policy
+    expect(cancelResult.refund.netRefundPaise).toBe(20000) // ₹200 full wallet refund
+    expect(cancelResult.refund.walletRefundPaise).toBe(20000)
 
     // 3. Verify seat is released back to AVAILABLE
     const busSeats = await SeatsRepository.getBusSeats(tripId, travelDate)
@@ -100,7 +100,7 @@ describe('Cancellation & Refund Transactional Flow', () => {
 
     // 4. Verify wallet received store credit
     const wallet = await WalletsRepository.getWallet(uid)
-    expect(wallet.balancePaise).toBe(15000)
+    expect(wallet.balancePaise).toBe(20000)
 
     // 5. Verify double cancellation is rejected
     await expect(

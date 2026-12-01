@@ -56,25 +56,8 @@ export function CancellationModal({
   initialTicket,
   initialTimeline,
 }: CancellationModalProps) {
-  const [ticket, setTicket] = useState<any>(() => {
-    if (initialTicket) return initialTicket
-    if (typeof window !== 'undefined' && ticketNo) {
-      try {
-        const stored = localStorage.getItem(`uday_ticket_${ticketNo}`)
-        if (stored) return JSON.parse(stored)
-      } catch {}
-    }
-    return null
-  })
-  const [loading, setLoading] = useState(() => {
-    if (initialTicket) return false
-    if (typeof window !== 'undefined' && ticketNo) {
-      try {
-        if (localStorage.getItem(`uday_ticket_${ticketNo}`)) return false
-      } catch {}
-    }
-    return true
-  })
+  const [ticket, setTicket] = useState<any>(() => initialTicket || null)
+  const [loading, setLoading] = useState(() => !initialTicket)
   const [error, setError] = useState('')
   const [walletBalancePaise, setWalletBalancePaise] = useState<number>(0)
   const [cancelling, setCancelling] = useState(false)
@@ -133,7 +116,33 @@ export function CancellationModal({
     let active = true
 
     async function loadData() {
-      setLoading(true)
+      let hasCachedTicket = false
+      if (typeof window !== 'undefined' && ticketNo) {
+        try {
+          const stored = localStorage.getItem(`uday_ticket_${ticketNo}`)
+          if (stored) {
+            const parsed = JSON.parse(stored)
+            if (parsed && active) {
+              setTicket(parsed)
+              if (parsed.passengers?.length) {
+                setSelectedSeats(parsed.passengers.map((p: any) => p.seat))
+              }
+              const depTime = parsed.pickup?.pickupTime || parsed.pickup?.time || '06:00'
+              setTimeline(
+                calculateCancellationTimeline({
+                  travelDate: parsed.travelDate,
+                  departureTime: depTime,
+                })
+              )
+              setLoading(false)
+              hasCachedTicket = true
+            }
+          }
+        } catch {}
+      }
+      if (!hasCachedTicket) {
+        setLoading(true)
+      }
       setError('')
       setCancelledResult(null)
       try {

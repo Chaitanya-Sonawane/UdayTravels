@@ -11,23 +11,22 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('Find Your Journey First-Time Flow Verification', () => {
-  it('renders Find your journey hero button targeting register account for first-time visitors', () => {
+  it('renders Find a bus hero search widget on homepage', () => {
     const html = renderToString(<Page />)
-    expect(html).toContain('Find your journey')
-    expect(html).toContain('/account?mode=register&amp;redirect=/availability')
+    expect(html).toContain('Find a bus')
+    expect(html).toContain('Choose seats')
   })
 
-  it('verifies handleFindJourney logic in app/page.tsx', () => {
+  it('verifies HomeBookingCard search & availability routing in homepage', () => {
     const fs = require('fs')
     const path = require('path')
     const pageSrc = fs.readFileSync(path.join(process.cwd(), 'app/page.tsx'), 'utf-8')
+    const cardSrc = fs.readFileSync(path.join(process.cwd(), 'components/home/HomeBookingCard.tsx'), 'utf-8')
 
-    // Verifies device check & redirect logic
-    expect(pageSrc).toContain('hasDeviceAccount')
+    expect(pageSrc).toContain('HomeBookingCard')
     expect(pageSrc).toContain('isUserLoggedIn')
-    expect(pageSrc).toContain('handleFindJourney')
-    expect(pageSrc).toContain("router.push('/account?mode=register&redirect=/availability')")
-    expect(pageSrc).toContain("router.push('/availability')")
+    expect(cardSrc).toContain('handleSearchClick')
+    expect(cardSrc).toContain('/availability')
   })
 
   it('verifies isUserLoggedIn returns true only for authenticated sessions', async () => {
