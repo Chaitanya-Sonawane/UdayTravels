@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, CreditCard, ShieldCheck } from 'lucide-react'
 import { RazorpayCheckoutButton } from '@/components/RazorpayCheckoutButton'
+import { formatTitleCaseWhileTyping, formatTitleCaseClean } from '@/lib/format/text'
 
 export default function RazorpayTestPage() {
   const [customRupees, setCustomRupees] = useState('200')
@@ -64,7 +65,8 @@ export default function RazorpayTestPage() {
               <input
                 type="text"
                 value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
+                onChange={(e) => setCustomerName(formatTitleCaseWhileTyping(e.target.value))}
+                onBlur={() => setCustomerName(formatTitleCaseClean(customerName))}
                 className="w-full bg-[#0B0F19] border border-white/15 rounded-lg px-4 py-2.5 text-white text-sm focus:border-[#F8B018] focus:outline-none"
               />
             </div>

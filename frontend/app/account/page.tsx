@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, Suspense } from 'react'
 import Link from 'next/link'
+import { formatTitleCaseWhileTyping, formatTitleCaseClean } from '@/lib/format/text'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowLeft,
@@ -1409,7 +1410,8 @@ export function AccountPageContent({
                                 <input
                                   type="text"
                                   value={newPassName}
-                                  onChange={(e) => setNewPassName(e.target.value)}
+                                  onChange={(e) => setNewPassName(formatTitleCaseWhileTyping(e.target.value))}
+                                  onBlur={() => setNewPassName(formatTitleCaseClean(newPassName))}
                                   placeholder="As per ID proof"
                                   required
                                 />
@@ -1843,7 +1845,8 @@ export function AccountPageContent({
                             <input
                               type="text"
                               value={newPassName}
-                              onChange={(e) => setNewPassName(e.target.value)}
+                              onChange={(e) => setNewPassName(formatTitleCaseWhileTyping(e.target.value))}
+                              onBlur={() => setNewPassName(formatTitleCaseClean(newPassName))}
                               placeholder="As per ID proof"
                               required
                             />
@@ -1930,7 +1933,8 @@ export function AccountPageContent({
                           <input
                             type="text"
                             value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
+                            onChange={(e) => setEditName(formatTitleCaseWhileTyping(e.target.value))}
+                            onBlur={() => setEditName(formatTitleCaseClean(editName))}
                             placeholder="As per ID proof"
                             required
                           />
@@ -2155,7 +2159,8 @@ export function AccountPageContent({
                         <input
                           id="regName"
                           value={regName}
-                          onChange={(e) => setRegName(e.target.value)}
+                          onChange={(e) => setRegName(formatTitleCaseWhileTyping(e.target.value))}
+                          onBlur={() => setRegName(formatTitleCaseClean(regName))}
                           placeholder="As per ID proof"
                           required
                         />

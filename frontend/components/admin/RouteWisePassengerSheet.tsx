@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { formatTitleCaseWhileTyping, formatTitleCaseClean } from '@/lib/format/text'
 import {
   Route,
   UserPlus,
@@ -928,7 +929,8 @@ export function RouteWisePassengerSheet() {
                     required
                     placeholder="e.g. Ramesh Patil"
                     value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
+                    onChange={(e) => setNewName(formatTitleCaseWhileTyping(e.target.value))}
+                    onBlur={() => setNewName(formatTitleCaseClean(newName))}
                     className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#F8B018]"
                   />
                 </div>

@@ -23,6 +23,7 @@ import {
 import { useEffect, useState, useMemo } from 'react'
 import { useBookingStore, type RiderGender, type PassengerPrefs, type Passenger } from '@/lib/booking-store'
 import { todayIST } from '@/lib/time/ist'
+import { formatTitleCaseWhileTyping, formatTitleCaseClean } from '@/lib/format/text'
 import { fetchCurrentProfile, subscribeToAuth, signOutUser } from '@/lib/auth/client-auth'
 import { SavedPassenger, UserProfile } from '@/lib/schema/account'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
@@ -276,7 +277,8 @@ function PassengerCard({
           </label>
           <input
             value={name}
-            onChange={(event) => onChange({ name: event.target.value })}
+            onChange={(event) => onChange({ name: formatTitleCaseWhileTyping(event.target.value) })}
+            onBlur={() => onChange({ name: formatTitleCaseClean(name) })}
             placeholder="As per ID proof"
             required
             className={`w-full h-11 px-3.5 rounded-xl border text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-all ${
@@ -576,7 +578,7 @@ export default function PassengersPage() {
 
             if (needsUpdate) {
               store.updatePassenger(p1.id, {
-                name: data.profile.name,
+                name: formatTitleCaseClean(data.profile.name),
                 age: String(data.profile.age || 28),
                 gender: normalizedGender,
               })

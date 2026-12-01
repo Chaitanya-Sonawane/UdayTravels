@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { formatTitleCaseWhileTyping, formatTitleCaseClean } from '@/lib/format/text'
 import {
   Ticket,
   User,
@@ -1261,7 +1262,8 @@ export function ManualCounterBooking({
                       required
                       placeholder={`Passenger ${idx + 1} Name`}
                       value={pax.name}
-                      onChange={(e) => handleUpdatePassenger(idx, 'name', e.target.value)}
+                      onChange={(e) => handleUpdatePassenger(idx, 'name', formatTitleCaseWhileTyping(e.target.value))}
+                      onBlur={() => handleUpdatePassenger(idx, 'name', formatTitleCaseClean(pax.name))}
                       className="w-full px-3 py-2 rounded-xl bg-white border border-gray-200 text-xs font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#F8B018]"
                     />
                   </div>
