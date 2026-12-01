@@ -89,6 +89,8 @@ describe('My Bookings Page & Historical Tickets Repository', () => {
     expect(html).toContain('Upcoming (0)')
     expect(html).toContain('Previous / Past (0)')
     expect(html).toContain('Cancelled (0)')
+    expect(html).toContain('bg-[#F8B018]')
+    expect(html).not.toContain('bg-[#0B0F19]')
     expect(html).toContain('Search PNR, route, or passenger...')
     expect(html).toContain('Book a seat')
     expect(html).toContain('/availability')

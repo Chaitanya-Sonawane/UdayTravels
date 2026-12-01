@@ -413,30 +413,10 @@ export default function BookingsPage() {
               All your upcoming, completed, and previous bookings sorted chronologically.
             </p>
           </div>
-
-          {!loading && counts.all > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-bold text-xs">
-                <TicketIcon size={13} className="text-[#F8B018]" />
-                <span>{counts.all} Total</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs">
-                <span>{counts.upcoming} Upcoming</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs">
-                <span>{counts.completed} Completed</span>
-              </span>
-              {counts.cancelled > 0 && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 font-bold text-xs">
-                  <span>{counts.cancelled} Cancelled</span>
-                </span>
-              )}
-            </div>
-          )}
         </div>
       </section>
 
-      <div className="hub-content space-y-5 max-w-xl lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+      <div className="space-y-5 w-full max-w-xl lg:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
         {/* Search & Filter Controls Bar (Aligned Side-by-Side on Laptop) */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           {/* Status Filter Tabs */}
@@ -457,8 +437,8 @@ export default function BookingsPage() {
                   onClick={() => setActiveFilter(tab.id)}
                   className={`px-3.5 py-2 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer border ${
                     active
-                      ? 'bg-[#0B0F19] border-[#0B0F19] text-[#F8B018] font-bold shadow-xs'
-                      : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50 font-semibold'
+                      ? 'bg-[#F8B018] border-[#F59E0B] text-[#0B0F19] font-extrabold shadow-xs'
+                      : 'bg-white border-gray-200 text-gray-700 hover:bg-amber-50/60 hover:border-amber-300 font-semibold'
                   }`}
                 >
                   {tab.label}
@@ -656,8 +636,8 @@ export default function BookingsPage() {
                       </div>
 
                       <div className="text-right shrink-0">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-mono font-bold bg-slate-900 text-[#F8B018] px-2.5 py-1 rounded-lg">
-                          <BusFront size={12} />
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-black bg-amber-50 border border-amber-300/80 text-amber-950 px-2.5 py-1 rounded-lg shadow-2xs">
+                          <BusFront size={12} className="text-[#D97706]" />
                           {t.busNumber || 'MH 16 DP 4951'}
                         </span>
                       </div>
