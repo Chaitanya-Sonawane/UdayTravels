@@ -365,7 +365,8 @@
 .account-hero-copy small { display: block; margin-top: .65rem; color: rgba(255,255,255,.76); font-size: .72rem; }
 .account-form { display: flex; flex-direction: column; gap: 1rem; width: 100%; margin: 0 auto; padding: 1rem; padding-bottom: 2rem; }
 @media (max-width: 767px) { .account-form { max-width: 460px; } }
-@media (min-width: 768px) { .account-form { max-width: 1200px; padding: 1.5rem 2rem; } }
+@media (min-width: 768px) { .account-form { max-width: 100%; padding: 1.5rem 2rem; } }
+@media (min-width: 1280px) { .account-form { padding: 2rem 3rem; } }
 .profile-card, .consent-card, .account-created-card { border: 1px solid #E5E7EB; border-radius: 1rem; background: #fff; padding: 1rem; box-shadow: 0 2px 8px rgba(17,24,39,.04); }
 .profile-card { display: flex; flex-direction: column; gap: 1rem; }
 .profile-card-title { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }

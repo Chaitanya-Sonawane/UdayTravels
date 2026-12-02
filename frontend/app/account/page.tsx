@@ -977,7 +977,7 @@ export function AccountPageContent({
       </section>
 
       {/* Main Form & Profile Content Stack */}
-      <div className="account-form w-full max-w-[390px] sm:max-w-[460px] md:max-w-6xl lg:max-w-7xl mx-auto px-3 sm:px-6 md:px-8 -mt-8 relative z-[1] space-y-5 pb-24">
+      <div className="account-form w-full max-w-[390px] sm:max-w-[460px] md:max-w-none lg:max-w-none mx-auto px-3 sm:px-6 md:px-8 lg:px-12 -mt-6 relative z-[1] space-y-5 pb-24">
         {/* Loading Spinner */}
         {loadingAuth && (
           <div className="text-center py-12 bg-white rounded-2xl border border-gray-200 shadow-sm max-w-[460px] mx-auto">
@@ -2210,24 +2210,24 @@ export function AccountPageContent({
 
         {/* LOGGED OUT: TABBED LOGIN / CREATE ACCOUNT FORM */}
         {!loadingAuth && !currentUser && (
-          <div className="w-full max-w-[460px] md:max-w-5xl mx-auto md:grid md:grid-cols-12 md:gap-8 items-center">
-            {/* Left side on laptop: Account Illustration seamlessly merged into white background */}
-            <div className="hidden md:flex md:col-span-5 md:sticky md:top-24 items-center justify-center">
+          <div className="w-full max-w-[460px] md:max-w-none mx-auto md:grid md:grid-cols-12 md:gap-8 lg:gap-12 items-center">
+            {/* Left side on laptop/desktop: Large Account Illustration spanning left half cleanly */}
+            <div className="hidden md:flex md:col-span-6 lg:col-span-6 md:sticky md:top-24 items-center justify-center">
               <img
                 src="/images/account-hero-illustration.png"
                 alt="Uday Travels Account Features"
                 style={{
                   WebkitMaskImage:
-                    'radial-gradient(ellipse 92% 90% at 50% 48%, #000000 72%, transparent 100%)',
+                    'radial-gradient(ellipse 84% 82% at 50% 48%, #000000 62%, transparent 98%)',
                   maskImage:
-                    'radial-gradient(ellipse 92% 90% at 50% 48%, #000000 72%, transparent 100%)',
+                    'radial-gradient(ellipse 84% 82% at 50% 48%, #000000 62%, transparent 98%)',
                 }}
-                className="w-full max-w-[440px] h-auto object-contain mix-blend-multiply select-none pointer-events-none"
+                className="w-full h-auto max-h-[680px] object-contain mix-blend-multiply select-none pointer-events-none"
               />
             </div>
 
-            {/* Right side (Mobile: 100%, Laptop: 7 cols): Mode Tabs + Auth Form */}
-            <div className="w-full md:col-span-7 space-y-3.5">
+            {/* Right side (Mobile: 100%, Laptop/Desktop: Full Right Half): Mode Tabs + Auth Form */}
+            <div className="w-full md:col-span-6 lg:col-span-6 space-y-3.5">
               {redirectUrl && (
                 <div className="rounded-xl border border-[#F8B018]/40 bg-[#F8B018]/10 p-3.5 text-xs text-[#8c5900] flex items-center gap-2.5 shadow-sm">
                   <Sparkles className="w-5 h-5 flex-shrink-0 text-[#F8B018]" />
