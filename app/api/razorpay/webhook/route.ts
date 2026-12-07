@@ -1,47 +1,32 @@
 import { NextResponse } from 'next/server'
-import { verifyWebhookSignature } from '@/lib/payments/signature'
+import { withApiGateway } from '@/lib/server/gateway'
 import { WebhookEventsRepository } from '@/lib/data/webhook-events.repo'
 import { confirmBooking } from '@/lib/payments/confirm'
 import { OrdersRepository } from '@/lib/data/orders.repo'
 import { RefundsRepository } from '@/lib/data/refunds.repo'
-import { getAdminDb } from '@/lib/firebase/admin'
 
 export const runtime = 'nodejs'
 
-export async function POST(req: Request) {
-  const signature = req.headers.get('x-razorpay-signature')
-  if (!signature) {
-    return NextResponse.json(
-      { error: { code: 'INVALID_SIGNATURE', message: 'Missing x-razorpay-signature header' } },
-      { status: 400 }
-    )
-  }
+export const POST = withApiGateway(
+  {
+    name: 'razorpay.webhook',
+    auth: 'WEBHOOK',
+    rateLimit: { bucket: 'rzp_webhook', max: 300, windowMs: 60_000, keyBy: 'ip' },
+    auditAction: 'RAZORPAY_WEBHOOK_RECEIVED',
+  },
+  async ({ ctx }) => {
+    const rawBody = ctx.rawBody ?? ''
 
-  // 1. Read raw body as text for HMAC SHA-256 cryptographic signature verification (BEFORE JSON parsing)
-  const rawBody = await req.text()
-
-  const isValid = verifyWebhookSignature({ rawBody, signature })
-  if (!isValid) {
-    const isMock =
-      process.env.NODE_ENV !== 'production' && signature.includes('mock_webhook_signature')
-    if (!isMock) {
+    // 2. Parse payload ONLY after signature verification succeeds
+    let eventPayload: any
+    try {
+      eventPayload = JSON.parse(rawBody)
+    } catch {
       return NextResponse.json(
-        { error: { code: 'INVALID_SIGNATURE', message: 'Webhook signature verification failed' } },
+        { error: { code: 'INVALID_WEBHOOK', message: 'Malformed JSON payload' } },
         { status: 400 }
       )
     }
-  }
-
-  // 2. Parse payload ONLY after signature verification succeeds
-  let eventPayload: any
-  try {
-    eventPayload = JSON.parse(rawBody)
-  } catch {
-    return NextResponse.json(
-      { error: { code: 'INVALID_WEBHOOK', message: 'Malformed JSON payload' } },
-      { status: 400 }
-    )
-  }
 
   const eventType = eventPayload.event || 'unknown'
   const eventId =
@@ -126,4 +111,4 @@ export async function POST(req: Request) {
     console.error(`[Webhook Error] Processing ${eventType} (${eventId}) failed:`, err?.message || err)
     return NextResponse.json({ error: 'Internal processing error' }, { status: 500 })
   }
-}
+})

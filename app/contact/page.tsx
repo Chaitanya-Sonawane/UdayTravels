@@ -3,8 +3,17 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, Phone, Mail, MessageCircle, MapPin, Clock, ArrowUpRight } from 'lucide-react'
+import {
+  normalizeTelHref,
+  normalizeWhatsAppHref,
+  useSiteSettings,
+} from '@/lib/client/site-settings'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export default function ContactPage() {
+  const s = useSiteSettings()
+  const { isMr } = useUserLanguage()
   const [openContact, setOpenContact] = useState<string | null>('01')
 
   const toggleContact = (id: string) => {
@@ -14,39 +23,51 @@ export default function ContactPage() {
   const contacts = [
     {
       id: '01',
-      title: 'Telephone Helpline & Dispatch Desk',
+      title: isMr ? 'फोन मदत केंद्र आणि बुकिंग संपर्क' : 'Telephone Helpline & Dispatch Desk',
       content: (
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <p>
-            Direct 24/7 telephonic booking queries, departure times, pickup coordination, and route assistance.
+            {isMr
+              ? 'बसची वेळ, स्टॉपची माहिती किंवा तिकीट बुकिंगमधील कोणत्याही मदतीसाठी २४ तास थेट फोन करा.'
+              : 'Direct 24/7 telephonic booking queries, departure times, pickup coordination, and route assistance.'}
           </p>
           <div className="pt-1 flex flex-wrap gap-4 font-mono text-sm">
             <a
-              href="tel:+919890066580"
+              href={normalizeTelHref(s.contactPhone)}
               className="px-5 py-3 rounded-xl bg-white/[0.06] border border-white/15 text-white font-bold inline-flex items-center gap-2 hover:bg-[#F8B018] hover:text-[#0B0F19] hover:border-transparent transition-colors"
             >
-              <Phone size={15} className="text-[#F8B018] group-hover:text-inherit" /> +91 98900 66580
+              <Phone size={15} className="text-[#F8B018] group-hover:text-inherit" /> {s.contactPhone}
             </a>
+            {s.secondaryPhone && (
+              <a
+                href={normalizeTelHref(s.secondaryPhone)}
+                className="px-5 py-3 rounded-xl bg-white/[0.06] border border-white/15 text-white font-bold inline-flex items-center gap-2 hover:bg-[#F8B018] hover:text-[#0B0F19] hover:border-transparent transition-colors"
+              >
+                <Phone size={15} className="text-[#F8B018] group-hover:text-inherit" /> {s.secondaryPhone}
+              </a>
+            )}
           </div>
         </div>
       ),
     },
     {
       id: '02',
-      title: 'WhatsApp Instant Support & QR E-Ticket Delivery',
+      title: isMr ? 'व्हॉट्सअ‍ॅप त्वरित मदत व QR तिकीट सेवा' : 'WhatsApp Instant Support & QR E-Ticket Delivery',
       content: (
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <p>
-            Connect directly with our customer desk on WhatsApp for live location sharing, seat re-issues, and rapid replies.
+            {isMr
+              ? 'बसचे लाईव्ह लोकेशन, तिकीट माहिती किंवा कोणत्याही मदतीसाठी व्हॉट्सअ‍ॅपवर थेट मेसेज करा.'
+              : 'Connect directly with our customer desk on WhatsApp for live location sharing, seat re-issues, and rapid replies.'}
           </p>
           <div className="pt-1">
             <a
-              href="https://wa.me/919890066580"
+              href={normalizeWhatsAppHref(s.whatsappNumber)}
               target="_blank"
               rel="noreferrer"
               className="px-5 py-3 rounded-xl bg-[#25D366] text-white font-bold inline-flex items-center gap-2 hover:bg-[#20ba5a] transition-colors"
             >
-              <MessageCircle size={16} /> Chat on WhatsApp (+91 98900 66580)
+              <MessageCircle size={16} /> {isMr ? `व्हॉट्सअ‍ॅपवर मेसेज करा (${s.whatsappNumber})` : `Chat on WhatsApp (${s.whatsappNumber})`}
             </a>
           </div>
         </div>
@@ -54,18 +75,20 @@ export default function ContactPage() {
     },
     {
       id: '03',
-      title: 'Official Email & Corporate Booking Requests',
+      title: isMr ? 'ईमेल आणि ग्रुप बस बुकिंग संपर्क' : 'Official Email & Corporate Booking Requests',
       content: (
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <p>
-            Send corporate bus charter requests, invoice inquiries, or formal feedback to our central office desk.
+            {isMr
+              ? 'पावती, ग्रुप बस बुकिंग किंवा तक्रारींसाठी आमच्या अधिकृत ईमेलवर संपर्क साधा.'
+              : 'Send corporate bus charter requests, invoice inquiries, or formal feedback to our central office desk.'}
           </p>
           <div className="pt-1">
             <a
-              href="mailto:udaytravels6787@gmail.com"
+              href={`mailto:${s.supportEmail}`}
               className="px-5 py-3 rounded-xl border border-white/15 bg-white/[0.04] text-white font-bold inline-flex items-center gap-2 hover:bg-white/[0.08] transition-colors"
             >
-              <Mail size={15} className="text-[#F8B018]" /> udaytravels6787@gmail.com
+              <Mail size={15} className="text-[#F8B018]" /> {s.supportEmail}
             </a>
           </div>
         </div>
@@ -73,17 +96,14 @@ export default function ContactPage() {
     },
     {
       id: '04',
-      title: 'Head Office & Operating Counter (Ahilyanagar)',
+      title: isMr ? 'मुख्य ऑफिस आणि तिकीट काउंटर (अहिल्यानगर)' : 'Head Office & Operating Counter (Ahilyanagar)',
       content: (
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <p className="font-medium text-white">
-            Shop no. 13, Santachaya Apartment,<br />
-            Opposite Kohinoor Maangal Karyalaya,<br />
-            Gulmohar Road, Savedi, Ahilyanagar,<br />
-            Maharashtra 414003
+            {s.address}
           </p>
           <div className="flex items-center gap-2 text-xs text-neutral-400 pt-1">
-            <Clock size={14} className="text-[#F8B018]" /> Counter operating hours: Daily 05:00 AM – 10:30 PM
+            <Clock size={14} className="text-[#F8B018]" /> {isMr ? `ऑफिस वेळ: ${s.workingHours}` : `Counter operating hours: ${s.workingHours}`}
           </div>
           <div className="pt-2">
             <a
@@ -106,32 +126,39 @@ export default function ContactPage() {
         <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors">
           <ArrowLeft size={16} /> Back to home
         </Link>
-        <Link href="/" className="inline-flex items-center gap-2.5 group" title="Uday Travels Home">
-          <span className="brand-logo-mark w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center text-[11px] sm:text-xs tracking-wider shadow-md shadow-[#F8B018]/25 transition-transform group-hover:scale-105 shrink-0" style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}>
-            UT
-          </span>
-          <span className="font-mono font-bold tracking-widest text-xs uppercase text-[#F8B018] group-hover:text-white transition-colors">
-            CONTACT UDAY TRAVELS
-          </span>
-        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageToggle variant="dark" compact />
+          <Link href="/" className="inline-flex items-center gap-2.5 group" title="Uday Travels Home">
+            <span className="brand-logo-mark w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center text-[11px] sm:text-xs tracking-wider shadow-md shadow-[#F8B018]/25 transition-transform group-hover:scale-105 shrink-0" style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}>
+              UT
+            </span>
+            <span className="font-mono font-bold tracking-widest text-xs uppercase text-[#F8B018] group-hover:text-white transition-colors hidden sm:inline">
+              {isMr ? 'उदय ट्रॅव्हल्स संपर्क' : 'CONTACT UDAY TRAVELS'}
+            </span>
+          </Link>
+        </div>
       </header>
 
       <section className="max-w-[1440px] w-full mx-auto px-5 py-12 md:py-20 md:px-10 xl:px-16 space-y-12">
         <div className="border-b border-white/10 pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
-            <span className="text-xs uppercase tracking-widest text-[#F8B018] font-mono font-bold block mb-2">24/7 Traveller Support</span>
+            <span className="text-xs uppercase tracking-widest text-[#F8B018] font-mono font-bold block mb-2">
+              {isMr ? '२४ तास प्रवासी मदत केंद्र' : '24/7 Traveller Support'}
+            </span>
             <h1 className="text-3xl sm:text-4xl md:text-6xl font-black uppercase text-white font-[family-name:var(--font-archivo)] tracking-tight">
-              Get in touch
+              {isMr ? 'संपर्क साधा' : 'Get in touch'}
             </h1>
             <p className="text-neutral-400 mt-3 text-sm md:text-base max-w-2xl leading-relaxed">
-              Have questions about your bus schedule, pickup point, or booking? Our team is always here to assist you.
+              {isMr
+                ? 'बसचे वेळापत्रक, चढण्याचे ठिकाण किंवा तिकीट बुकिंगबद्दल काही प्रश्न असल्यास आमची टीम सदैव मदतीसाठी तयार आहे.'
+                : 'Have questions about your bus schedule, pickup point, or booking? Our team is always here to assist you.'}
             </p>
           </div>
           <Link
             href="/availability"
             className="inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-xl bg-[#F8B018] text-[#0B0F19] font-bold text-xs hover:bg-[#ffb020] transition-colors shrink-0 shadow-md self-start md:self-auto"
           >
-            Check Bus Availability <ArrowUpRight size={15} />
+            {isMr ? 'उपलब्ध बसेस पहा' : 'Check Bus Availability'} <ArrowUpRight size={15} />
           </Link>
         </div>
 
@@ -183,25 +210,31 @@ export default function ContactPage() {
 
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div>
-            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#F8B018] block mb-1">Need a ride today?</span>
-            <strong className="text-white text-lg sm:text-xl font-bold block">Ahilyanagar ↔ Pune Express Coaches</strong>
-            <span className="text-xs text-neutral-400">Scheduled departures throughout the morning, afternoon, and evening.</span>
+            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#F8B018] block mb-1">
+              {isMr ? 'आज प्रवास करायचा आहे का?' : 'Need a ride today?'}
+            </span>
+            <strong className="text-white text-lg sm:text-xl font-bold block">
+              {isMr ? 'अहिल्यानगर ↔ पुणे थेट बस सेवा' : 'Ahilyanagar ↔ Pune Express Coaches'}
+            </strong>
+            <span className="text-xs text-neutral-400">
+              {isMr ? 'सकाळ, दुपार आणि संध्याकाळच्या नियमित वेळापत्रकानुसार बसेस.' : 'Scheduled departures throughout the morning, afternoon, and evening.'}
+            </span>
           </div>
           <Link
             href="/availability"
             className="inline-flex items-center justify-center gap-1.5 px-5 py-3 rounded-xl bg-[#F8B018] text-[#0B0F19] font-bold text-xs hover:bg-[#ffb020] transition-colors shrink-0 shadow-md"
           >
-            Check Bus Availability <ArrowUpRight size={14} />
+            {isMr ? 'बस उपलब्धता पहा' : 'Check Bus Availability'} <ArrowUpRight size={14} />
           </Link>
         </div>
 
         <div className="pt-8 border-t border-white/10 flex items-center justify-between text-xs text-neutral-400">
           <div className="flex items-center gap-2.5">
             <span className="w-5 h-5 bg-[#F8B018] text-[#0B0F19] font-black rounded flex items-center justify-center text-[10px]">UT</span>
-            <span>Uday Travels © 2026. All rights reserved.</span>
+            <span>{isMr ? 'उदय ट्रॅव्हल्स © २०२६. सर्व हक्क राखीव.' : 'Uday Travels © 2026. All rights reserved.'}</span>
           </div>
           <Link href="/" className="text-neutral-400 hover:text-white transition-colors">
-            Back to home →
+            {isMr ? 'मुख्य पानावर जा →' : 'Back to home →'}
           </Link>
         </div>
       </section>

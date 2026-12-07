@@ -28,6 +28,7 @@ import {
   CancellationTimeline,
 } from '@/lib/time/cancellation-format'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export interface CancellationModalProps {
   ticketNo: string
@@ -56,6 +57,7 @@ export function CancellationModal({
   initialTicket,
   initialTimeline,
 }: CancellationModalProps) {
+  const { isMr } = useUserLanguage()
   const [ticket, setTicket] = useState<any>(() => initialTicket || null)
   const [loading, setLoading] = useState(() => !initialTicket)
   const [error, setError] = useState('')
@@ -331,8 +333,13 @@ export function CancellationModal({
   const newWalletBalancePaise = walletBalancePaise + refundSplit.walletCreditPaise
   const perSeatAmountFormatted = (fullPaidPaise / (totalSeatsCount * 100)).toFixed(2)
 
-  const confirmButtonText =
-    selectedSeatsCount === 0
+  const confirmButtonText = isMr
+    ? selectedSeatsCount === 0
+      ? 'रद्द करण्यासाठी किमान १ सीट निवडा'
+      : selectedSeatsCount === totalSeatsCount
+      ? 'तिकीट रद्द करा'
+      : `सीट रद्द करा (${selectedSeats.join(', ')})`
+    : selectedSeatsCount === 0
       ? 'Select at least 1 seat to cancel'
       : selectedSeatsCount === totalSeatsCount
       ? 'Cancel Ticket'
@@ -388,8 +395,8 @@ export function CancellationModal({
             </strong>
           </div>
           <div className="flex justify-between">
-            <span className="text-gray-600">25% Source Refund</span>
-            <strong className="font-mono text-blue-900">{refundSplit.sourceRefundFormatted}</strong>
+            <span className="text-gray-600">25% Cancellation Charge (Not Refunded)</span>
+            <strong className="font-mono text-rose-700">− {refundSplit.cancellationFeeFormatted}</strong>
           </div>
           <div className="flex justify-between">
             <span className="text-gray-600">75% Uday Wallet Credit</span>
@@ -433,12 +440,14 @@ export function CancellationModal({
             </div>
             <div className="text-center sm:text-left">
               <h1 className="text-2xl sm:text-[28px] font-black text-gray-950 tracking-tight leading-tight">
-                {cancelledResult ? 'Booking Cancelled!' : 'Cancel Booking'}
+                {cancelledResult
+                  ? (isMr ? 'तिकीट रद्द झाले!' : 'Booking Cancelled!')
+                  : (isMr ? 'तिकीट रद्द करा' : 'Cancel Booking')}
               </h1>
               <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
                 {cancelledResult
-                  ? 'Your ticket has been cancelled and refund split processed.'
-                  : 'Uday Travels Policy & Ticket Details — review seats & refund before cancelling.'}
+                  ? (isMr ? 'तुमचे तिकीट रद्द झाले आहे आणि ७५% पैसे वॉलेटमध्ये जमा झाले आहेत.' : 'Your ticket has been cancelled and refund split processed.')
+                  : (isMr ? 'तिकीट रद्द करण्यापूर्वी सीट आणि वॉलेट परतावा तपासून घ्या.' : 'Uday Travels Policy & Ticket Details — review seats & refund before cancelling.')}
               </p>
             </div>
           </div>
@@ -502,8 +511,8 @@ export function CancellationModal({
 
             <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-left text-xs space-y-2.5">
               <div className="flex justify-between border-b border-emerald-200/60 pb-2">
-                <span className="text-gray-600">Refund to Payment Source (25%):</span>
-                <strong className="text-emerald-800 font-mono text-sm">{cancelledResult.refundAmount}</strong>
+                <span className="text-gray-600">25% Cancellation Charge (Not Refunded):</span>
+                <strong className="text-rose-700 font-mono text-sm">{cancelledResult.cancellationFee || refundSplit.cancellationFeeFormatted}</strong>
               </div>
               <div className="flex justify-between border-b border-emerald-200/60 pb-2">
                 <span className="text-gray-600">Credited to Uday Wallet (75%):</span>
@@ -676,7 +685,7 @@ export function CancellationModal({
                     <div className="space-y-2.5">
                       {ticket.passengers.map((p: any, idx: number) => {
                         const isSelected = selectedSeats.includes(p.seat)
-                        const seatRefund25 = (Number(perSeatAmountFormatted) * 0.25).toFixed(2)
+                        const seatCharge25 = (Number(perSeatAmountFormatted) * 0.25).toFixed(2)
                         const seatRefund75 = (Number(perSeatAmountFormatted) * 0.75).toFixed(2)
 
                         return (
@@ -750,9 +759,9 @@ export function CancellationModal({
 
                             {isSelected && (
                               <div className="mt-2.5 pt-2 border-t border-rose-200/70 flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-rose-900 gap-0.5">
-                                <span className="font-medium text-rose-800">Refund for this seat:</span>
+                                <span className="font-medium text-rose-800">Wallet credit for this seat:</span>
                                 <span className="font-mono font-semibold text-rose-950">
-                                  ₹{seatRefund25} (25% bank) + ₹{seatRefund75} (75% wallet)
+                                  ₹{seatRefund75} (75% wallet) · ₹{seatCharge25} (25% cancelled, not refunded)
                                 </span>
                               </div>
                             )}
@@ -804,13 +813,13 @@ export function CancellationModal({
                   </strong>
                 </div>
 
-                <div className="flex justify-between items-center text-gray-900 bg-blue-50/50 p-3 rounded-xl border border-blue-200/70">
+                <div className="flex justify-between items-center text-gray-900 bg-rose-50/60 p-3 rounded-xl border border-rose-200/80">
                   <div>
-                    <strong className="block font-bold text-xs text-blue-950">25% Refund to Source Method:</strong>
-                    <span className="text-[11px] text-blue-700/80 block mt-0.5">Bank / UPI within 3–5 business days</span>
+                    <strong className="block font-bold text-xs text-rose-950">25% Cancellation Charge (Not Refunded):</strong>
+                    <span className="text-[11px] text-rose-700/90 block mt-0.5">Cancelled fee — not refunded to Bank / UPI</span>
                   </div>
-                  <strong data-testid="refund-source-amount" className="font-mono text-sm font-black text-blue-950 pl-2">
-                    {refundSplit.sourceRefundFormatted}
+                  <strong data-testid="cancellation-charge-amount" className="font-mono text-sm font-black text-rose-700 pl-2">
+                    − {refundSplit.cancellationFeeFormatted}
                   </strong>
                 </div>
 
@@ -851,7 +860,7 @@ export function CancellationModal({
                   >
                     {cancelling ? (
                       <>
-                        <Loader2 size={16} className="animate-spin" /> Processing Cancellation...
+                        <Loader2 size={16} className="animate-spin" /> {isMr ? 'तिकीट रद्द होत आहे...' : 'Processing Cancellation...'}
                       </>
                     ) : (
                       <span>{confirmButtonText}</span>
@@ -864,7 +873,7 @@ export function CancellationModal({
                     disabled={cancelling}
                     className="w-full py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 font-bold text-xs cursor-pointer transition-colors"
                   >
-                    Keep My Booking (Go Back)
+                    {isMr ? 'तिकीट कायम ठेवा (मागे जा)' : 'Keep My Booking (Go Back)'}
                   </button>
                 </div>
               </section>
@@ -923,8 +932,8 @@ export function CancellationModal({
                   </Link>
                 </div>
                 <ul className="space-y-1.5 text-xs text-gray-600 list-disc pl-4">
-                  <li>Cancellations close 2 hours prior to departure.</li>
-                  <li>25% returns to your payment source; 75% credits instantly to Uday Wallet.</li>
+                  <li>Cancellations close 4 hours prior to departure.</li>
+                  <li>25% cancellation charge applies (not refunded); 75% credits instantly to Uday Wallet.</li>
                   <li>Cancelled seats are immediately released for other riders.</li>
                 </ul>
               </div>
@@ -1003,8 +1012,8 @@ export function CancellationModal({
 
             <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 text-left text-xs space-y-2">
               <div className="flex justify-between border-b border-emerald-200/60 pb-2">
-                <span className="text-gray-600">Refund to Payment Source (25%):</span>
-                <strong className="text-emerald-800 font-mono text-sm">{cancelledResult.refundAmount}</strong>
+                <span className="text-gray-600">25% Cancellation Charge (Not Refunded):</span>
+                <strong className="text-rose-700 font-mono text-sm">{cancelledResult.cancellationFee || refundSplit.cancellationFeeFormatted}</strong>
               </div>
               <div className="flex justify-between border-b border-emerald-200/60 pb-2">
                 <span className="text-gray-600">Credited to Uday Wallet (75%):</span>
@@ -1153,7 +1162,7 @@ export function CancellationModal({
                 <div className="space-y-2.5">
                   {ticket.passengers.map((p: any) => {
                     const isSelected = selectedSeats.includes(p.seat)
-                    const seatRefund25 = (Number(perSeatAmountFormatted) * 0.25).toFixed(2)
+                    const seatCharge25 = (Number(perSeatAmountFormatted) * 0.25).toFixed(2)
                     const seatRefund75 = (Number(perSeatAmountFormatted) * 0.75).toFixed(2)
 
                     return (
@@ -1218,16 +1227,20 @@ export function CancellationModal({
                                   : 'bg-gray-100 text-gray-600 border-gray-200'
                               }`}
                             >
-                              {isSelected ? 'Cancel Seat' : 'Keep Confirmed'}
+                              {isSelected ? (isMr ? 'ही सीट रद्द करा' : 'Cancel Seat') : (isMr ? 'कायम ठेवा' : 'Keep Confirmed')}
                             </span>
                           </div>
                         </div>
 
                         {isSelected && (
                           <div className="mt-2.5 pt-2.5 border-t border-rose-200/70 flex flex-col sm:flex-row sm:items-center justify-between text-[11px] text-rose-900/90 gap-0.5">
-                            <span className="font-medium text-rose-800">Refund for this seat:</span>
+                            <span className="font-medium text-rose-800">
+                              {isMr ? 'या सीटसाठी वॉलेट परतावा:' : 'Wallet credit for this seat:'}
+                            </span>
                             <span className="font-mono font-semibold text-rose-950">
-                              ₹{seatRefund25} (25% bank) + ₹{seatRefund75} (75% wallet)
+                              {isMr
+                                ? `₹${seatRefund75} (७५% वॉलेट) · ₹${seatCharge25} (२५% रद्द शुल्क)`
+                                : `₹${seatRefund75} (75% wallet) · ₹${seatCharge25} (25% cancelled, not refunded)`}
                             </span>
                           </div>
                         )}
@@ -1291,7 +1304,7 @@ export function CancellationModal({
 
                     {timeline.isClosed && (
                       <p className="text-[11px] text-red-700 mt-1 leading-normal font-medium">
-                        The cutoff window (2 hours prior to scheduled departure) has ended. Cancellations cannot be processed.
+                        The cutoff window (4 hours prior to scheduled departure) has ended. Cancellations cannot be processed.
                       </p>
                     )}
 
@@ -1313,22 +1326,22 @@ export function CancellationModal({
                 <div className="flex items-center gap-2">
                   <Wallet size={18} className="text-[#D97706]" />
                   <strong className="text-gray-900 text-xs sm:text-sm uppercase tracking-wide font-extrabold">
-                    Refund Breakdown &amp; Wallet Credit
+                    {isMr ? 'परतावा आणि वॉलेट जमा तपशील' : 'Refund Breakdown & Wallet Credit'}
                   </strong>
                 </div>
                 {ticket.passengers.length > 1 && (
                   <span className="text-[11px] font-mono font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-lg shadow-2xs">
-                    {selectedSeatsCount} of {ticket.passengers.length} seat(s)
+                    {isMr ? `${ticket.passengers.length} पैकी ${selectedSeatsCount} सीट` : `${selectedSeatsCount} of ${ticket.passengers.length} seat(s)`}
                   </span>
                 )}
               </div>
 
               <div className="flex justify-between items-center text-gray-600 font-medium">
                 <div>
-                  <span className="block text-gray-700 font-semibold">Total Amount Paid:</span>
+                  <span className="block text-gray-700 font-semibold">{isMr ? 'एकूण भरलेली रक्कम:' : 'Total Amount Paid:'}</span>
                   {ticket.passengers.length > 1 && selectedSeatsCount !== totalSeatsCount && (
                     <span className="text-[10px] text-gray-400 block font-normal">
-                      Prorated for {selectedSeatsCount} selected seat{selectedSeatsCount === 1 ? '' : 's'}
+                      {isMr ? `निवडलेल्या ${selectedSeatsCount} सीटसाठी रक्कम` : `Prorated for ${selectedSeatsCount} selected seat${selectedSeatsCount === 1 ? '' : 's'}`}
                     </span>
                   )}
                 </div>
@@ -1337,20 +1350,28 @@ export function CancellationModal({
                 </strong>
               </div>
 
-              <div className="flex justify-between items-center text-gray-900 bg-blue-50/40 p-3 sm:p-3.5 rounded-xl border border-blue-200/70 shadow-2xs">
+              <div className="flex justify-between items-center text-gray-900 bg-rose-50/50 p-3 sm:p-3.5 rounded-xl border border-rose-200/80 shadow-2xs">
                 <div>
-                  <strong className="block font-bold text-xs text-blue-950">25% Refund to Source Method:</strong>
-                  <span className="text-[11px] text-blue-700/80 block mt-0.5">Returns to bank account / UPI within 3-5 business days</span>
+                  <strong className="block font-bold text-xs text-rose-950">
+                    {isMr ? '२५% रद्द शुल्क (परत मिळणार नाही):' : '25% Cancellation Charge (Not Refunded):'}
+                  </strong>
+                  <span className="text-[11px] text-rose-700/90 block mt-0.5">
+                    {isMr ? 'रद्द शुल्क — बँक किंवा UPI खात्यात परत येत नाही' : 'Cancelled fee — not refunded to Bank / UPI'}
+                  </span>
                 </div>
-                <strong data-testid="refund-source-amount" className="font-mono text-sm sm:text-base font-black text-blue-950 self-center pl-3">
-                  {refundSplit.sourceRefundFormatted}
+                <strong data-testid="cancellation-charge-amount" className="font-mono text-sm sm:text-base font-black text-rose-700 self-center pl-3">
+                  − {refundSplit.cancellationFeeFormatted}
                 </strong>
               </div>
 
               <div className="flex justify-between items-center text-gray-900 bg-amber-50/50 p-3 sm:p-3.5 rounded-xl border border-amber-200/80 shadow-2xs">
                 <div>
-                  <strong className="block font-bold text-xs text-amber-950">75% Credited to Uday Wallet:</strong>
-                  <span className="text-[11px] text-amber-700/80 block mt-0.5">Instant store credit for your next journey</span>
+                  <strong className="block font-bold text-xs text-amber-950">
+                    {isMr ? '७५% रक्कम उदय वॉलेटमध्ये जमा:' : '75% Credited to Uday Wallet:'}
+                  </strong>
+                  <span className="text-[11px] text-amber-700/80 block mt-0.5">
+                    {isMr ? 'पुढील प्रवासासाठी लगेच वापरता येईल' : 'Instant store credit for your next journey'}
+                  </span>
                 </div>
                 <strong data-testid="refund-wallet-amount" className="font-mono text-sm sm:text-base font-black text-amber-950 self-center pl-3">
                   {refundSplit.walletCreditFormatted}
@@ -1359,9 +1380,13 @@ export function CancellationModal({
 
               <div className="pt-3 border-t border-gray-100 flex justify-between items-center text-gray-700">
                 <div>
-                  <span className="block text-gray-900 text-xs font-bold">New wallet balance after cancellation:</span>
+                  <span className="block text-gray-900 text-xs font-bold">
+                    {isMr ? 'रद्द केल्यानंतर नवीन वॉलेट शिल्लक:' : 'New wallet balance after cancellation:'}
+                  </span>
                   <span className="text-[10px] text-gray-500 font-mono">
-                    Current: ₹{(walletBalancePaise / 100).toFixed(2)} + Credit: {refundSplit.walletCreditFormatted}
+                    {isMr
+                      ? `सध्याची: ₹${(walletBalancePaise / 100).toFixed(2)} + जमा: ${refundSplit.walletCreditFormatted}`
+                      : `Current: ₹${(walletBalancePaise / 100).toFixed(2)} + Credit: ${refundSplit.walletCreditFormatted}`}
                   </span>
                 </div>
                 <strong data-testid="new-wallet-balance" className="font-mono text-sm sm:text-base text-emerald-700 font-black">
@@ -1388,10 +1413,10 @@ export function CancellationModal({
           >
             {cancelling ? (
               <>
-                <Loader2 size={16} className="animate-spin" /> Processing Cancellation...
+                <Loader2 size={16} className="animate-spin" /> {isMr ? 'तिकीट रद्द होत आहे...' : 'Processing Cancellation...'}
               </>
             ) : (
-              <span>{confirmButtonText}</span>
+              <span>{isMr ? `रद्द करणे पक्के करा (${refundSplit.walletCreditFormatted} वॉलेटमध्ये)` : confirmButtonText}</span>
             )}
           </button>
 
@@ -1401,7 +1426,7 @@ export function CancellationModal({
             disabled={cancelling}
             className="w-full py-2 text-center text-xs text-gray-500 hover:text-gray-800 font-semibold cursor-pointer"
           >
-            Keep My Booking (Go Back)
+            {isMr ? 'तिकीट कायम ठेवा (मागे जा)' : 'Keep My Booking (Go Back)'}
           </button>
         </footer>
       )}

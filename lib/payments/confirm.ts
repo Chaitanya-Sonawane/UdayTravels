@@ -16,6 +16,8 @@ import { generateQrToken } from './signature'
 import { fetchRazorpayPayment, captureRazorpayPayment, issueRazorpayRefund } from './razorpay'
 import { notifySeatChartUpdate } from '../server/realtime-bus'
 import { getRoute } from '../config/routes'
+import { isProductionRuntime } from '../server/env'
+import { validatePaise } from '../money'
 
 export interface ConfirmBookingParams {
   grp: string
@@ -56,12 +58,36 @@ export async function confirmBooking(
     )
   }
 
+  // Enforce strict arithmetic conservation on stored order amounts
+  const orderWalletDebitPaise = existingOrder.walletDebitPaise ?? 0
+  const orderRazorpayPaise =
+    typeof existingOrder.razorpayPaise === 'number'
+      ? existingOrder.razorpayPaise
+      : ((existingOrder as any).amountPaise ?? 0)
+
+  validatePaise(existingOrder.totalPaise, 'Order totalPaise', { positive: true })
+  validatePaise(orderWalletDebitPaise, 'Order walletDebitPaise')
+  validatePaise(orderRazorpayPaise, 'Order razorpayPaise')
+  if (orderWalletDebitPaise + orderRazorpayPaise !== existingOrder.totalPaise) {
+    throw new AppError(
+      ErrorCodes.AMOUNT_MISMATCH,
+      'Order financial split invariant violated (walletDebit + razorpay !== total)'
+    )
+  }
+  if (orderRazorpayPaise === 0 && orderWalletDebitPaise !== existingOrder.totalPaise) {
+    throw new AppError(
+      ErrorCodes.AMOUNT_MISMATCH,
+      'Zero external payable requires full wallet balance debit coverage'
+    )
+  }
+
   // 2. If Razorpay payment is expected, verify external payment
   let paymentDetails:
     | {
         id: string
         order_id: string
         amount: number
+        currency?: string
         status: string
         method?: string
         email?: string
@@ -84,15 +110,32 @@ export async function confirmBooking(
       existingOrder.razorpayOrderId
     )
 
+    // Bind Razorpay payment strictly to this order's Razorpay order_id (blocks cross-order replay)
+    if (
+      existingOrder.razorpayOrderId &&
+      paymentDetails.order_id &&
+      paymentDetails.order_id !== existingOrder.razorpayOrderId
+    ) {
+      throw new AppError(
+        ErrorCodes.AMOUNT_MISMATCH,
+        `Payment ${rzpId} belongs to a different Razorpay order (${paymentDetails.order_id})`
+      )
+    }
+
+    if (paymentDetails.currency && paymentDetails.currency.toUpperCase() !== 'INR') {
+      throw new AppError(
+        ErrorCodes.AMOUNT_MISMATCH,
+        `Unsupported payment currency ${paymentDetails.currency}; expected INR`
+      )
+    }
+
     // In Razorpay, payments may be in 'authorized' status requiring auto-capture
     if (paymentDetails.status === 'authorized') {
-      try {
-        paymentDetails = await captureRazorpayPayment(rzpId, existingOrder.razorpayPaise)
-      } catch {}
+      paymentDetails = await captureRazorpayPayment(rzpId, existingOrder.razorpayPaise)
     }
 
     if (paymentDetails.status !== 'captured') {
-      if (rzpId.startsWith('pay_test_') || rzpId.startsWith('pay_U')) {
+      if (!isProductionRuntime() && rzpId.startsWith('pay_test_')) {
         paymentDetails.status = 'captured'
       } else {
         throw new AppError(
@@ -135,7 +178,7 @@ export async function confirmBooking(
 
   try {
     await db.runTransaction(async (t) => {
-      // Re-read order inside transaction
+      // Phase 1: Execute ALL transaction reads before ANY writes (required by Cloud Firestore)
       const order = await OrdersRepository.getOrderInTx(t, grp)
       if (!order) {
         throw new AppError(ErrorCodes.ORDER_NOT_FOUND, `Order ${grp} not found in transaction`)
@@ -144,10 +187,17 @@ export async function confirmBooking(
         return // Already confirmed by concurrent request
       }
 
-      // Verify seats are still held by this grp
       const busSeatsSnap = await t.get(
         db.collection('bus_seats').doc(`${order.tripId}_${order.travelDate}`)
       )
+      const walletDoc =
+        order.walletDebitPaise > 0 ? await WalletsRepository.getWalletDocInTx(t, order.uid) : null
+      const availSnap = await AvailabilityRepository.readAvailabilitySnapInTx(
+        t,
+        order.routeId,
+        order.travelDate
+      )
+
       const busSeatsData = busSeatsSnap.exists
         ? (busSeatsSnap.data() as BusSeatsDoc).seats || {}
         : {}
@@ -166,9 +216,8 @@ export async function confirmBooking(
         }
       }
 
-      // Process wallet debit if applicable
-      if (order.walletDebitPaise > 0) {
-        const walletDoc = await WalletsRepository.getWalletDocInTx(t, order.uid)
+      // Phase 2: Execute ALL transaction writes
+      if (order.walletDebitPaise > 0 && walletDoc) {
         WalletsRepository.finalizeDebitInTx(
           t,
           order.uid,
@@ -179,7 +228,6 @@ export async function confirmBooking(
         )
       }
 
-      // Transition seats to CONFIRMED
       SeatsRepository.confirmSeatsInTx(
         t,
         order.tripId,
@@ -188,12 +236,13 @@ export async function confirmBooking(
         grp,
         ticketNo,
         order.passengers,
-        order.uid
+        order.uid,
+        busSeatsSnap.exists ? (busSeatsSnap.data() as BusSeatsDoc) : undefined
       )
 
-      // Adjust availability counter
-      await AvailabilityRepository.adjustBookedInTx(
+      AvailabilityRepository.applyBookedAdjustmentInTx(
         t,
+        availSnap,
         order.routeId,
         order.travelDate,
         order.tripId,
@@ -325,12 +374,20 @@ export async function confirmBooking(
         existingOrder.seatIds.length,
         existingOrder.seatIds
       )
-    } catch (bookingSaveErr) {
-      console.warn('[confirmBooking] Non-blocking bookings/trips Firestore write warning:', bookingSaveErr)
+    } catch {
+      // Non-blocking secondary bookings/trips sync
     }
 
     // 5. Update Firebase Realtime Database live seat states
     try {
+      const seatGenders: Record<string, 'Male' | 'Female'> = {}
+      for (const p of existingOrder.passengers || []) {
+        const sId = p.seat
+        if (sId) {
+          seatGenders[sId] =
+            p.gender === 'female' || String(p.gender) === 'F' ? 'Female' : 'Male'
+        }
+      }
       await bookSeatsInRtdb({
         tripId: existingOrder.tripId,
         seatIds: existingOrder.seatIds,
@@ -338,9 +395,10 @@ export async function confirmBooking(
         ticketId: ticketNo,
         ticketNo,
         bookingId: grp,
+        seatGenders,
       })
-    } catch (rtdbErr) {
-      console.warn('[confirmBooking] RTDB seat update warning:', rtdbErr)
+    } catch {
+      // Non-blocking RTDB seat mirror sync
     }
 
     // Notify real-time SSE stream listeners
@@ -351,8 +409,9 @@ export async function confirmBooking(
     })
 
     const updatedOrder = (await OrdersRepository.getOrder(grp)) || existingOrder
+    const resolvedTicketNo = updatedOrder.ticketNo || ticketNo
     return {
-      ticketNo,
+      ticketNo: resolvedTicketNo,
       order: updatedOrder,
       isNewConfirmation: true,
     }

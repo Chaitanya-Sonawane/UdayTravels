@@ -1,10 +1,11 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { withApiGateway } from '@/lib/server/gateway'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { firestoreMeter } from '@/lib/firebase/meter'
 import { TicketsRepository } from '@/lib/data/tickets.repo'
-import { SeatsRepository, BusSeatsDoc } from '@/lib/data/seats.repo'
+import { SeatsRepository, BusSeatsDoc, BusSeatEntry, buildPublicDoc } from '@/lib/data/seats.repo'
 import { AvailabilityRepository } from '@/lib/data/availability.repo'
 import { generateQrToken } from '@/lib/payments/signature'
 import { bookSeatsInRtdb } from '@/lib/firebase/rtdb'
@@ -16,7 +17,7 @@ const ManualPassengerSchema = z.object({
   seat: z.string().min(1, 'Seat ID is required'),
   name: z.string().min(1, 'Passenger name is required'),
   age: z.coerce.number().min(1).max(120),
-  gender: z.enum(['male', 'female', 'M', 'F']),
+  gender: z.enum(['male', 'female', 'M', 'F', 'optional', 'any', '']).optional().default('optional'),
 })
 
 const ManualBookingRequestSchema = z.object({
@@ -26,6 +27,7 @@ const ManualBookingRequestSchema = z.object({
   busName: z.string().default('Uday Bus'),
   busNumber: z.string().default('MH 16 DP 4951'),
   seatLayout: z.string().default('3+2 Seater'),
+  isFamily: z.boolean().optional(),
   pickup: z.object({
     name: z.string().min(1, 'Pickup point is required'),
     pickupTime: z.string().optional(),
@@ -43,8 +45,15 @@ const ManualBookingRequestSchema = z.object({
   notes: z.string().optional(),
 })
 
-export async function POST(req: Request) {
-  let body: unknown
+export const POST = withApiGateway(
+  {
+    name: 'admin.manualBooking',
+    auth: 'ADMIN',
+    rateLimit: { bucket: 'admin_manual_booking', max: 30, windowMs: 5 * 60_000, keyBy: 'ip+actor' },
+    auditAction: 'ADMIN_MANUAL_BOOKING',
+  },
+  async ({ req }) => {
+    let body: unknown
   try {
     body = await req.json()
   } catch {
@@ -74,6 +83,7 @@ export async function POST(req: Request) {
     busName,
     busNumber,
     seatLayout,
+    isFamily,
     pickup,
     drop,
     passengers,
@@ -83,6 +93,11 @@ export async function POST(req: Request) {
     farePerSeat,
     notes,
   } = parseResult.data
+
+  const hasOptionalGender = passengers.some(
+    (p) => !p.gender || p.gender === 'optional' || p.gender === 'any'
+  )
+  const isFamilyGroup = Boolean(isFamily) || hasOptionalGender
 
   const db = getAdminDb()
   const ticketNo = TicketsRepository.generateTicketNo(routeId)
@@ -94,7 +109,17 @@ export async function POST(req: Request) {
   const docId = `${tripId}_${travelDate}`
   const qrToken = generateQrToken(ticketNo, travelDate, busNumber)
 
-  const ticketDoc: TicketDoc = {
+  const resolveExplicitGender = (raw?: string): 'M' | 'F' | null => {
+    if (raw === 'female' || raw === 'F') return 'F'
+    if (raw === 'male' || raw === 'M') return 'M'
+    return null
+  }
+
+  let normalizedGenders: Array<'M' | 'F'> = passengers.map(
+    (p) => resolveExplicitGender(p.gender) ?? 'M'
+  )
+
+  const buildTicketDoc = (resolvedGenders: Array<'M' | 'F'>): TicketDoc => ({
     ticketNo,
     grp,
     uid: 'admin_manual_booking',
@@ -119,12 +144,12 @@ export async function POST(req: Request) {
       pointId: drop.pointId || '',
       name: drop.name,
     },
-    passengers: passengers.map((p) => ({
+    passengers: passengers.map((p, idx) => ({
       seat: p.seat,
       title: '',
       name: p.name.trim(),
       age: p.age,
-      gender: p.gender === 'female' || p.gender === 'F' ? 'female' : 'male',
+      gender: resolvedGenders[idx] === 'F' ? 'female' : 'male',
     })),
     contactMobile,
     email: email || undefined,
@@ -145,13 +170,16 @@ export async function POST(req: Request) {
     createdAt: nowIso,
     updatedAt: nowIso,
     schemaVersion: 1,
-  }
+  })
 
   try {
+    let committedTicketDoc = buildTicketDoc(normalizedGenders)
+
     await db.runTransaction(async (t) => {
-      // 1. Verify seat availability
+      // 1. Execute ALL transaction reads before ANY writes (required by Cloud Firestore)
       const busDocRef = db.collection('bus_seats').doc(docId)
       const busSnap = await t.get(busDocRef)
+      const availSnap = await AvailabilityRepository.readAvailabilitySnapInTx(t, routeId, travelDate)
       const busData = busSnap.exists ? (busSnap.data() as BusSeatsDoc) : null
       const existingSeats = busData?.seats || {}
 
@@ -165,94 +193,98 @@ export async function POST(req: Request) {
         }
       }
 
-      // 1b. Verify gender adjacency rules (Male and Female cannot be neighbours)
-      for (const p of passengers) {
-        const pGender = p.gender === 'female' || p.gender === 'F' ? 'F' : 'M'
+      // Resolve any optional family genders harmoniously with existing confirmed neighbours on bus
+      normalizedGenders = passengers.map((p) => {
+        const explicit = resolveExplicitGender(p.gender)
+        if (explicit) return explicit
         const adjSeats = neighbours(p.seat)
         for (const adj of adjSeats) {
-          // Check existing confirmed seats on the bus
+          const existingAdj = existingSeats[adj]
+          if (existingAdj && existingAdj.state === 'CONFIRMED' && existingAdj.gender) {
+            return existingAdj.gender === 'F' ? 'F' : 'M'
+          }
+        }
+        return 'M'
+      })
+
+      // 1b. Verify stranger gender adjacency rules (Male and Female strangers cannot be neighbours;
+      // co-passengers inside a marked Family booking may sit next to each other cleanly).
+      for (let idx = 0; idx < passengers.length; idx++) {
+        const p = passengers[idx]!
+        const pGender = normalizedGenders[idx]!
+        const adjSeats = neighbours(p.seat)
+        for (const adj of adjSeats) {
+          // Check existing confirmed strangers on the bus
           const existingAdj = existingSeats[adj]
           if (existingAdj && existingAdj.state === 'CONFIRMED' && existingAdj.gender) {
             const adjGender = existingAdj.gender === 'F' ? 'F' : 'M'
             if (adjGender !== pGender) {
               throw new AppError(
                 ErrorCodes.INVALID_INPUT,
-                `Seat ${p.seat} (${pGender === 'F' ? 'Female' : 'Male'}) is adjacent to Seat ${adj} (${adjGender === 'F' ? 'Female' : 'Male'}). Male and female passengers cannot sit next to each other.`
+                `Seat ${p.seat} (${pGender === 'F' ? 'Female' : 'Male'}) is adjacent to Seat ${adj} (${adjGender === 'F' ? 'Female' : 'Male'}). Male and female strangers cannot sit next to each other.`
               )
             }
           }
-          // Check other passengers in this booking
-          const coPax = passengers.find((o) => o.seat === adj && o !== p)
-          if (coPax) {
-            const coGender = coPax.gender === 'female' || coPax.gender === 'F' ? 'F' : 'M'
-            if (coGender !== pGender) {
-              throw new AppError(
-                ErrorCodes.INVALID_INPUT,
-                `Seats ${p.seat} and ${adj} are adjacent, but assigned to different genders (${p.name || 'P1'} and ${coPax.name || 'P2'}). Male and female passengers cannot sit next to each other.`
-              )
+          // Check other co-passengers in non-family booking
+          if (!isFamilyGroup) {
+            const coIdx = passengers.findIndex((o, oIdx) => o.seat === adj && oIdx !== idx)
+            if (coIdx !== -1) {
+              const coGender = normalizedGenders[coIdx]!
+              if (coGender !== pGender) {
+                const coPax = passengers[coIdx]!
+                throw new AppError(
+                  ErrorCodes.INVALID_INPUT,
+                  `Seats ${p.seat} and ${adj} are adjacent, but assigned to different genders (${p.name || 'P1'} and ${coPax.name || 'P2'}). Mark as Family Booking or choose across-aisle seats.`
+                )
+              }
             }
           }
         }
       }
 
-      // 2. Write confirmed seats to bus_seats
-      const updatedSeatsMap: Record<string, unknown> = {
-        updatedAt: nowIso,
-        rulesVersion: 2,
-        tripId,
-        date: travelDate,
-      }
+      committedTicketDoc = buildTicketDoc(normalizedGenders)
 
-      for (const p of passengers) {
-        const genderMapped = p.gender === 'female' || p.gender === 'F' ? 'F' : 'M'
-        updatedSeatsMap[`seats.${p.seat}`] = {
+      // 2. Write clean confirmed seats to bus_seats
+      const updatedSeats: Record<string, BusSeatEntry> = {
+        ...existingSeats,
+      }
+      passengers.forEach((p, idx) => {
+        const genderMapped = normalizedGenders[idx]!
+        updatedSeats[p.seat] = {
           state: 'CONFIRMED',
           grp,
           ticketNo,
           gender: genderMapped,
+          ...(isFamilyGroup ? { fam: grp } : {}),
           heldBy: 'admin',
           updatedAt: nowIso,
         }
+      })
+
+      const updatedBusDoc: BusSeatsDoc = {
+        tripId,
+        date: travelDate,
+        departureAt: busData?.departureAt || Date.now(),
+        seats: updatedSeats,
+        rulesVersion: 2,
+        v: (busData?.v || 0) + 1,
+        updatedAt: nowIso,
       }
 
       firestoreMeter.recordWrite('bus_seats', docId)
-      if (busSnap.exists) {
-        t.update(busDocRef, updatedSeatsMap as any)
-      } else {
-        t.set(
-          busDocRef,
-          {
-            tripId,
-            date: travelDate,
-            departureAt: Date.now(),
-            rulesVersion: 2,
-            v: 1,
-            seats: {},
-            updatedAt: nowIso,
-            ...updatedSeatsMap,
-          },
-          { merge: true }
-        )
-      }
+      t.set(busDocRef, updatedBusDoc)
 
-      // 3. Update public mirror seat_public
+      // 3. Write clean public mirror seat_public (no dotted keys or stale holds)
       const publicDocRef = db.collection('seat_public').doc(docId)
-      const publicUpdate: Record<string, unknown> = {
-        updatedAt: nowIso,
-      }
-      for (const p of passengers) {
-        const genderMapped = p.gender === 'female' || p.gender === 'F' ? 'F' : 'M'
-        publicUpdate[`taken.${p.seat}`] = genderMapped
-        publicUpdate[`held.${p.seat}`] = null
-      }
+      const publicDoc = buildPublicDoc(updatedBusDoc, Date.now())
       firestoreMeter.recordWrite('seat_public', docId)
-      t.set(publicDocRef, publicUpdate, { merge: true })
+      t.set(publicDocRef, publicDoc)
 
       // 4. Update availability booked counter
-      await AvailabilityRepository.adjustBookedInTx(t, routeId, travelDate, tripId, passengers.length)
+      AvailabilityRepository.applyBookedAdjustmentInTx(t, availSnap, routeId, travelDate, tripId, passengers.length)
 
       // 5. Create Ticket Document
-      TicketsRepository.createTicketInTx(t, ticketDoc)
+      TicketsRepository.createTicketInTx(t, committedTicketDoc)
 
       // 6. Create Booking Document
       const bookingRef = db.collection('bookings').doc(grp)
@@ -271,7 +303,8 @@ export async function POST(req: Request) {
         seatIds,
         pickup,
         drop,
-        passengers: ticketDoc.passengers,
+        isFamily: isFamilyGroup,
+        passengers: committedTicketDoc.passengers,
         totalAmount: totalPaise / 100,
         fare: {
           perSeat: farePerSeat,
@@ -281,26 +314,31 @@ export async function POST(req: Request) {
         paymentMode: paymentMethod,
         status: 'confirmed',
         source: 'ADMIN_OFFICE_COUNTER',
-        notes: notes || 'Booked at office counter',
+        notes: notes || (isFamilyGroup ? 'Booked at office counter (Family)' : 'Booked at office counter'),
         createdAt: nowIso,
         updatedAt: nowIso,
       })
     })
 
     // Async non-blocking RTDB mirror
+    const seatGenders: Record<string, 'Male' | 'Female'> = {}
+    passengers.forEach((p, idx) => {
+      seatGenders[p.seat] = normalizedGenders[idx] === 'F' ? 'Female' : 'Male'
+    })
     bookSeatsInRtdb({
       tripId,
       seatIds,
       userId: 'admin',
       ticketNo,
       bookingId: grp,
-    }).catch((err) => console.warn('[Manual Booking] RTDB broadcast warning:', err))
+      seatGenders,
+    }).catch(() => {})
 
     return NextResponse.json({
       success: true,
       ticketNo,
       pnr: ticketNo,
-      ticket: ticketDoc,
+      ticket: committedTicketDoc,
       qrToken,
       message: `Ticket ${ticketNo} successfully booked and confirmed for ${passengers.length} passenger(s).`,
     })
@@ -308,4 +346,4 @@ export async function POST(req: Request) {
     console.error('[Manual Booking API] Error:', err)
     return AppError.fromUnknown(err).toResponse()
   }
-}
+})

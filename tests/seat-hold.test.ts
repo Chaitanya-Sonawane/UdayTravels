@@ -1,15 +1,22 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   placeSeatHold,
   signHoldToken,
   verifyHoldToken,
 } from '../lib/domain/seats/hold'
 import { SeatsRepository } from '../lib/data/seats.repo'
-import { AppError, ErrorCodes } from '../lib/errors/app-error'
+import { AppError } from '../lib/errors/app-error'
+import { todayIST } from '../lib/time/ist'
+
+function getFutureDateIST(daysAhead: number): string {
+  const dt = new Date(`${todayIST()}T00:00:00Z`)
+  dt.setUTCDate(dt.getUTCDate() + daysAhead)
+  return dt.toISOString().slice(0, 10)
+}
 
 describe('Seat Hold & State Machine', () => {
   const tripId = 'AHM_PUN_0600'
-  const date = '2026-11-28'
+  const date = getFutureDateIST(5)
 
   describe('Cryptographic Hold Tokens', () => {
     it('signs and verifies a valid hold token', () => {
@@ -62,6 +69,8 @@ describe('Seat Hold & State Machine', () => {
       const doc = await SeatsRepository.getBusSeats(tripId, date)
       expect(doc.seats['B1']?.state).toBe('HELD')
       expect(doc.seats['B1']?.heldBy).toBe('user_1')
+      expect('fam' in (doc.seats['B1'] || {})).toBe(false)
+      expect(Object.values(doc.seats['B1'] || {})).not.toContain(undefined)
       expect(doc.seats['B2']?.state).toBe('HELD')
     })
 
@@ -104,6 +113,21 @@ describe('Seat Hold & State Machine', () => {
       expect(newHold.seatIds).toContain('D1')
       const doc = await SeatsRepository.getBusSeats(tripId, date)
       expect(doc.seats['D1']?.heldBy).toBe('user_2')
+    })
+
+    it('blocks booking seat holds within 1 hour before scheduled departure', async () => {
+      // AHM_PUN_0600 departs at 06:00 IST on `date` -> 05:05 IST is 55 mins before departure
+      const insideCutoff = new Date(`${date}T05:05:00+05:30`)
+      await expect(
+        placeSeatHold({
+          uid: 'user_late',
+          routeId: 'AHM_PUN',
+          date,
+          tripId,
+          seatIds: ['E1'],
+          now: insideCutoff,
+        })
+      ).rejects.toThrow('Booking closes 1 hour before scheduled departure.')
     })
   })
 })

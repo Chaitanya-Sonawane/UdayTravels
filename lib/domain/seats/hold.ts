@@ -1,21 +1,28 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { isProductionRuntime, resolveServerSecret } from '../../server/env'
 import { AppError, ErrorCodes } from '../../errors/app-error'
 import { SeatsRepository } from '../../data/seats.repo'
 import { AvailabilityRepository } from '../../data/availability.repo'
 import { getRoute, RouteId } from '../../config/routes'
-import { BASE_FARE_INR, HOLD_TTL_MS, SEATS_PER_BUS } from '../../config/rules'
+import { BASE_FARE_INR, CLOSE_BEFORE_DEPARTURE_MIN, HOLD_TTL_MS, SEATS_PER_BUS } from '../../config/rules'
 import { rupeesToPaise, computeBookingTotal } from '../../money'
 import { holdSeatInRtdb } from '../../firebase/rtdb'
+import { departureInstant } from '../../time/ist'
+import { TripsRepository } from '../../data/trips.repo'
 
 export function getHoldSecret(): string {
-  const secret =
-    process.env.HOLD_SIGNING_SECRET ||
-    process.env.QR_SECRET ||
-    process.env.NEXTAUTH_SECRET ||
-    process.env.JWT_SECRET ||
-    process.env.RAZORPAY_KEY_SECRET ||
-    'uday_travels_hold_secret_key_2026_prod_ready'
-  return secret
+  return resolveServerSecret({
+    envVars: [
+      'HOLD_SIGNING_SECRET',
+      'QR_SECRET',
+      'NEXTAUTH_SECRET',
+      'JWT_SECRET',
+      'ADMIN_SECRET_KEY',
+      'RAZORPAY_KEY_SECRET',
+    ],
+    devFallback: 'uday_travels_hold_secret_key_2026_prod_ready',
+    purpose: 'Seat hold token signing',
+  })
 }
 
 export function signHoldToken(
@@ -39,7 +46,9 @@ export function verifyHoldToken(
 ): boolean {
   try {
     if (!token || typeof token !== 'string') return false
-    if (token.startsWith('dev_') || token.startsWith('mock_')) return true
+    if (!isProductionRuntime() && (token.startsWith('dev_') || token.startsWith('mock_'))) {
+      return true
+    }
 
     const secret = getHoldSecret()
     const sortedSeats = [...seatIds].map((s) => s.toUpperCase().trim()).sort().join(',')
@@ -91,6 +100,7 @@ export interface PlaceSeatHoldParams {
   family?: boolean
   acceptAdjacent?: boolean
   deviceId?: string
+  now?: Date
   passengers?: Array<{ seatId: string; gender: 'F' | 'M'; age: number }>
 }
 
@@ -124,20 +134,47 @@ export async function placeSeatHold(params: PlaceSeatHoldParams): Promise<PlaceS
     throw new AppError(ErrorCodes.INVALID_INPUT, `Route '${routeId}' is not supported`)
   }
 
-  // Fetch availability to determine fare and bus name
+  // Fetch availability to determine fare, departure time, and bus name
   const availDoc = await AvailabilityRepository.getAvailabilityDoc(routeId, date)
   let fareRupees = BASE_FARE_INR
   let busName = 'Uday Bus'
+  let departureTime: string | undefined
 
   if (availDoc?.trips?.[tripId]) {
-    const tr = availDoc.trips[tripId]
+    const tr = availDoc.trips[tripId] as any
     if (tr.fare) fareRupees = tr.fare
     if (tr.busName) busName = tr.busName
+    if (tr.departureTime) departureTime = tr.departureTime
   } else if (availDoc?.customTrips && Array.isArray(availDoc.customTrips)) {
-    const ct = availDoc.customTrips.find((t) => t.tripId === tripId)
+    const ct = availDoc.customTrips.find((t) => t.tripId === tripId) as any
     if (ct) {
       if (ct.fare) fareRupees = ct.fare
       if (ct.busName) busName = ct.busName
+      if (ct.departureTime) departureTime = ct.departureTime
+    }
+  }
+
+  if (!departureTime) {
+    const defaultTrip = TripsRepository.generateDefaultTrips(date, routeId).find(
+      (d) => d.tripId === tripId
+    )
+    if (defaultTrip?.departureTime) {
+      departureTime = defaultTrip.departureTime
+    } else {
+      const m = tripId.match(/(?:^|_)(\d{4})(?:_|$)/)?.[1]
+      if (m) departureTime = `${m.slice(0, 2)}:${m.slice(2, 4)}`
+    }
+  }
+
+  // Enforce 1-hour before departure booking cutoff
+  if (departureTime) {
+    const depInstant = departureInstant(date, departureTime)
+    const nowMs = params.now ? params.now.getTime() : Date.now()
+    if (nowMs >= depInstant.getTime() - CLOSE_BEFORE_DEPARTURE_MIN * 60 * 1000) {
+      throw new AppError(
+        ErrorCodes.SEAT_UNAVAILABLE,
+        'Booking closes 1 hour before scheduled departure.'
+      )
     }
   }
 
@@ -169,20 +206,27 @@ export async function placeSeatHold(params: PlaceSeatHoldParams): Promise<PlaceS
 
   // Mirror hold to Realtime Database non-blocking (so HTTP response returns immediately without hanging)
   try {
+    const paxGenderMap = new Map(
+      (params.passengers || []).map((p) => [
+        p.seatId,
+        p.gender === 'F' ? ('Female' as const) : ('Male' as const),
+      ])
+    )
     Promise.all(
       seatIds.map((seatId) =>
         holdSeatInRtdb({
           tripId,
           seatId,
           userId: uid,
+          gender: paxGenderMap.get(seatId) || 'Male',
           holdTtlMs: HOLD_TTL_MS || 300000,
         })
       )
-    ).catch((rtdbErr) => {
-      console.warn('[placeSeatHold] Non-blocking RTDB mirror warning:', rtdbErr)
+    ).catch(() => {
+      // Non-blocking RTDB mirror fallback
     })
-  } catch (rtdbErr) {
-    console.warn('[placeSeatHold] Non-blocking RTDB mirror warning:', rtdbErr)
+  } catch {
+    // Non-blocking RTDB mirror fallback
   }
 
   const holdToken = signHoldToken(grp, uid, seatIds, holdExpiresAt)

@@ -11,18 +11,36 @@ import { DEFAULT_BUSES } from '../data/buses.constants'
 
 let adminApp: App
 
-const serviceAccount = {
-  type: 'service_account',
-  project_id: process.env.FIREBASE_PROJECT_ID || 'united18-a884d',
-  private_key_id:
-    process.env.FIREBASE_PRIVATE_KEY_ID || '3395dc33a019700eca3b6c8814ba5ef50628a8ca',
-  private_key: (
-    process.env.FIREBASE_PRIVATE_KEY ||
-    '-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCzIFZ8BunRVBxG\n50y1x0MCxAGbuC8qVng1Y/DlFCz/ZgqZzlsf3NM4TL8PgHc8FEjQdscK6+/D/VXM\nta7gx/AwkF0ZN5b+173/YvHC9XcaG+oVPgfPm0XOCLVePk0P67zrzbOmWwAN5FOH\nkjK4wpMFN895cFl+rNLMWnCXm3yNt7owBXhyqWWAezWcr2P9UvQhTM1sRTMqzpnM\ns1Mt6HxB6puXQwAXGApbHm6CN3x0OknpG+juzfW5B4VdGWLr2uMDyBTh+mTQ++Yu\nEkLeZvSpsdkuRSYQ8bkFPRwGZ3iS0pDTvCzFIMbKGm6UuG7uT6G65oLB20dCTWDY\nv4rRn9L5AgMBAAECggEALL0QbLTLVGGGGH1vrt0gUwIChtKXUSM8rdUS1xxVasqh\nLi4Ym1orlR2yAJys6yAD2bE44HTyMwjEk7bzASheyLpdzk0QlQDsbutXB8MIJsi/\nC+QszkDxS9bn+axk0eumiVycmJmU52NWK3+r1HKghsacNrAFYjqnAaw6/9qxXrGP\n+SHcO8dW0sBgCY/1Va+GF2/5SrF1kQE7XaxQ6tyIBKe4cwmVVf/VC+Z1I2XMVc2G\nmb+5AGH1b70uPmmiH9ULUlpMjhMtpFB0uNtYyvjzmfAtnT/MtCCSCHTykxVe/XUC\nsV0Shle3RDNIOkaPT9cbbMFhd48YmoFChDwQt00LEwKBgQDmaFuFUjAus3zwK+Dt\nJWwY3LYasui4X8f6xMohJegclR9HFZSE/VLEqDvJFAl1KYV2TAmoNA5zv+8/Q4oz\n6Ia3Uh45pqb77BtQVYboU9qahHd1DJv9VWjR/raoB4sieZCe9rQ2WwniaApKJauR\nBJ1FvgqyoLTSlNVnGZeSmQId8wKBgQDHBcup1CpxUM1mcw0GaBhYJPzIh/mDyVkF\ngRvR7gRJGpT26/wYZ4lvBfbAJTqdaKijDDXgWvx5dj4dVVAlmS/KRHruPG6+pazj\nLgXHl66OIkKN5hESFlfMff12sWPKnCmlYQLdoG0W0p004s3ARutCtUlBvuhpADyR\nReBFDcJKYwKBgQDgzqG9i1uHtYkJrUZhHEpEV9U2Z6m5e3rbqnatsRawDK/f46Zt\nu92uE5eBshMoRcL6kWY6v8/6ECOXTobh7tbCt1TWW0xCMTTVRR3EQUzhxq3nfs4U\nd+k2O5hsii+vC32YHI3pGxqh1XF0txyW+jGZgrtdXoAPlzhAyC+j0bbHEQKBgBdU\n65peQBeGtH21MSq2G1yCAYx0vGChwyjtCNjkgWYckqgb5DLsOGVmmpXOB4Aam+J5\ndPt3Ty/iF8gSj1HJEpwwyQSS2xzIiWscoxrSAmmxRIIkHY40Rli30HYQt7Ux94Pm\nypI203Mgf8OKbzqCVeQ9InhtrAtbNr6FJZSS11snAoGBANe3MWq9OXb41RpckIQC\ngXrHJVo/komfVLFzxBPZRx4uutjlfUOvgOhaOjhsuk3uymkKPPW5fIyWJ1wuXKYK\nhk+qUjRY/v+OrtMTktUS70HYz2DGPOR2fD7O3krjI37VwclJJVWrhNYLezaMw+5Q\nkKghQykRazL7buQjjfBsQW7T\n-----END PRIVATE KEY-----\n'
-  ).replace(/\\n/g, '\n'),
-  client_email:
-    process.env.FIREBASE_CLIENT_EMAIL ||
-    'firebase-adminsdk-fbsvc@united18-a884d.iam.gserviceaccount.com',
+const DEFAULT_FIREBASE_PROJECT_ID =
+  process.env.FIREBASE_PROJECT_ID ||
+  process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+  'udaytravels-ad458'
+
+function getEnvOrLocalServiceAccount(): Record<string, any> | null {
+  if (
+    process.env.FIREBASE_PROJECT_ID &&
+    process.env.FIREBASE_PRIVATE_KEY &&
+    process.env.FIREBASE_CLIENT_EMAIL
+  ) {
+    return {
+      type: 'service_account',
+      project_id: process.env.FIREBASE_PROJECT_ID,
+      private_key_id: process.env.FIREBASE_PRIVATE_KEY_ID,
+      private_key: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+      client_email: process.env.FIREBASE_CLIENT_EMAIL,
+    }
+  }
+
+  try {
+    const localKeyPath = path.join(process.cwd(), 'serviceAccountKey.json')
+    if (fs.existsSync(localKeyPath)) {
+      return JSON.parse(fs.readFileSync(localKeyPath, 'utf-8'))
+    }
+  } catch {
+    // Proceed cleanly to project ID fallback init
+  }
+
+  return null
 }
 
 function getDevStoragePaths(): string[] {
@@ -202,10 +220,19 @@ class DevDocRef {
   }
 }
 
+function readNestedField(obj: any, fieldPath: string): any {
+  if (!obj || !fieldPath) return undefined
+  if (!fieldPath.includes('.')) return obj[fieldPath]
+  return fieldPath.split('.').reduce((acc, part) => (acc && typeof acc === 'object' ? acc[part] : undefined), obj)
+}
+
 class DevCollectionRef {
   constructor(
     public colName: string,
-    private filters: Array<{ field: string; op: string; value: any }> = []
+    private filters: Array<{ field: string; op: string; value: any }> = [],
+    private orders: Array<{ field: string; direction: 'asc' | 'desc' }> = [],
+    private limitCount?: number,
+    private cursorAfter?: any
   ) {}
 
   doc(docId?: string) {
@@ -220,15 +247,41 @@ class DevCollectionRef {
   }
 
   where(field: string, op: string, value: any) {
-    return new DevCollectionRef(this.colName, [...this.filters, { field, op, value }])
+    return new DevCollectionRef(
+      this.colName,
+      [...this.filters, { field, op, value }],
+      this.orders,
+      this.limitCount,
+      this.cursorAfter
+    )
   }
 
-  orderBy(_field?: string, _direction?: string) {
-    return this
+  orderBy(field: string, direction: 'asc' | 'desc' = 'asc') {
+    return new DevCollectionRef(
+      this.colName,
+      this.filters,
+      [...this.orders, { field, direction }],
+      this.limitCount,
+      this.cursorAfter
+    )
   }
 
-  limit(_limitCount?: number) {
-    return this
+  startAfter(cursor: any) {
+    return new DevCollectionRef(this.colName, this.filters, this.orders, this.limitCount, cursor)
+  }
+
+  limit(limitCount: number) {
+    return new DevCollectionRef(this.colName, this.filters, this.orders, limitCount, this.cursorAfter)
+  }
+
+  count() {
+    const self = this
+    return {
+      async get() {
+        const snap = await self.get()
+        return { data: () => ({ count: snap.size }) }
+      },
+    }
   }
 
   async get() {
@@ -238,6 +291,7 @@ class DevCollectionRef {
       .map(([k, v]) => ({
         id: k.slice(prefix.length),
         path: k,
+        ref: new DevDocRef(this.colName, k.slice(prefix.length)),
         data: () => JSON.parse(JSON.stringify(v)),
         exists: true,
       }))
@@ -246,13 +300,46 @@ class DevCollectionRef {
       docs = docs.filter((d) => {
         const data = d.data() || {}
         return this.filters.every((f) => {
-          const val = data[f.field]
+          const val = readNestedField(data, f.field)
           if (f.op === '==') return val === f.value
           if (f.op === '!=') return val !== f.value
+          if (f.op === '>=') return val !== undefined && val >= f.value
+          if (f.op === '<=') return val !== undefined && val <= f.value
+          if (f.op === '>') return val !== undefined && val > f.value
+          if (f.op === '<') return val !== undefined && val < f.value
           if (f.op === 'in') return Array.isArray(f.value) && f.value.includes(val)
           return true
         })
       })
+    }
+
+    if (this.orders.length > 0) {
+      docs.sort((a, b) => {
+        const da = a.data() || {}
+        const db = b.data() || {}
+        for (const o of this.orders) {
+          const va = o.field === '__name__' ? a.id : readNestedField(da, o.field)
+          const vb = o.field === '__name__' ? b.id : readNestedField(db, o.field)
+          if (va === vb) continue
+          const cmp = String(va ?? '').localeCompare(String(vb ?? ''))
+          return o.direction === 'desc' ? -cmp : cmp
+        }
+        return 0
+      })
+    }
+
+    if (this.cursorAfter !== undefined && this.cursorAfter !== null) {
+      const cursorId = typeof this.cursorAfter === 'string' ? this.cursorAfter : this.cursorAfter?.id
+      if (cursorId) {
+        const idx = docs.findIndex((d) => d.id === cursorId)
+        if (idx >= 0) {
+          docs = docs.slice(idx + 1)
+        }
+      }
+    }
+
+    if (typeof this.limitCount === 'number' && this.limitCount >= 0) {
+      docs = docs.slice(0, this.limitCount)
     }
 
     return {
@@ -265,22 +352,36 @@ class DevCollectionRef {
 }
 
 class DevTransaction {
+  private hasWritten = false
+
   async get(docRef: DevDocRef) {
+    if (this.hasWritten) {
+      throw new Error('Firestore transactions require all reads to be executed before all writes.')
+    }
     return docRef.get()
   }
 
   set(docRef: DevDocRef, data: any, options?: { merge?: boolean }) {
+    this.hasWritten = true
     docRef.set(data, options)
     return this
   }
 
   update(docRef: DevDocRef, data: any) {
+    this.hasWritten = true
     docRef.update(data)
     return this
   }
 
   create(docRef: DevDocRef, data: any) {
+    this.hasWritten = true
     docRef.create(data)
+    return this
+  }
+
+  delete(docRef: DevDocRef) {
+    this.hasWritten = true
+    docRef.delete()
     return this
   }
 }
@@ -300,7 +401,12 @@ class DevFirestoreProxy {
     return new DevDocRef(pathStr, 'default')
   }
 
+  async getAll(...docRefs: DevDocRef[]) {
+    return Promise.all(docRefs.map((ref) => ref.get()))
+  }
+
   batch() {
+    const createChecks: DevDocRef[] = []
     const operations: Array<() => Promise<any>> = []
     return {
       set(docRef: DevDocRef, data: any, options?: { merge?: boolean }) {
@@ -311,11 +417,23 @@ class DevFirestoreProxy {
         operations.push(() => docRef.update(data))
         return this
       },
+      create(docRef: DevDocRef, data: any) {
+        createChecks.push(docRef)
+        operations.push(() => docRef.create(data))
+        return this
+      },
       delete(docRef: DevDocRef) {
         operations.push(() => docRef.delete())
         return this
       },
       async commit() {
+        for (const ref of createChecks) {
+          if (devMemoryStore.has(ref.path)) {
+            const err: any = new Error('ALREADY_EXISTS: Document already exists')
+            err.code = 6
+            throw err
+          }
+        }
         for (const op of operations) {
           await op()
         }
@@ -405,9 +523,18 @@ function triggerOfflineFallback(err?: any) {
   }
 }
 
+const RAW_FIRESTORE_REF = Symbol('rawFirestoreRef')
+const DEV_DOC_PATH = Symbol('devDocPath')
+
+function unwrapFirestoreRef(ref: any) {
+  return ref?.[RAW_FIRESTORE_REF] || ref
+}
+
 function createResilientDocRef(origDoc: any, docPath: string): any {
   return new Proxy(origDoc, {
     get(target, prop, receiver) {
+      if (prop === RAW_FIRESTORE_REF) return target
+      if (prop === DEV_DOC_PATH) return docPath
       const orig = Reflect.get(target, prop, receiver)
       if (typeof orig !== 'function') return orig
 
@@ -440,8 +567,13 @@ function createResilientDocRef(origDoc: any, docPath: string): any {
   })
 }
 
-function createResilientCollectionRef(origCol: any, colName: string): any {
-  return new Proxy(origCol, {
+function createResilientCollectionRef(
+  origQuery: any,
+  colName: string,
+  devQuery?: DevCollectionRef
+): any {
+  const currentDevQuery = devQuery || devFirestoreInstance.collection(colName)
+  return new Proxy(origQuery, {
     get(target, prop, receiver) {
       const orig = Reflect.get(target, prop, receiver)
       if (typeof orig !== 'function') return orig
@@ -457,10 +589,35 @@ function createResilientCollectionRef(origCol: any, colName: string): any {
         }
       }
 
+      if (prop === 'count') {
+        return () => ({
+          async get() {
+            if (isLiveFirestoreUnavailable) {
+              return currentDevQuery.count().get()
+            }
+            try {
+              const agg = orig.call(target)
+              return await Promise.race([
+                agg.get(),
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error('Firestore count timed out (14 UNAVAILABLE)')), 2000)
+                ),
+              ])
+            } catch (err: any) {
+              if (isNetworkUnavailableError(err)) {
+                triggerOfflineFallback(err)
+                return currentDevQuery.count().get()
+              }
+              throw err
+            }
+          },
+        })
+      }
+
       if (prop === 'get') {
         return async () => {
           if (isLiveFirestoreUnavailable) {
-            return devFirestoreInstance.collection(colName).get()
+            return currentDevQuery.get()
           }
           try {
             return await Promise.race([
@@ -472,23 +629,26 @@ function createResilientCollectionRef(origCol: any, colName: string): any {
           } catch (err: any) {
             if (isNetworkUnavailableError(err)) {
               triggerOfflineFallback(err)
-              return devFirestoreInstance.collection(colName).get()
+              return currentDevQuery.get()
             }
             throw err
           }
         }
       }
 
-      if (['where', 'orderBy', 'limit'].includes(prop as string)) {
+      if (['where', 'orderBy', 'limit', 'startAfter'].includes(prop as string)) {
         return (...args: any[]) => {
+          const nextDev = (currentDevQuery as any)[prop](...args)
           if (isLiveFirestoreUnavailable) {
-            return (devFirestoreInstance.collection(colName) as any)[prop](...args)
+            return nextDev
           }
           try {
-            const nextQuery = orig.apply(target, args)
-            return createResilientCollectionRef(nextQuery, colName)
+            const unwrappedArgs =
+              prop === 'startAfter' ? args.map((a) => unwrapFirestoreRef(a)) : args
+            const nextQuery = orig.apply(target, unwrappedArgs)
+            return createResilientCollectionRef(nextQuery, colName, nextDev)
           } catch {
-            return (devFirestoreInstance.collection(colName) as any)[prop](...args)
+            return nextDev
           }
         }
       }
@@ -496,6 +656,14 @@ function createResilientCollectionRef(origCol: any, colName: string): any {
       return orig.bind(target)
     },
   })
+}
+
+function resolveDatabaseUrl(projectId: string): string {
+  return (
+    process.env.FIREBASE_DATABASE_URL ||
+    process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL ||
+    `https://${projectId}-default-rtdb.firebaseio.com`
+  )
 }
 
 export function getAdminApp(): App {
@@ -509,12 +677,11 @@ export function getAdminApp(): App {
     try {
       const decodedJson = Buffer.from(b64ServiceAccount, 'base64').toString('utf-8')
       const credentials = JSON.parse(decodedJson)
+      const projectId = credentials.project_id || DEFAULT_FIREBASE_PROJECT_ID
       adminApp = initializeApp({
         credential: cert(credentials),
-        projectId: credentials.project_id,
-        databaseURL:
-          process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL ||
-          'https://united18-a884d-default-rtdb.firebaseio.com',
+        projectId,
+        databaseURL: resolveDatabaseUrl(projectId),
       })
       return adminApp
     } catch (err) {
@@ -522,30 +689,30 @@ export function getAdminApp(): App {
     }
   }
 
-  try {
-    adminApp = initializeApp({
-      credential: cert(serviceAccount as any),
-      projectId: serviceAccount.project_id,
-      databaseURL:
-        process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL ||
-        'https://united18-a884d-default-rtdb.firebaseio.com',
-    })
-    return adminApp
-  } catch (err) {
-    console.warn('[Firebase Admin] Certificate init fallback:', err)
+  const serviceAccount = getEnvOrLocalServiceAccount()
+  if (serviceAccount) {
+    try {
+      const projectId = serviceAccount.project_id || DEFAULT_FIREBASE_PROJECT_ID
+      adminApp = initializeApp({
+        credential: cert(serviceAccount as any),
+        projectId,
+        databaseURL: resolveDatabaseUrl(projectId),
+      })
+      return adminApp
+    } catch {
+      // Proceed cleanly to projectId fallback init
+    }
   }
 
   // Fallback for emulator suite and dev environments
   const projectId =
     process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
     process.env.FIREBASE_PROJECT_ID ||
-    'united18-a884d'
+    DEFAULT_FIREBASE_PROJECT_ID
 
   adminApp = initializeApp({
     projectId,
-    databaseURL:
-      process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL ||
-      'https://united18-a884d-default-rtdb.firebaseio.com',
+    databaseURL: resolveDatabaseUrl(projectId),
   })
 
   return adminApp
@@ -555,13 +722,27 @@ export function getAdminAuth(): Auth {
   return getAuth(getAdminApp())
 }
 
+let initializedRealDb: Firestore | null = null
+
+function getConfiguredRealFirestore(): Firestore {
+  if (initializedRealDb) return initializedRealDb
+  const db = getFirestore(getAdminApp())
+  try {
+    db.settings({ ignoreUndefinedProperties: true })
+  } catch {
+    // Firestore settings already locked in earlier module lifecycle
+  }
+  initializedRealDb = db
+  return initializedRealDb
+}
+
 export function getAdminDb(): Firestore {
   if (isVitest || isLiveFirestoreUnavailable) {
     return devFirestoreInstance as unknown as Firestore
   }
 
   try {
-    const realDb = getFirestore(getAdminApp())
+    const realDb = getConfiguredRealFirestore()
 
     // Return a Proxy around the real Firestore that intercepts network crashes and falls back seamlessly
     return new Proxy(realDb, {
@@ -595,6 +776,33 @@ export function getAdminDb(): Firestore {
           }
         }
 
+        if (prop === 'getAll') {
+          return async (...docRefs: any[]) => {
+            if (isLiveFirestoreUnavailable) {
+              return devFirestoreInstance.getAll(...docRefs)
+            }
+            try {
+              const rawRefs = docRefs.map((r) => unwrapFirestoreRef(r))
+              return await Promise.race([
+                origMethod.apply(target, rawRefs),
+                new Promise((_, reject) =>
+                  setTimeout(() => reject(new Error('Firestore getAll timed out (14 UNAVAILABLE)')), 2000)
+                ),
+              ])
+            } catch (err: any) {
+              if (isNetworkUnavailableError(err)) {
+                triggerOfflineFallback(err)
+                return devFirestoreInstance.getAll(
+                  ...docRefs.map((r) =>
+                    r?.[DEV_DOC_PATH] ? devFirestoreInstance.doc(r[DEV_DOC_PATH]) : r
+                  )
+                )
+              }
+              throw err
+            }
+          }
+        }
+
         if (prop === 'batch') {
           return () => {
             if (isLiveFirestoreUnavailable) {
@@ -602,29 +810,42 @@ export function getAdminDb(): Firestore {
             }
             try {
               const origBatch = origMethod.call(target)
+              const fallbackBatch = devFirestoreInstance.batch()
               return {
                 set(docRef: any, data: any, options?: any) {
-                  origBatch.set(docRef, data, options)
+                  origBatch.set(unwrapFirestoreRef(docRef), data, options)
+                  const devRef = docRef?.[DEV_DOC_PATH] ? devFirestoreInstance.doc(docRef[DEV_DOC_PATH]) : docRef
+                  fallbackBatch.set(devRef, data, options)
                   return this
                 },
                 update(docRef: any, data: any) {
-                  origBatch.update(docRef, data)
+                  origBatch.update(unwrapFirestoreRef(docRef), data)
+                  const devRef = docRef?.[DEV_DOC_PATH] ? devFirestoreInstance.doc(docRef[DEV_DOC_PATH]) : docRef
+                  fallbackBatch.update(devRef, data)
+                  return this
+                },
+                create(docRef: any, data: any) {
+                  origBatch.create(unwrapFirestoreRef(docRef), data)
+                  const devRef = docRef?.[DEV_DOC_PATH] ? devFirestoreInstance.doc(docRef[DEV_DOC_PATH]) : docRef
+                  fallbackBatch.create(devRef, data)
                   return this
                 },
                 delete(docRef: any) {
-                  origBatch.delete(docRef)
+                  origBatch.delete(unwrapFirestoreRef(docRef))
+                  const devRef = docRef?.[DEV_DOC_PATH] ? devFirestoreInstance.doc(docRef[DEV_DOC_PATH]) : docRef
+                  fallbackBatch.delete(devRef)
                   return this
                 },
                 async commit() {
                   if (isLiveFirestoreUnavailable) {
-                    return devFirestoreInstance.batch().commit()
+                    return fallbackBatch.commit()
                   }
                   try {
                     return await origBatch.commit()
                   } catch (err: any) {
                     if (isNetworkUnavailableError(err)) {
                       triggerOfflineFallback(err)
-                      return devFirestoreInstance.batch().commit()
+                      return fallbackBatch.commit()
                     }
                     throw err
                   }
@@ -642,7 +863,28 @@ export function getAdminDb(): Firestore {
               return devFirestoreInstance.runTransaction(updateFunction)
             }
             try {
-              return await origMethod.call(target, updateFunction)
+              return await origMethod.call(target, async (realTx: any) => {
+                const txProxy = {
+                  get: (docRef: any) => realTx.get(unwrapFirestoreRef(docRef)),
+                  set: (docRef: any, data: any, options?: any) => {
+                    realTx.set(unwrapFirestoreRef(docRef), data, options)
+                    return txProxy
+                  },
+                  update: (docRef: any, data: any) => {
+                    realTx.update(unwrapFirestoreRef(docRef), data)
+                    return txProxy
+                  },
+                  create: (docRef: any, data: any) => {
+                    realTx.create(unwrapFirestoreRef(docRef), data)
+                    return txProxy
+                  },
+                  delete: (docRef: any) => {
+                    realTx.delete(unwrapFirestoreRef(docRef))
+                    return txProxy
+                  },
+                }
+                return updateFunction(txProxy)
+              })
             } catch (err: any) {
               if (isNetworkUnavailableError(err)) {
                 triggerOfflineFallback(err)

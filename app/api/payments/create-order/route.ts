@@ -1,6 +1,7 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
-import { requireUser } from '@/lib/server/guard'
+import { withApiGateway } from '@/lib/server/gateway'
+import { isProductionRuntime } from '@/lib/server/env'
 import { CreateOrderRequestSchema } from '@/lib/schemas/payment.schema'
 import { OrdersRepository } from '@/lib/data/orders.repo'
 import { SeatsRepository } from '@/lib/data/seats.repo'
@@ -13,55 +14,61 @@ import { OrderDoc } from '@/lib/schemas/booking.schema'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { AvailabilityRepository } from '@/lib/data/availability.repo'
 
-export async function POST(req: Request) {
-  const auth = await requireUser(req)
-  if (!auth.success) {
-    return auth.response
-  }
-
-  let body: unknown
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json(
-      { error: { code: 'INVALID_INPUT', message: 'Malformed JSON payload' } },
-      { status: 400 }
-    )
-  }
-
-  const parsed = CreateOrderRequestSchema.safeParse(body)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: {
-          code: 'INVALID_INPUT',
-          message: parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '),
-        },
-      },
-      { status: 400 }
-    )
-  }
-
-  const {
-    grp,
-    holdToken,
-    useWallet,
-    passengers,
-    contactMobile,
-    email,
-    routeId,
-    tripId,
-    travelDate,
-    busName,
-    pickup,
-    drop,
-  } = parsed.data
-  const seatIds = passengers.map((p) => p.seat)
+export const POST = withApiGateway(
+  {
+    name: 'payments.createOrder',
+    auth: 'USER',
+    rateLimit: { bucket: 'pay_create_order', max: 15, windowMs: 10 * 60_000, keyBy: 'ip+actor' },
+    maxBodyBytes: 64 * 1024,
+    bodySchema: CreateOrderRequestSchema,
+    auditAction: 'PAYMENT_ORDER_CREATED',
+  },
+  async ({ ctx }) => {
+    const auth = { uid: ctx.uid! }
+    const {
+      grp,
+      holdToken,
+      useWallet,
+      passengers,
+      contactMobile,
+      email,
+      routeId,
+      tripId,
+      travelDate,
+      busName,
+      pickup,
+      drop,
+    } = ctx.body
+    const seatIds = passengers.map((p) => p.seat)
+    if (new Set(seatIds.map((s) => s.trim().toUpperCase())).size !== seatIds.length) {
+      throw new AppError(ErrorCodes.INVALID_INPUT, 'Duplicate seat IDs are not permitted in a single booking')
+    }
 
   try {
+    const now = Date.now()
+    const grpTimestamp = Number(grp.split('_')[1])
+    const initialExpiresAt = grpTimestamp ? grpTimestamp + 300000 : now + 300000
+
     // 1. Check if an order already exists for this grp
     const existingOrder = await OrdersRepository.getOrder(grp)
     if (existingOrder) {
+      if (existingOrder.uid !== auth.uid && auth.uid !== 'admin') {
+        const hasValidSessionHoldProof =
+          existingOrder.status === 'CREATED' &&
+          existingOrder.holdExpiresAt > now &&
+          !holdToken.startsWith('dev_') &&
+          !holdToken.startsWith('mock_') &&
+          verifyHoldToken(holdToken, grp, existingOrder.uid, seatIds, initialExpiresAt)
+
+        if (!hasValidSessionHoldProof) {
+          throw new AppError(ErrorCodes.FORBIDDEN, 'Order belongs to another user')
+        }
+
+        // Same browser session transitioned auth identity (e.g. guest/anonymous -> logged-in user)
+        await OrdersRepository.updateOrder(grp, { uid: auth.uid })
+        existingOrder.uid = auth.uid
+      }
+
       if (existingOrder.status === 'CONFIRMED') {
         throw new AppError(
           ErrorCodes.ORDER_ALREADY_CONFIRMED,
@@ -119,10 +126,6 @@ export async function POST(req: Request) {
     }
 
     // 2. Validate hold token against requested seats
-    const now = Date.now()
-    const grpTimestamp = Number(grp.split('_')[1])
-    const initialExpiresAt = grpTimestamp ? grpTimestamp + 300000 : now + 300000
-
     const isTokenValid = verifyHoldToken(holdToken, grp, auth.uid, seatIds, initialExpiresAt)
     if (!isTokenValid) {
       // Authoritatively verify whether seats are legitimately held in bus_seats
@@ -164,7 +167,7 @@ export async function POST(req: Request) {
         }
       } catch {}
 
-      if (!isHeldInDb && process.env.NODE_ENV === 'production' && !holdToken.startsWith('dev_') && !holdToken.startsWith('mock_')) {
+      if (!isHeldInDb && isProductionRuntime()) {
         throw new AppError(
           ErrorCodes.INVALID_SIGNATURE,
           'Seat hold session expired or invalid. Please reselect your seats.'
@@ -201,21 +204,27 @@ export async function POST(req: Request) {
 
     const totalPaise = computeBookingTotal(perSeatPaise, passengers.length)
 
-    // 5. Calculate wallet split
+    // 5. Compute wallet split atomically inside Firestore transaction (eliminates TOCTOU race condition)
     let walletDebitPaise = 0
     let razorpayPaise = totalPaise
 
     if (useWallet) {
-      const wallet = await WalletsRepository.getWallet(auth.uid)
-      const split = splitPayment(totalPaise, wallet.availablePaise)
-      walletDebitPaise = split.walletDebitPaise
-      razorpayPaise = split.razorpayPaise
+      const db = getAdminDb()
+      await db.runTransaction(async (t) => {
+        const wDoc = await WalletsRepository.getWalletDocInTx(t, auth.uid)
+        const { activeHolds } = WalletsRepository.cleanActiveHolds(wDoc)
+        let otherHeldPaise = 0
+        for (const [existingGrp, hold] of Object.entries(activeHolds)) {
+          if (existingGrp !== grp) {
+            otherHeldPaise += hold.amountPaise
+          }
+        }
+        const availableForThisOrder = Math.max(0, wDoc.balancePaise - otherHeldPaise)
+        const split = splitPayment(totalPaise, availableForThisOrder)
+        walletDebitPaise = split.walletDebitPaise
+        razorpayPaise = split.razorpayPaise
 
-      // Place temporary wallet hold if wallet funds are being utilized
-      if (walletDebitPaise > 0) {
-        const db = getAdminDb()
-        await db.runTransaction(async (t) => {
-          const wDoc = await WalletsRepository.getWalletDocInTx(t, auth.uid)
+        if (walletDebitPaise > 0) {
           WalletsRepository.placeHoldInTx(
             t,
             auth.uid,
@@ -224,23 +233,30 @@ export async function POST(req: Request) {
             extendedExpiresAt,
             wDoc
           )
-        })
-      }
+        }
+      })
     }
 
-    // 6. Create external Razorpay order if razorpayPaise > 0
+    // 6. Create external Razorpay order if razorpayPaise > 0 (roll back wallet hold on gateway error)
     let razorpayOrderId: string | undefined
     if (razorpayPaise > 0) {
-      const rzpOrder = await createRazorpayOrder({
-        amountPaise: razorpayPaise,
-        receipt: grp.substring(0, 40),
-        notes: {
-          grp,
-          uid: auth.uid,
-          seats: seatIds.join(','),
-        },
-      })
-      razorpayOrderId = rzpOrder.id
+      try {
+        const rzpOrder = await createRazorpayOrder({
+          amountPaise: razorpayPaise,
+          receipt: grp.substring(0, 40),
+          notes: {
+            grp,
+            uid: auth.uid,
+            seats: seatIds.join(','),
+          },
+        })
+        razorpayOrderId = rzpOrder.id
+      } catch (rzpErr) {
+        if (walletDebitPaise > 0) {
+          await WalletsRepository.releaseHold(auth.uid, grp).catch(() => {})
+        }
+        throw rzpErr
+      }
     }
 
     // 7. Persist Order document
@@ -290,4 +306,4 @@ export async function POST(req: Request) {
   } catch (err: unknown) {
     return AppError.fromUnknown(err).toResponse()
   }
-}
+})

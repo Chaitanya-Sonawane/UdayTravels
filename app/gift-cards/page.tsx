@@ -2,8 +2,11 @@
 
 import Link from 'next/link'
 import { ArrowLeft, Gift, Ticket, Bus } from 'lucide-react'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export default function GiftCardsPage() {
+  const { isMr } = useUserLanguage()
   return (
     <main className="min-h-screen bg-[#0B0F19] text-white flex flex-col justify-between">
       {/* Header */}
@@ -12,7 +15,7 @@ export default function GiftCardsPage() {
           <Link
             href="/"
             className="p-2 -ml-2 text-white/70 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
-            aria-label="Back to home"
+            aria-label={isMr ? 'मुख्य पानावर जा' : 'Back to home'}
           >
             <ArrowLeft size={20} />
           </Link>
@@ -29,12 +32,15 @@ export default function GiftCardsPage() {
           </Link>
         </div>
 
-        <Link
-          href="/availability"
-          className="text-xs uppercase tracking-wider font-extrabold text-[#F8B018] hover:underline"
-        >
-          Book a seat
-        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageToggle variant="dark" compact />
+          <Link
+            href="/availability"
+            className="text-xs uppercase tracking-wider font-extrabold text-[#F8B018] hover:underline"
+          >
+            {isMr ? 'सीट बुक करा' : 'Book a seat'}
+          </Link>
+        </div>
       </header>
 
       {/* Main Content Area: No Gift Card Found Empty State */}
@@ -51,29 +57,37 @@ export default function GiftCardsPage() {
 
           {/* Heading & Subtitle */}
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            No Gift Card Found
+            {isMr ? 'कोणतेही गिफ्ट कार्ड सापडले नाही' : 'No Gift Card Found'}
           </h1>
           <p className="text-sm text-white/60 mt-3 leading-relaxed max-w-xs mx-auto">
-            You haven&apos;t received or redeemed any gift cards yet. When a voucher is credited to your account, it will appear here.
+            {isMr
+              ? 'तुमच्या खात्यात सध्या कोणतेही गिफ्ट कार्ड किंवा व्हाउचर जमा नाही.'
+              : "You haven't received or redeemed any gift cards yet. When a voucher is credited to your account, it will appear here."}
           </p>
 
           {/* Promo code redemption input */}
           <div className="mt-8 pt-6 border-t border-white/10 space-y-3">
             <span className="text-xs font-bold text-white/70 block text-left">
-              Have an Uday Travels gift voucher?
+              {isMr ? 'उदय ट्रॅव्हल्स गिफ्ट व्हाउचर कोड आहे का?' : 'Have an Uday Travels gift voucher?'}
             </span>
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="Enter voucher code"
+                placeholder={isMr ? 'व्हाउचर कोड लिहा' : 'Enter voucher code'}
                 className="flex-1 bg-white/[0.04] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none focus:border-[#F8B018] uppercase tracking-wider font-mono"
               />
               <button
                 type="button"
-                onClick={() => alert('No matching gift voucher found for this code.')}
+                onClick={() =>
+                  alert(
+                    isMr
+                      ? 'या कोडसाठी कोणतेही गिफ्ट व्हाउचर सापडले नाही.'
+                      : 'No matching gift voucher found for this code.'
+                  )
+                }
                 className="px-4 py-2.5 rounded-xl bg-[#F8B018] hover:bg-[#ffbe2e] text-black font-extrabold text-xs tracking-wider transition-colors cursor-pointer"
               >
-                Redeem
+                {isMr ? 'वापरा' : 'Redeem'}
               </button>
             </div>
           </div>
@@ -84,13 +98,13 @@ export default function GiftCardsPage() {
               href="/availability"
               className="w-full py-3.5 rounded-xl bg-[#F8B018] hover:bg-[#ffbe2e] text-black font-extrabold text-sm shadow-lg shadow-[#F8B018]/20 transition-all text-center block cursor-pointer"
             >
-              Book a Journey
+              {isMr ? 'तिकीट बुक करा' : 'Book a Journey'}
             </Link>
             <Link
               href="/"
               className="text-xs font-bold text-white/60 hover:text-white transition-colors"
             >
-              Back to Home
+              {isMr ? 'मुख्य पानावर जा' : 'Back to Home'}
             </Link>
           </div>
         </div>

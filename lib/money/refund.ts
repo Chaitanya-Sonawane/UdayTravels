@@ -1,6 +1,6 @@
 import { AppError, ErrorCodes } from '../errors/app-error'
 import { validatePaise } from './index'
-import { calculateCancellationTimeline } from '../time/cancellation-format'
+import { calculateCancellationTimeline, CANCELLATION_CUTOFF_HOURS } from '../time/cancellation-format'
 
 export const CANCELLATION_FEE_PER_SEAT_PAISE = 5000 // ₹50.00 in paise
 
@@ -36,19 +36,19 @@ export function isCancellationAllowed(params: {
     return { allowed: false, reason: 'Invalid travel date format' }
   }
 
-  // 1. Live Departure Cutoff (2 hours before departure in IST) matching the frontend modal
+  // 1. Live Departure Cutoff (4 hours before departure in IST) matching the frontend modal
   if (departureTime) {
     const timeline = calculateCancellationTimeline({
       travelDate,
       departureTime,
-      cutoffHours: 2,
+      cutoffHours: CANCELLATION_CUTOFF_HOURS,
       now,
     })
 
     if (timeline.isClosed) {
       return {
         allowed: false,
-        reason: `Cancellation window is closed (Cutoff was ${timeline.cutoffTime12h}, 2 hours before departure)`,
+        reason: `Cancellation window is closed (Cutoff was ${timeline.cutoffTime12h}, ${CANCELLATION_CUTOFF_HOURS} hours before departure)`,
       }
     }
 

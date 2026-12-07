@@ -205,6 +205,21 @@ export async function ensureAnonymousAuth(): Promise<User | null> {
   }
 }
 
+function isStoredTokenExpired(token: string): boolean {
+  try {
+    const parts = token.split('.')
+    if (parts.length !== 3 || !parts[1]) return false
+    const padded = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const payload = JSON.parse(atob(padded))
+    if (typeof payload?.exp === 'number') {
+      return payload.exp * 1000 <= Date.now() + 15000
+    }
+  } catch {
+    return false
+  }
+  return false
+}
+
 /**
  * Helper to prepare standard security headers for API requests.
  * Guaranteed to NEVER throw auth/configuration-not-found or crash the UI.
@@ -212,20 +227,31 @@ export async function ensureAnonymousAuth(): Promise<User | null> {
 export async function getApiAuthHeaders(): Promise<Record<string, string>> {
   let idToken = ''
 
-  // 1. First priority: Check local storage for active user session token
+  // 1. First priority: Check local storage for active non-expired user session token
   if (typeof window !== 'undefined') {
     try {
       const storedToken = localStorage.getItem('uday_auth_token')
       if (storedToken && storedToken.trim()) {
-        idToken = storedToken.trim()
+        if (isStoredTokenExpired(storedToken.trim())) {
+          localStorage.removeItem('uday_auth_token')
+          localStorage.removeItem('uday_current_uid')
+        } else {
+          idToken = storedToken.trim()
+        }
       }
     } catch {}
   }
 
-  // 2. Second priority: If clientAuth has a live Firebase user, try getting their ID token
+  // 2. Second priority: Wait briefly for Firebase Auth state restoration, then use currentUser ID token
   if (!idToken) {
     try {
       const clientAuth = getClientAuth()
+      if (typeof clientAuth.authStateReady === 'function') {
+        await Promise.race([
+          clientAuth.authStateReady(),
+          new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+        ])
+      }
       if (clientAuth.currentUser) {
         idToken = await clientAuth.currentUser.getIdToken()
       }

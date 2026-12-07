@@ -7,6 +7,43 @@ on:
     branches: [main, master]
 
 jobs:
+  security-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code (full history for secret scanning)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret scanning (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Production dependency audit (SCA)
+        run: pnpm audit --prod --audit-level=high
+        continue-on-error: true
+
+      - name: TypeScript typecheck
+        run: ./node_modules/.bin/tsc --noEmit
+
+      - name: Security hardening & Bus Hire unit tests
+        run: ./node_modules/.bin/vitest run tests/security-hardening.test.ts tests/bus-hire.test.tsx
+
   quality-gates:
     runs-on: ubuntu-latest
     steps:

@@ -40,7 +40,6 @@ describe('Uday Travels Logo & Brand Consistency Across All Pages', () => {
     { name: 'Booking Summary', file: 'app/booking/summary/page.tsx' },
     { name: 'Ticket View', file: 'app/ticket/[ticketNo]/page.tsx' },
     { name: 'Account Profile', file: 'app/account/page.tsx' },
-    { name: 'Admin Panel', file: 'app/admin/page.tsx' },
     { name: 'About Us', file: 'app/about/page.tsx' },
     { name: 'Policies', file: 'app/policies/page.tsx' },
     { name: 'Contact Us', file: 'app/contact/page.tsx' },

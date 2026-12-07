@@ -35,8 +35,8 @@ export async function POST(req: Request) {
           })
         )
       )
-    } catch (rtdbErr) {
-      console.warn('[releaseHold] RTDB release sync warning:', rtdbErr)
+    } catch {
+      // Non-blocking RTDB release sync
     }
 
     return NextResponse.json({ success: true, released: seatIds }, { status: 200 })

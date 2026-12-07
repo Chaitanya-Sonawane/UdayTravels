@@ -1,5 +1,8 @@
 'use client'
 
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage, cityLabel, dateLabel } from '@/lib/i18n/user-language'
+
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -30,6 +33,7 @@ import { subscribeToAuth, signOutUser, fetchCurrentProfile, isUserLoggedIn } fro
 import { User } from 'firebase/auth'
 import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { ThemedDatePickerModal } from '@/components/ui/ThemedDatePickerModal'
+import { LoadingSplash } from '@/components/ui/LoadingSplash'
 import NavDrawer from '@/components/navigation/NavDrawer'
 
 type UserRoute = 'AHM_PUN' | 'PUN_AHM'
@@ -53,6 +57,7 @@ const formatDate = (value: string) => {
 }
 
 function AvailabilityContent() {
+  const { isMr } = useUserLanguage()
   const router = useRouter()
   const searchParams = useSearchParams()
 
@@ -228,8 +233,12 @@ function AvailabilityContent() {
               👩
             </div>
             <div className="flex-1">
-              <span className="font-extrabold text-xs block">Booking for Women Active</span>
-              <span className="text-[11px] text-pink-700 font-medium">Adjacent female seating &amp; ladies priority front rows prioritized on all departures.</span>
+              <span className="font-extrabold text-xs block">{isMr ? 'महिलांसाठी सुरक्षित तिकीट बुकिंग सुरू' : 'Booking for Women Active'}</span>
+              <span className="text-[11px] text-pink-700 font-medium">
+                {isMr
+                  ? 'सर्व बसेसमध्ये महिला प्रवाशांसाठी सुरक्षित व जवळच्या सीट्स प्राधान्याने दिल्या जातात.'
+                  : 'Adjacent female seating & ladies priority front rows prioritized on all departures.'}
+              </span>
             </div>
           </div>
         )}
@@ -248,7 +257,7 @@ function AvailabilityContent() {
 
       <section className="availability-results">
         {!ready && <IdleState route={route} />}
-        {ready && loading && <BusListSkeleton />}
+        {ready && loading && <LoadingSplash message={isMr ? 'उपलब्ध बसेस शोधत आहे...' : 'Finding live buses...'} />}
         {ready && !loading && error && (
           <ErrorState
             onRetry={() => setRetryKey((key) => key + 1)}
@@ -266,10 +275,12 @@ function AvailabilityContent() {
                       </div>
                       <div>
                         <h3 className="text-xs sm:text-sm font-bold text-amber-950">
-                          Departures for this date are closed
+                          {isMr ? 'या तारखेच्या बसेसची बुकिंग बंद झाली आहे' : 'Departures for this date are closed'}
                         </h3>
                         <p className="text-[11px] sm:text-xs text-amber-800/85 mt-0.5">
-                          Buses for {formatDate(date!)} have departed or passed booking cut-off. Check tomorrow&apos;s upcoming buses!
+                          {isMr
+                            ? `${dateLabel(date!, 'mr')} च्या बसेस सुटल्या आहेत किंवा वेळ संपली आहे. उद्याच्या बसेस पहा!`
+                            : `Buses for ${formatDate(date!)} have departed or passed booking cut-off. Check tomorrow's upcoming buses!`}
                         </p>
                       </div>
                     </div>
@@ -278,23 +289,23 @@ function AvailabilityContent() {
                       onClick={() => setDate(tomorrow)}
                       className="px-4 py-2 bg-[#F8B018] hover:bg-[#E5A010] text-[#0B0F19] text-xs font-black rounded-none transition-all cursor-pointer whitespace-nowrap shadow-xs"
                     >
-                      View Tomorrow&apos;s Active Buses →
+                      {isMr ? 'उद्याच्या बसेस पहा →' : "View Tomorrow's Active Buses →"}
                     </button>
                   </div>
                 )}
                 <div className="flex items-center justify-between px-1 pt-1 pb-1">
                   <span className="text-xs font-black tracking-wider text-slate-800 uppercase">
-                    SCHEDULED DEPARTURES ({buses.length})
+                    {isMr ? `उपलब्ध बसेस (${buses.length})` : `SCHEDULED DEPARTURES (${buses.length})`}
                   </span>
                   {loading ? (
                     <span className="text-xs font-bold tracking-wider text-[#B45309] uppercase flex items-center gap-1.5">
                       <Loader2 size={12} className="animate-spin text-[#F8B018]" />
-                      Updating schedules...
+                      {isMr ? 'माहिती अपडेट होत आहे...' : 'Updating schedules...'}
                     </span>
                   ) : (
                     <span className="text-xs font-bold tracking-wider text-emerald-600 uppercase flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse inline-block" />
-                      Live Schedules
+                      {isMr ? 'ताजे वेळापत्रक' : 'Live Schedules'}
                     </span>
                   )}
                 </div>
@@ -321,7 +332,8 @@ function AvailabilityContent() {
       </section>
 
       <footer className="availability-footer">
-        Need help? Call <a href="tel:+919890066580">+91 98900 66580</a>
+        {isMr ? 'मदत हवी आहे का? कॉल करा ' : 'Need help? Call '}
+        <a href="tel:+919890066580">+91 98900 66580</a>
       </footer>
 
       {/* Navigation Drawer matching User's Mockup in Light Theme */}
@@ -346,40 +358,50 @@ function AppHeader({
   currentUser: User | null
   userName: string
 }) {
+  const { isMr } = useUserLanguage()
   return (
     <header className="availability-header flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <Link href="/" className="flex items-center gap-2.5 text-gray-900 no-underline group" aria-label="Uday Travels Home">
+        <Link href="/" className="flex items-center gap-2.5 text-gray-900 no-underline group" aria-label={isMr ? 'उदय ट्रॅव्हल्स मुख्य पान' : 'Uday Travels Home'}>
           <span
             className="brand-logo-mark w-8 h-8 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-xs shadow-xs shrink-0 group-hover:scale-105 transition-transform"
             style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
           >
             UT
           </span>
-          <span className="font-chakra text-lg font-black uppercase tracking-tight text-gray-950 leading-none">
+          <span className="font-chakra text-sm sm:text-lg font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
             UDAY <span className="text-[#F8B018]">TRAVELS</span>
           </span>
         </Link>
       </div>
-      <div className="flex items-center gap-4 ml-auto">
-        <nav className="hidden items-center gap-6 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
-          <a href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">Book a seat</a>
-          <a href="/about" className="hover:text-[#D97706] transition-colors">About Us</a>
-          <a href="/policies" className="hover:text-[#D97706] transition-colors">Policies</a>
-          <a href="/contact" className="hover:text-[#D97706] transition-colors">Contact Us</a>
+      <div className="flex items-center gap-2 sm:gap-3 ml-auto shrink-0">
+        <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
+          <a href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
+            {isMr ? 'सीट बुक करा' : 'Book a seat'}
+          </a>
+          <a href="/about" className="hover:text-[#D97706] transition-colors">
+            {isMr ? 'आमची माहिती' : 'About Us'}
+          </a>
+          <a href="/policies" className="hover:text-[#D97706] transition-colors">
+            {isMr ? 'नियम' : 'Policies'}
+          </a>
+          <a href="/contact" className="hover:text-[#D97706] transition-colors">
+            {isMr ? 'संपर्क' : 'Contact Us'}
+          </a>
           <button
             type="button"
             onClick={onMenu}
             className="!flex items-center gap-2 px-3.5 py-1.5 rounded-none bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-sm cursor-pointer !w-auto !h-9"
           >
             <UserRound size={14} className="stroke-[2.2]" />
-            <span>{currentUser ? (userName || 'My Account') : 'Account'}</span>
+            <span>{currentUser ? (userName || (isMr ? 'माझे खाते' : 'My Account')) : (isMr ? 'खाते' : 'Account')}</span>
             <ChevronDown size={13} className="opacity-75" />
           </button>
         </nav>
+        <LanguageToggle variant="light" compact />
         <button
           onClick={onMenu}
-          aria-label="Open menu"
+          aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}
           className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
         >
           <Menu size={24} />
@@ -390,15 +412,24 @@ function AppHeader({
 }
 
 function Hero() {
+  const { isMr } = useUserLanguage()
   return (
     <section className="availability-hero">
       <div className="availability-hero-overlay" />
       <div className="availability-hero-copy">
-        <h1>
-          CHOOSE YOUR
-          <br />
-          <span>JOURNEY.</span>
-        </h1>
+        {isMr ? (
+          <h1>
+            तुमचा प्रवास
+            <br />
+            <span>निवडा.</span>
+          </h1>
+        ) : (
+          <h1>
+            CHOOSE YOUR
+            <br />
+            <span>JOURNEY.</span>
+          </h1>
+        )}
       </div>
     </section>
   )
@@ -425,6 +456,7 @@ function SearchCard({
   passengerCount: number
   onPassengerCount: (count: number) => void
 }) {
+  const { lang, isMr } = useUserLanguage()
   const isCustomDate = Boolean(date && date !== today && date !== tomorrow)
   const [calendarOpen, setCalendarOpen] = useState(false)
 
@@ -432,11 +464,11 @@ function SearchCard({
     <div className="search-card">
       <div className="search-step">
         <div className="search-step-label">
-          <span className="step-tag">STEP 1</span>
+          <span className="step-tag">{isMr ? 'टप्पा १' : 'STEP 1'}</span>
           <span className="step-dot">·</span>
-          <span className="step-name">ROUTE</span>
+          <span className="step-name">{isMr ? 'मार्ग निवडा' : 'ROUTE'}</span>
         </div>
-        <div className="route-selector" role="radiogroup" aria-label="Choose route">
+        <div className="route-selector" role="radiogroup" aria-label={isMr ? 'मार्ग निवडा' : 'Choose route'}>
           <button
             type="button"
             className={route === 'AHM_PUN' ? 'route-choice active' : 'route-choice'}
@@ -446,7 +478,7 @@ function SearchCard({
           >
             <div className="route-choice-main">
               <MapPin size={16} className="route-pin" />
-              <span className="route-text">Ahilyanagar to Pune</span>
+              <span className="route-text">{isMr ? 'अहिल्यानगर ते पुणे' : 'Ahilyanagar to Pune'}</span>
             </div>
             <div className="route-radio-indicator">
               <span className={`route-radio-dot ${route === 'AHM_PUN' ? 'selected' : ''}`} />
@@ -460,7 +492,7 @@ function SearchCard({
               className="swap-route"
               onClick={() => route && onRoute(route === 'AHM_PUN' ? 'PUN_AHM' : 'AHM_PUN')}
               disabled={!route}
-              aria-label="Swap route"
+              aria-label={isMr ? 'मार्ग बदला' : 'Swap route'}
             >
               <ArrowUpDown size={14} />
             </button>
@@ -476,7 +508,7 @@ function SearchCard({
           >
             <div className="route-choice-main">
               <MapPin size={16} className="route-pin" />
-              <span className="route-text">Pune to Ahilyanagar</span>
+              <span className="route-text">{isMr ? 'पुणे ते अहिल्यानगर' : 'Pune to Ahilyanagar'}</span>
             </div>
             <div className="route-radio-indicator">
               <span className={`route-radio-dot ${route === 'PUN_AHM' ? 'selected' : ''}`} />
@@ -486,24 +518,24 @@ function SearchCard({
       </div>
       <div className={`search-step date-step ${!route ? 'disabled' : ''}`}>
         <div className="search-step-label">
-          <span className="step-tag">STEP 2</span>
+          <span className="step-tag">{isMr ? 'टप्पा २' : 'STEP 2'}</span>
           <span className="step-dot">·</span>
-          <span className="step-name">DATE</span>
+          <span className="step-name">{isMr ? 'तारीख निवडा' : 'DATE'}</span>
         </div>
-        <div className="date-options" role="group" aria-label="Choose date">
-          <DateButton label="Today" value={today} date={date} onClick={() => onDate(today)} />
-          <DateButton label="Tomorrow" value={tomorrow} date={date} onClick={() => onDate(tomorrow)} />
+        <div className="date-options" role="group" aria-label={isMr ? 'तारीख निवडा' : 'Choose date'}>
+          <DateButton label={isMr ? 'आज' : 'Today'} value={today} date={date} onClick={() => onDate(today)} />
+          <DateButton label={isMr ? 'उद्या' : 'Tomorrow'} value={tomorrow} date={date} onClick={() => onDate(tomorrow)} />
           <button
             type="button"
             onClick={() => setCalendarOpen(true)}
             className={`date-choice custom-date ${isCustomDate ? 'active' : ''}`}
-            aria-label="Choose date"
-            title="Choose date from calendar"
+            aria-label={isMr ? 'तारीख निवडा' : 'Choose date'}
+            title={isMr ? 'कॅलेंडरमधून तारीख निवडा' : 'Choose date from calendar'}
           >
             <CalendarDays size={15} />
             <div className="custom-date-stack">
-              <strong>{isCustomDate ? 'Custom' : 'Choose date'}</strong>
-              <small>{isCustomDate ? formatDate(date!) : 'Calendar'}</small>
+              <strong>{isCustomDate ? (isMr ? 'निवडलेली' : 'Custom') : (isMr ? 'इतर तारीख' : 'Choose date')}</strong>
+              <small>{isCustomDate ? (isMr ? dateLabel(date!, 'mr') : formatDate(date!)) : (isMr ? 'कॅलेंडर' : 'Calendar')}</small>
             </div>
             <ChevronDown size={13} className="custom-date-arrow" />
           </button>
@@ -520,7 +552,7 @@ function SearchCard({
             tabIndex={-1}
           />
         </div>
-        {!route && <p className="date-helper">Pick a route first</p>}
+        {!route && <p className="date-helper">{isMr ? 'आधी मार्ग निवडा' : 'Pick a route first'}</p>}
 
         {/* Themed Uday Travels Calendar Modal */}
         <ThemedDatePickerModal
@@ -533,9 +565,15 @@ function SearchCard({
           }}
           minDate={today}
           maxDate={maxDate}
-          title="Choose Travel Date"
+          title={isMr ? 'प्रवासाची तारीख निवडा' : 'Choose Travel Date'}
           routeContext={
-            route === 'AHM_PUN'
+            isMr
+              ? route === 'AHM_PUN'
+                ? 'अहिल्यानगर ते पुणे · रोजची बस'
+                : route === 'PUN_AHM'
+                ? 'पुणे ते अहिल्यानगर · रोजची बस'
+                : 'उदय ट्रॅव्हल्स · रोजची सेवा'
+              : route === 'AHM_PUN'
               ? 'Ahilyanagar to Pune · Daily Express'
               : route === 'PUN_AHM'
               ? 'Pune to Ahilyanagar · Daily Express'
@@ -547,9 +585,9 @@ function SearchCard({
       {/* STEP 3 · PASSENGERS (Compact, Uncrowded, Easy to Use) */}
       <div className="search-step passenger-step">
         <div className="search-step-label mb-2">
-          <span className="step-tag">STEP 3</span>
+          <span className="step-tag">{isMr ? 'टप्पा ३' : 'STEP 3'}</span>
           <span className="step-dot">·</span>
-          <span className="step-name">PASSENGERS</span>
+          <span className="step-name">{isMr ? 'प्रवासी संख्या' : 'PASSENGERS'}</span>
         </div>
 
         <div className="flex items-center justify-between gap-2.5 sm:gap-3 bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-amber-400/80 rounded-2xl p-2.5 sm:p-3 transition-all shadow-xs">
@@ -558,10 +596,10 @@ function SearchCard({
             <UserRound size={19} className="text-[#F8B018] stroke-[2.3] shrink-0" />
             <div>
               <div className="font-extrabold text-xs sm:text-sm text-slate-900 leading-tight">
-                {passengerCount} {passengerCount === 1 ? 'Passenger' : 'Passengers'}
+                {passengerCount} {isMr ? 'प्रवासी' : passengerCount === 1 ? 'Passenger' : 'Passengers'}
               </div>
               <div className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
-                Flat ₹200/seat · ₹{passengerCount * 200} total
+                {isMr ? `फक्त ₹२००/सीट · एकूण ₹${passengerCount * 200}` : `Flat ₹200/seat · ₹${passengerCount * 200} total`}
               </div>
             </div>
           </div>
@@ -628,18 +666,27 @@ function DateButton({
   date: string | null
   onClick: () => void
 }) {
+  const { isMr } = useUserLanguage()
   return (
     <button className={date === value ? 'date-choice active' : 'date-choice'} onClick={onClick}>
       <strong>{label}</strong>
-      <small>{formatDate(value)}</small>
+      <small>{isMr ? dateLabel(value, 'mr') : formatDate(value)}</small>
     </button>
   )
 }
 
 
 function StatusBadge({ status }: { status: string }) {
-  const text =
-    status === 'almost-full'
+  const { isMr } = useUserLanguage()
+  const text = isMr
+    ? status === 'almost-full'
+      ? 'लवकरच पूर्ण'
+      : status === 'sold-out'
+        ? 'सीट शिल्लक नाहीत'
+        : status === 'closed'
+          ? 'बुकिंग बंद'
+          : 'सीट उपलब्ध'
+    : status === 'almost-full'
       ? 'ALMOST FULL'
       : status === 'sold-out'
         ? 'SOLD OUT'
@@ -667,16 +714,17 @@ function BusCard({
   currentUser?: User | null
 }) {
   const router = useRouter()
+  const { isMr } = useUserLanguage()
   const [selecting, setSelecting] = useState(false)
   const disabled = bus.status === 'closed' || bus.status === 'sold-out' || bus.seatsLeft <= 0
 
   const busNumberDisplay =
     bus.busNumber ||
     (bus.totalCapacity === 44 ? 'MH 16 DV 1003' : bus.totalCapacity === 33 ? 'MH 16 DP 3951' : 'MH 16 DP 4951')
-  const formattedTitle = 'Uday Bus'
+  const formattedTitle = isMr ? 'उदय बस' : 'Uday Bus'
 
-  const fromCity = route === 'AHM_PUN' ? 'Nagar' : 'Pune'
-  const toCity = route === 'AHM_PUN' ? 'Pune' : 'Nagar'
+  const fromCity = isMr ? (route === 'AHM_PUN' ? 'अहिल्यानगर' : 'पुणे') : (route === 'AHM_PUN' ? 'Nagar' : 'Pune')
+  const toCity = isMr ? (route === 'AHM_PUN' ? 'पुणे' : 'अहिल्यानगर') : (route === 'AHM_PUN' ? 'Pune' : 'Nagar')
 
   const durationStr = bus.duration || '02h 45m'
   const isAvailable = !disabled && bus.seatsLeft > 0
@@ -731,11 +779,11 @@ function BusCard({
           </div>
           {isAvailable ? (
             <span className="px-2.5 py-0.5 rounded-full bg-[#F8B018] text-[#0B0F19] text-[10px] sm:text-[11px] font-black tracking-wider uppercase inline-flex items-center shadow-xs">
-              AVAILABLE
+              {isMr ? 'उपलब्ध' : 'AVAILABLE'}
             </span>
           ) : (
             <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] sm:text-[11px] font-extrabold tracking-wider uppercase inline-flex items-center">
-              {bus.status === 'closed' ? 'CLOSED' : 'SOLD OUT'}
+              {bus.status === 'closed' ? (isMr ? 'बुकिंग बंद (१ तास आधी)' : 'CLOSED (1H CUTOFF)') : (isMr ? 'सीट संपल्या' : 'SOLD OUT')}
             </span>
           )}
         </div>
@@ -745,7 +793,7 @@ function BusCard({
             ₹{bus.fare || 200}
           </div>
           <span className="text-[11px] sm:text-xs text-slate-400 font-medium mt-1 block">
-            per seat
+            {isMr ? 'प्रति सीट' : 'per seat'}
           </span>
         </div>
       </div>
@@ -803,7 +851,9 @@ function BusCard({
             <path d="M19 18v2" />
           </svg>
           <span className="font-bold text-slate-900">
-            {bus.seatsLeft <= 0 ? 'Sold out' : `${bus.seatsLeft} seats left`}
+            {bus.seatsLeft <= 0
+              ? (isMr ? 'सीट शिल्लक नाहीत' : 'Sold out')
+              : (isMr ? `${bus.seatsLeft} सीट शिल्लक` : `${bus.seatsLeft} seats left`)}
           </span>
         </div>
 
@@ -815,14 +865,14 @@ function BusCard({
             className="bg-[#F8B018] hover:bg-[#E5A010] text-[#0B0F19] font-black text-xs sm:text-sm px-5 sm:px-6 py-2.5 rounded-none shadow-xs hover:shadow active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {selecting ? (
-              <span>Selecting...</span>
+              <span>{isMr ? 'पुढे जात आहे...' : 'Selecting...'}</span>
             ) : disabled ? (
-              <span>{bus.status === 'closed' ? 'Booking Closed' : 'Sold Out'}</span>
+              <span>{bus.status === 'closed' ? (isMr ? 'बुकिंग बंद' : 'Booking Closed') : (isMr ? 'सीट संपल्या' : 'Sold Out')}</span>
             ) : bus.seatsLeft < passengerCount ? (
-              <span>Only {bus.seatsLeft} seat{bus.seatsLeft === 1 ? '' : 's'} left</span>
+              <span>{isMr ? `फक्त ${bus.seatsLeft} सीट शिल्लक` : `Only ${bus.seatsLeft} seat${bus.seatsLeft === 1 ? '' : 's'} left`}</span>
             ) : (
               <>
-                <span>Select {passengerCount > 1 ? `${passengerCount} seats` : 'seats'}</span>
+                <span>{isMr ? (passengerCount > 1 ? `${passengerCount} सीट निवडा` : 'सीट निवडा') : `Select ${passengerCount > 1 ? `${passengerCount} seats` : 'seats'}`}</span>
                 <span className="text-sm font-semibold">→</span>
               </>
             )}
@@ -834,35 +884,38 @@ function BusCard({
 }
 
 function IdleState({ route }: { route: UserRoute | null }) {
+  const { isMr } = useUserLanguage()
   return (
     <div className="availability-idle">
       <BusFront size={28} />
-      <p>Select route and date to see available buses</p>
-      {route && <small>1 of 2 selected</small>}
+      <p>{isMr ? 'उपलब्ध बसेस पाहण्यासाठी मार्ग आणि तारीख निवडा' : 'Select route and date to see available buses'}</p>
+      {route && <small>{isMr ? '२ पैकी १ निवडले' : '1 of 2 selected'}</small>}
     </div>
   )
 }
 
 function EmptyState({ onTomorrow }: { onTomorrow: () => void }) {
+  const { isMr } = useUserLanguage()
   return (
     <div className="availability-idle">
       <BusFront size={28} />
-      <p>No buses scheduled for this date</p>
+      <p>{isMr ? 'या तारखेसाठी कोणतीही बस नाही' : 'No buses scheduled for this date'}</p>
       <button className="try-button" onClick={onTomorrow}>
-        Try tomorrow
+        {isMr ? 'उद्याच्या बसेस पहा' : 'Try tomorrow'}
       </button>
     </div>
   )
 }
 
 function ErrorState({ onRetry }: { onRetry: () => void }) {
+  const { isMr } = useUserLanguage()
   return (
     <div className="max-w-md mx-auto my-8 px-4">
       <ThemedErrorBanner
-        title="Unable to Load Live Bus Schedules"
-        message="Could not retrieve available buses for this route and date from the live service."
-        suggestion="Please check your internet connection or tap retry below."
-        actionLabel="Retry Live Schedule"
+        title={isMr ? 'बसेसची माहिती लोड करता आली नाही' : 'Unable to Load Live Bus Schedules'}
+        message={isMr ? 'या मार्ग आणि तारखेसाठी उपलब्ध बसेस सध्या दिसत नाहीत.' : 'Could not retrieve available buses for this route and date from the live service.'}
+        suggestion={isMr ? 'कृपया तुमचे इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.' : 'Please check your internet connection or tap retry below.'}
+        actionLabel={isMr ? 'पुन्हा प्रयत्न करा' : 'Retry Live Schedule'}
         onAction={onRetry}
         variant="warning"
       />
@@ -882,23 +935,7 @@ function BusListSkeleton() {
 
 export default function AvailabilityPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="min-h-screen bg-[#F8F9FA] flex items-center justify-center font-jakarta animate-in fade-in duration-300">
-          <div className="text-center">
-            <div className="relative w-14 h-14 flex items-center justify-center mx-auto mb-3">
-              <div className="absolute inset-0 rounded-2xl bg-[#F8B018]/15 animate-ping" />
-              <div className="w-12 h-12 rounded-2xl bg-white border border-amber-200 shadow-sm flex items-center justify-center relative z-10">
-                <div className="w-6 h-6 rounded-full border-2 border-amber-100 border-t-[#F8B018] animate-spin" />
-              </div>
-            </div>
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-700 font-mono">
-              Loading...
-            </p>
-          </div>
-        </main>
-      }
-    >
+    <Suspense fallback={<LoadingSplash message="Searching buses..." />}>
       <AvailabilityContent />
     </Suspense>
   )

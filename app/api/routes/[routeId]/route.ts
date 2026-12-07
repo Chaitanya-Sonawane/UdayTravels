@@ -1,15 +1,18 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
+import { withApiGateway } from '@/lib/server/gateway'
 import { RoutesRepository } from '@/lib/data/routes.repo'
 import { resolveRouteId, PickupPoint, DropPoint } from '@/lib/types/route'
-import { requireAdmin } from '@/lib/server/admin-guard'
 
-export async function GET(
-  req: Request,
-  { params }: { params: Promise<{ routeId: string }> }
-) {
-  try {
-    const { routeId } = await params
+export const GET = withApiGateway<unknown, unknown, { routeId: string }>(
+  {
+    name: 'routes.detail',
+    auth: 'PUBLIC_READ',
+    rateLimit: { bucket: 'route_detail', max: 120, windowMs: 60_000, keyBy: 'ip' },
+  },
+  async ({ req, ctx }) => {
+    try {
+      const { routeId } = ctx.params
     const canonicalId = resolveRouteId(routeId) || routeId
     const { searchParams } = new URL(req.url)
     const clientVersion = searchParams.get('v') ? Number(searchParams.get('v')) : null
@@ -39,19 +42,18 @@ export async function GET(
     const message = err instanceof Error ? err.message : 'Failed to fetch route'
     return NextResponse.json({ success: false, error: message }, { status: 500 })
   }
-}
+})
 
-export async function PUT(
-  req: Request,
-  { params }: { params: Promise<{ routeId: string }> }
-) {
-  const adminAuth = await requireAdmin(req)
-  if (!adminAuth.success) {
-    return adminAuth.response
-  }
-
-  try {
-    const { routeId } = await params
+export const PUT = withApiGateway<unknown, unknown, { routeId: string }>(
+  {
+    name: 'routes.updatePoints',
+    auth: 'ADMIN',
+    rateLimit: { bucket: 'route_update', max: 30, windowMs: 5 * 60_000, keyBy: 'ip+actor' },
+    auditAction: 'ADMIN_ROUTE_POINTS_UPDATED',
+  },
+  async ({ req, ctx }) => {
+    try {
+      const { routeId } = ctx.params
     const canonicalId = resolveRouteId(routeId) || routeId
     const existing = await RoutesRepository.getRouteById(canonicalId)
     if (!existing) {
@@ -169,4 +171,4 @@ export async function PUT(
     const message = err instanceof Error ? err.message : 'Failed to update route'
     return NextResponse.json({ success: false, error: message }, { status: 500 })
   }
-}
+})

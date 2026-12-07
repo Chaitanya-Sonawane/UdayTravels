@@ -130,8 +130,8 @@ export async function GET(req: Request) {
           })
         }
       })
-    } catch (err) {
-      console.warn('[Admin Schedule GET] Merge TripsRepository notice:', err)
+    } catch {
+      // Fallback gracefully to availability/default schedule
     }
 
     // Enrich trips with authoritative live seat_public booking data

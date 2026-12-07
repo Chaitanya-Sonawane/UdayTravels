@@ -29,6 +29,8 @@ import {
   Settings,
   Armchair,
   XCircle,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import { todayIST } from '@/lib/time/ist'
 import {
@@ -265,12 +267,14 @@ export function AccountPageContent({
   const [regMobile, setRegMobile] = useState('')
   const [regEmail, setRegEmail] = useState('')
   const [regPassword, setRegPassword] = useState('')
+  const [showRegPassword, setShowRegPassword] = useState(false)
   const [regIdentityConsent, setRegIdentityConsent] = useState(false)
   const [regTermsConsent, setRegTermsConsent] = useState(false)
 
   // Login form fields
   const [loginIdentifier, setLoginIdentifier] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
+  const [showLoginPassword, setShowLoginPassword] = useState(false)
 
   // Add passenger modal / form
   const [showAddPassenger, setShowAddPassenger] = useState(false)
@@ -560,6 +564,24 @@ export function AccountPageContent({
       unsub()
     }
   }, [])
+
+  // Refresh wallet & bookings whenever returning to the page/tab or switching to Overview
+  useEffect(() => {
+    if (!currentUser || currentUser.isAnonymous || typeof window === 'undefined') return
+    const handleRefresh = () => {
+      if (document.visibilityState === 'hidden') return
+      fetchWallet()
+      fetchUserBookings(currentUser.uid)
+    }
+    window.addEventListener('focus', handleRefresh)
+    window.addEventListener('pageshow', handleRefresh)
+    document.addEventListener('visibilitychange', handleRefresh)
+    return () => {
+      window.removeEventListener('focus', handleRefresh)
+      window.removeEventListener('pageshow', handleRefresh)
+      document.removeEventListener('visibilitychange', handleRefresh)
+    }
+  }, [currentUser])
 
   // 2. Handle Registration
   const handleRegister = async (e: React.FormEvent) => {
@@ -2366,6 +2388,7 @@ export function AccountPageContent({
                           <span>+91</span>
                           <input
                             id="regMobile"
+                            autoComplete="tel"
                             inputMode="numeric"
                             maxLength={10}
                             value={regMobile}
@@ -2383,6 +2406,7 @@ export function AccountPageContent({
                         <input
                           id="regEmail"
                           type="email"
+                          autoComplete="email"
                           value={regEmail}
                           onChange={(e) => setRegEmail(e.target.value)}
                           placeholder="you@example.com"
@@ -2393,14 +2417,27 @@ export function AccountPageContent({
                         <label htmlFor="regPassword" className="account-label">
                           Create Password <i>*</i>
                         </label>
-                        <input
-                          id="regPassword"
-                          type="password"
-                          value={regPassword}
-                          onChange={(e) => setRegPassword(e.target.value)}
-                          placeholder="At least 6 characters"
-                          required
-                        />
+                        <div className="relative">
+                          <input
+                            id="regPassword"
+                            type={showRegPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            value={regPassword}
+                            onChange={(e) => setRegPassword(e.target.value)}
+                            placeholder="At least 6 characters"
+                            style={{ paddingRight: '2.75rem' }}
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowRegPassword((prev) => !prev)}
+                            aria-label={showRegPassword ? 'Hide password' : 'Show password'}
+                            title={showRegPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 hover:bg-gray-200/70 transition-colors cursor-pointer bg-transparent border-0"
+                          >
+                            {showRegPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </section>
@@ -2476,6 +2513,7 @@ export function AccountPageContent({
                         <input
                           id="loginIdentifier"
                           type="text"
+                          autoComplete="username"
                           value={loginIdentifier}
                           onChange={(e) => setLoginIdentifier(e.target.value)}
                           placeholder="98XXXXXXXX or email"
@@ -2487,14 +2525,27 @@ export function AccountPageContent({
                         <label htmlFor="loginPassword" className="account-label">
                           Password <i>*</i>
                         </label>
-                        <input
-                          id="loginPassword"
-                          type="password"
-                          value={loginPassword}
-                          onChange={(e) => setLoginPassword(e.target.value)}
-                          placeholder="Enter your password"
-                          required
-                        />
+                        <div className="relative">
+                          <input
+                            id="loginPassword"
+                            type={showLoginPassword ? 'text' : 'password'}
+                            autoComplete="current-password"
+                            value={loginPassword}
+                            onChange={(e) => setLoginPassword(e.target.value)}
+                            placeholder="Enter your password"
+                            style={{ paddingRight: '2.75rem' }}
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowLoginPassword((prev) => !prev)}
+                            aria-label={showLoginPassword ? 'Hide password' : 'Show password'}
+                            title={showLoginPassword ? 'Hide password' : 'Show password'}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 hover:bg-gray-200/70 transition-colors cursor-pointer bg-transparent border-0"
+                          >
+                            {showLoginPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </section>
@@ -2599,7 +2650,7 @@ export default function AccountPage() {
   return (
     <Suspense
       fallback={
-        <main className="account-page flex items-center justify-center min-h-[60vh] font-jakarta animate-in fade-in duration-300">
+        <main className="account-page flex items-center justify-center min-h-screen w-full bg-[#F8F9FA] text-slate-900 font-jakarta animate-in fade-in duration-300">
           <div className="text-center">
             <div className="relative w-14 h-14 flex items-center justify-center mx-auto mb-3">
               <div className="absolute inset-0 rounded-2xl bg-[#F8B018]/15 animate-ping" />

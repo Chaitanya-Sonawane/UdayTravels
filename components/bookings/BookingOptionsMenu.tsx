@@ -3,6 +3,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Download, MoreVertical, Ticket, XCircle } from 'lucide-react'
+import { getApiAuthHeaders } from '@/lib/firebase/client'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export interface BookingOptionsMenuProps {
   ticketNo: string
@@ -27,6 +29,7 @@ export function BookingOptionsMenu({
   pdfHref,
   defaultOpen = false,
 }: BookingOptionsMenuProps) {
+  const { isMr } = useUserLanguage()
   const [open, setOpen] = useState(defaultOpen)
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -81,18 +84,37 @@ export function BookingOptionsMenu({
             className="px-3.5 py-2.5 text-xs font-bold text-gray-800 hover:bg-amber-50/70 hover:text-gray-950 flex items-center gap-2.5 transition-colors"
           >
             <Ticket size={14} className="text-[#D97706] shrink-0" />
-            <span>View Ticket</span>
+            <span>{isMr ? 'तिकीट पहा' : 'View Ticket'}</span>
           </Link>
 
           <a
             href={targetPdfHref}
             download={`UdayTravels-${ticketNo}.pdf`}
             role="menuitem"
-            onClick={() => setOpen(false)}
+            onClick={async (e) => {
+              e.preventDefault()
+              setOpen(false)
+              try {
+                const headers = await getApiAuthHeaders()
+                const res = await fetch(targetPdfHref, { headers })
+                if (!res.ok) throw new Error('Download failed')
+                const blob = await res.blob()
+                const url = URL.createObjectURL(blob)
+                const link = document.createElement('a')
+                link.href = url
+                link.download = `UdayTravels-${ticketNo}.pdf`
+                document.body.appendChild(link)
+                link.click()
+                link.remove()
+                URL.revokeObjectURL(url)
+              } catch {
+                window.location.href = targetPdfHref
+              }
+            }}
             className="px-3.5 py-2.5 text-xs font-bold text-gray-800 hover:bg-amber-50/70 hover:text-gray-950 flex items-center gap-2.5 transition-colors"
           >
             <Download size={14} className="text-amber-600 shrink-0" />
-            <span>Download Ticket (PDF)</span>
+            <span>{isMr ? 'तिकीट डाउनलोड करा (PDF)' : 'Download Ticket (PDF)'}</span>
           </a>
 
           {canCancel && (onCancelClick || cancelHref) && (
@@ -112,7 +134,7 @@ export function BookingOptionsMenu({
                   <span className="w-5 h-5 rounded-md bg-rose-100/90 text-rose-600 flex items-center justify-center shrink-0">
                     <XCircle size={13} className="stroke-[2.2]" />
                   </span>
-                  <span>Cancellation / Cancel booking</span>
+                  <span>{isMr ? 'तिकीट रद्द करा' : 'Cancellation / Cancel booking'}</span>
                 </button>
               ) : (
                 <Link
@@ -125,7 +147,7 @@ export function BookingOptionsMenu({
                   <span className="w-5 h-5 rounded-md bg-rose-100/90 text-rose-600 flex items-center justify-center shrink-0">
                     <XCircle size={13} className="stroke-[2.2]" />
                   </span>
-                  <span>Cancellation / Cancel booking</span>
+                  <span>{isMr ? 'तिकीट रद्द करा' : 'Cancellation / Cancel booking'}</span>
                 </Link>
               )}
             </>

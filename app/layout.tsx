@@ -1,6 +1,20 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { UserLanguageProvider } from '@/lib/i18n/user-language'
+import { SmoothScrollProvider } from '@/components/animations/SmoothScrollProvider'
 import './globals.css'
+
+const PRELOAD_VISUAL_ASSETS = [
+  '/images/features/fleet-bus.jpg',
+  '/images/features/travel-companion.jpg',
+  '/images/features/in-bus-comfort.jpg',
+  '/images/features/gps-tracking.jpg',
+  '/images/features/women-safe-seating.jpg',
+  '/images/sections/about-bus-white-theme.png',
+  '/images/sections/support-passenger-white-theme.png',
+  '/images/sections/policy-refund-white-theme.png',
+  '/images/sections/contact-office-white-theme.png',
+]
 
 export const metadata: Metadata = {
   title: 'Uday Travels — Make the road yours',
@@ -39,9 +53,13 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className="dark bg-[#0B0F19]" data-scroll-behavior="smooth">
-      <body className="antialiased bg-[#0B0F19] text-white overflow-x-hidden min-h-screen">
-        {children}
+    <html lang="en" className="dark bg-[#0B0F19]">
+      <body className="antialiased bg-[#0B0F19] text-white overflow-x-clip min-h-screen">
+        <UserLanguageProvider>
+          <SmoothScrollProvider preloadImages={PRELOAD_VISUAL_ASSETS}>
+            {children}
+          </SmoothScrollProvider>
+        </UserLanguageProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

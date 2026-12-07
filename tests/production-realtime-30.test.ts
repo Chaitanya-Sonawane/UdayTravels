@@ -296,10 +296,10 @@ describe('Uday Travels Production 30 Full-Process Scenarios (Admin & User Panels
     expect(CREDIT_PER_SEAT).toBe(150)
   })
 
-  it('Task 10: Strict Late Cancellation Rejection (< 2h window) - Policy enforcement blocking cancellation 40 mins prior', () => {
+  it('Task 10: Strict Late Cancellation Rejection (< 4h window) - Policy enforcement blocking cancellation 3h prior', () => {
     const travelDate = '2026-11-25'
     const departureTime = '14:00'
-    const lateCancelNow = new Date('2026-11-25T13:20:00+05:30') // 40 mins before departure
+    const lateCancelNow = new Date('2026-11-25T11:00:00+05:30') // 3 hrs before departure (< 4h cutoff)
 
     const eligibility = isCancellationAllowed({
       routeId: 'AHM_PUN',

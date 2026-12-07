@@ -5,6 +5,7 @@ import { getAdminDb } from '@/lib/firebase/admin'
 import { firestoreMeter } from '@/lib/firebase/meter'
 import { AccountCreateSchema, AccountUpdateSchema, SavedPassenger } from '@/lib/schema/account'
 import { UsersRepository } from '@/lib/data/users.repo'
+import { sanitizeUserProfile } from '@/lib/server/rate-limit'
 
 export async function GET(req: Request) {
   const auth = await requireUser(req)
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         exists: true,
-        profile: user,
+        profile: sanitizeUserProfile(user as any),
         savedPassengers: user.savedPassengers || [],
       },
       { status: 200 }

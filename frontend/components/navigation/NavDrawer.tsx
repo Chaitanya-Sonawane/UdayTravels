@@ -16,6 +16,7 @@ import {
   PhoneCall,
   LogOut,
   ChevronRight,
+  Bus,
 } from 'lucide-react'
 import { User } from 'firebase/auth'
 
@@ -138,12 +139,32 @@ export default function NavDrawer({
     return () => window.removeEventListener('uday_auth_changed', handleAuthChanged)
   }, [open])
 
+  React.useEffect(() => {
+    if (!open || typeof document === 'undefined') return
+    const prevHtmlOverflow = document.documentElement.style.overflow
+    const prevBodyOverflow = document.body.style.overflow
+    const prevOverscroll = document.body.style.overscrollBehavior
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    document.body.style.overscrollBehavior = 'none'
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow
+      document.body.style.overflow = prevBodyOverflow
+      document.body.style.overscrollBehavior = prevOverscroll
+    }
+  }, [open])
+
   if (!open) return null
 
   const isLight = theme === 'light'
   const effectiveName = userName || currentUser?.displayName || localProfile?.name || ''
   const effectivePhone = userPhone || currentUser?.phoneNumber || localProfile?.mobile || localProfile?.phone || currentUser?.email || ''
-  const isAuthUser = Boolean((currentUser && !currentUser.isAnonymous) || effectiveName || effectivePhone)
+  const hasLocalSessionToken =
+    typeof window !== 'undefined' && Boolean(localStorage.getItem('uday_auth_token'))
+  const isAuthUser = Boolean(
+    (currentUser && !currentUser.isAnonymous) ||
+      (hasLocalSessionToken && (effectiveName || effectivePhone))
+  )
 
   const handleLogoutClick = async () => {
     if (loggingOut) return
@@ -218,16 +239,19 @@ export default function NavDrawer({
             </div>
           ) : (
             <div className="pt-4 pb-5">
-              <div
-                className={`p-4 rounded-2xl flex items-center gap-3.5 ${
+              <Link
+                href="/account"
+                onClick={onClose}
+                aria-label="Open profile"
+                className={`p-4 rounded-2xl flex items-center gap-3.5 transition-all group cursor-pointer ${
                   isLight
-                    ? 'bg-amber-50/80 border border-amber-200/90 shadow-sm'
-                    : 'bg-[#111827] border border-[#F8B018]/35 shadow-lg shadow-black/40'
+                    ? 'bg-amber-50/80 hover:bg-amber-100/80 border border-amber-200/90 hover:border-amber-400 shadow-sm'
+                    : 'bg-[#111827] hover:bg-[#1a2234] border border-[#F8B018]/35 hover:border-[#F8B018] shadow-lg shadow-black/40'
                 }`}
               >
-                <div className="w-11 h-11 rounded-full bg-[#F8B018] text-black font-black text-base flex items-center justify-center shadow-md shadow-[#F8B018]/30 shrink-0">
+                <span className="w-11 h-11 rounded-full bg-[#F8B018] text-black font-black text-base flex items-center justify-center shadow-md shadow-[#F8B018]/30 shrink-0 leading-none select-none">
                   {(effectiveName || 'P')[0]?.toUpperCase()}
-                </div>
+                </span>
                 <div className="min-w-0 flex-1">
                   <div className={`font-extrabold text-sm truncate ${isLight ? 'text-gray-900' : 'text-white'}`}>
                     {effectiveName || 'Passenger'}
@@ -236,7 +260,13 @@ export default function NavDrawer({
                     {effectivePhone}
                   </div>
                 </div>
-              </div>
+                <ChevronRight
+                  size={18}
+                  className={`shrink-0 transition-transform group-hover:translate-x-1 ${
+                    isLight ? 'text-amber-700' : 'text-[#F8B018]'
+                  }`}
+                />
+              </Link>
             </div>
           )}
 
@@ -252,6 +282,15 @@ export default function NavDrawer({
               icon={List}
               label="Bookings"
               isActive
+              isLight={isLight}
+              onClick={onClose}
+            />
+
+            {/* Bus Hire -> Charter & Group Bus Hire */}
+            <NavLinkItem
+              href="/hire"
+              icon={Bus}
+              label="Bus Hire"
               isLight={isLight}
               onClick={onClose}
             />

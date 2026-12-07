@@ -1,6 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import React from 'react'
-import { renderToString } from 'react-dom/server'
 import {
   BUS_55_TEMPLATE,
   BUS_44_TEMPLATE,
@@ -8,8 +6,6 @@ import {
   getBusTemplate,
   getTemplateForBus,
 } from '@/lib/domain/seats/bus-templates'
-import { ManualCounterBooking } from '@/components/admin/ManualCounterBooking'
-import { DailyRouteBusScheduler } from '@/components/admin/DailyRouteBusScheduler'
 
 describe('PDF Bus Structure & Seat Chart Selection Specifications', () => {
   describe('Page 1: MH 16 DP 4951 (55 Seats, 2+3 Layout)', () => {
@@ -150,24 +146,6 @@ describe('PDF Bus Structure & Seat Chart Selection Specifications', () => {
       expect(BUS_33_TEMPLATE.adjacentSeatsOf('23')).toEqual(['24'])
       expect(BUS_33_TEMPLATE.adjacentSeatsOf('22')).toEqual(['21'])
       expect(BUS_33_TEMPLATE.adjacentSeatsOf('21')).toEqual(['22'])
-    })
-  })
-
-  describe('UI Coach Shell & Registration Header Matching PDF', () => {
-    it('renders FRONT OF BUS, Entrance, and BACK OF BUS in DailyRouteBusScheduler', () => {
-      const html = renderToString(<DailyRouteBusScheduler />)
-      expect(html).toContain('FRONT OF BUS')
-      expect(html).toContain('Entrance')
-      expect(html).toContain('BACK OF BUS')
-      expect(html).toContain('MH 16 DP 4951')
-      expect(html).toContain('55 seats')
-    })
-
-    it('renders FRONT OF BUS, Entrance, and BACK OF BUS in ManualCounterBooking', () => {
-      const html = renderToString(<ManualCounterBooking />)
-      expect(html).toContain('FRONT OF BUS')
-      expect(html).toContain('Entrance')
-      expect(html).toContain('BACK OF BUS')
     })
   })
 })

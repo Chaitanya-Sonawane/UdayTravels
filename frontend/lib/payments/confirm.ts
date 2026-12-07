@@ -135,7 +135,7 @@ export async function confirmBooking(
 
   try {
     await db.runTransaction(async (t) => {
-      // Re-read order inside transaction
+      // Phase 1: Execute ALL transaction reads before ANY writes (required by Cloud Firestore)
       const order = await OrdersRepository.getOrderInTx(t, grp)
       if (!order) {
         throw new AppError(ErrorCodes.ORDER_NOT_FOUND, `Order ${grp} not found in transaction`)
@@ -144,10 +144,17 @@ export async function confirmBooking(
         return // Already confirmed by concurrent request
       }
 
-      // Verify seats are still held by this grp
       const busSeatsSnap = await t.get(
         db.collection('bus_seats').doc(`${order.tripId}_${order.travelDate}`)
       )
+      const walletDoc =
+        order.walletDebitPaise > 0 ? await WalletsRepository.getWalletDocInTx(t, order.uid) : null
+      const availSnap = await AvailabilityRepository.readAvailabilitySnapInTx(
+        t,
+        order.routeId,
+        order.travelDate
+      )
+
       const busSeatsData = busSeatsSnap.exists
         ? (busSeatsSnap.data() as BusSeatsDoc).seats || {}
         : {}
@@ -166,9 +173,8 @@ export async function confirmBooking(
         }
       }
 
-      // Process wallet debit if applicable
-      if (order.walletDebitPaise > 0) {
-        const walletDoc = await WalletsRepository.getWalletDocInTx(t, order.uid)
+      // Phase 2: Execute ALL transaction writes
+      if (order.walletDebitPaise > 0 && walletDoc) {
         WalletsRepository.finalizeDebitInTx(
           t,
           order.uid,
@@ -179,7 +185,6 @@ export async function confirmBooking(
         )
       }
 
-      // Transition seats to CONFIRMED
       SeatsRepository.confirmSeatsInTx(
         t,
         order.tripId,
@@ -188,12 +193,13 @@ export async function confirmBooking(
         grp,
         ticketNo,
         order.passengers,
-        order.uid
+        order.uid,
+        busSeatsSnap.exists ? (busSeatsSnap.data() as BusSeatsDoc) : undefined
       )
 
-      // Adjust availability counter
-      await AvailabilityRepository.adjustBookedInTx(
+      AvailabilityRepository.applyBookedAdjustmentInTx(
         t,
+        availSnap,
         order.routeId,
         order.travelDate,
         order.tripId,
@@ -325,12 +331,20 @@ export async function confirmBooking(
         existingOrder.seatIds.length,
         existingOrder.seatIds
       )
-    } catch (bookingSaveErr) {
-      console.warn('[confirmBooking] Non-blocking bookings/trips Firestore write warning:', bookingSaveErr)
+    } catch {
+      // Non-blocking secondary bookings/trips sync
     }
 
     // 5. Update Firebase Realtime Database live seat states
     try {
+      const seatGenders: Record<string, 'Male' | 'Female'> = {}
+      for (const p of existingOrder.passengers || []) {
+        const sId = p.seat
+        if (sId) {
+          seatGenders[sId] =
+            p.gender === 'female' || String(p.gender) === 'F' ? 'Female' : 'Male'
+        }
+      }
       await bookSeatsInRtdb({
         tripId: existingOrder.tripId,
         seatIds: existingOrder.seatIds,
@@ -338,9 +352,10 @@ export async function confirmBooking(
         ticketId: ticketNo,
         ticketNo,
         bookingId: grp,
+        seatGenders,
       })
-    } catch (rtdbErr) {
-      console.warn('[confirmBooking] RTDB seat update warning:', rtdbErr)
+    } catch {
+      // Non-blocking RTDB seat mirror sync
     }
 
     // Notify real-time SSE stream listeners
@@ -351,8 +366,9 @@ export async function confirmBooking(
     })
 
     const updatedOrder = (await OrdersRepository.getOrder(grp)) || existingOrder
+    const resolvedTicketNo = updatedOrder.ticketNo || ticketNo
     return {
-      ticketNo,
+      ticketNo: resolvedTicketNo,
       order: updatedOrder,
       isNewConfirmation: true,
     }

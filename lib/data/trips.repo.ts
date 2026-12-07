@@ -1,6 +1,7 @@
 import { getAdminDb } from '../firebase/admin'
 import { firestoreMeter } from '../firebase/meter'
-import { ROUTES, listTrips, RouteId } from '../config/routes'
+import { RouteDefaultsRepository } from './route-defaults.repo'
+import { type RouteId } from '../config/routes'
 
 export interface TripDocument {
   id: string
@@ -9,6 +10,7 @@ export interface TripDocument {
   busId: string
   busName?: string
   busNumber?: string
+  templateId?: 'BUS_55' | 'BUS_44' | 'BUS_33'
   coachLabel?: string
   seatLayout?: string
   travelDate: string
@@ -54,11 +56,9 @@ export class TripsRepository {
   static async getTripsByDate(travelDate: string, routeId?: string): Promise<TripDocument[]> {
     firestoreMeter.recordRead(this.collectionName, `date_${travelDate}`)
     try {
+      await RouteDefaultsRepository.getDefaults()
       const db = getAdminDb()
-      let query = db.collection(this.collectionName).where('travelDate', '==', travelDate)
-      if (routeId) {
-        query = query.where('routeId', '==', routeId)
-      }
+      const query = db.collection(this.collectionName).where('travelDate', '==', travelDate)
       const snap = await Promise.race([
         query.get(),
         new Promise<never>((_, reject) =>
@@ -68,13 +68,14 @@ export class TripsRepository {
       const defaults = this.generateDefaultTrips(travelDate, routeId)
       const defaultMap = new Map(defaults.map((d) => [d.tripId, d]))
 
-      if (snap.empty) {
-        return await this.ensureTripsForDate(travelDate, routeId)
-      }
-
       const rawDocs = snap.docs
         .map((doc) => doc.data() as TripDocument)
+        .filter((doc) => !routeId || doc.routeId === routeId)
         .filter((doc) => !LEGACY_DEFAULT_TRIP_RE.test(doc.tripId || doc.id || ''))
+
+      if (snap.empty || rawDocs.length === 0) {
+        return await this.ensureTripsForDate(travelDate, routeId)
+      }
 
       const cancelledIds = new Set(
         rawDocs.filter((d) => d.status === 'cancelled').map((d) => d.tripId || d.id)
@@ -115,8 +116,7 @@ export class TripsRepository {
         (a.departureTime || '').localeCompare(b.departureTime || '')
       )
       return merged.length > 0 ? merged : await this.ensureTripsForDate(travelDate, routeId)
-    } catch (err) {
-      console.warn('[TripsRepository] getTripsByDate failed or timed out, creating defaults in-memory:', err)
+    } catch {
       return this.generateDefaultTrips(travelDate, routeId)
     }
   }
@@ -135,8 +135,7 @@ export class TripsRepository {
         return null
       }
       return doc.data() as TripDocument
-    } catch (err) {
-      console.warn('[TripsRepository] getTripById error:', err)
+    } catch {
       return null
     }
   }
@@ -247,70 +246,13 @@ export class TripsRepository {
 
     const trips: TripDocument[] = []
     const now = new Date().toISOString()
-
-    const routeDefaults: Record<RouteId, Array<{
-      dep: string
-      arr: string
-      busId: string
-      busNumber: string
-      busName: string
-      coachLabel: string
-      totalSeats: number
-      availableSeats: number
-    }>> = {
-      AHM_PUN: [
-        {
-          dep: '05:30',
-          arr: '08:45',
-          busId: 'bus_mh16dv1003',
-          busNumber: 'MH 16 DV 1003',
-          busName: 'Uday Bus',
-          coachLabel: '2+2 Coach (44 Seats)',
-          totalSeats: 44,
-          availableSeats: 44,
-        },
-        {
-          dep: '06:30',
-          arr: '09:45',
-          busId: 'bus_mh16dp4951',
-          busNumber: 'MH 16 DP 4951',
-          busName: 'Uday Bus',
-          coachLabel: '2+3 Coach (55 Seats)',
-          totalSeats: 55,
-          availableSeats: 55,
-        },
-      ],
-      PUN_AHM: [
-        {
-          dep: '16:30',
-          arr: '19:45',
-          busId: 'bus_mh16dv1003',
-          busNumber: 'MH 16 DV 1003',
-          busName: 'Uday Bus',
-          coachLabel: '2+2 Coach (44 Seats)',
-          totalSeats: 44,
-          availableSeats: 44,
-        },
-        {
-          dep: '18:30',
-          arr: '21:45',
-          busId: 'bus_mh16dp4951',
-          busNumber: 'MH 16 DP 4951',
-          busName: 'Uday Bus',
-          coachLabel: '2+3 Coach (55 Seats)',
-          totalSeats: 55,
-          availableSeats: 55,
-        },
-      ],
-    }
+    const defaultsList = RouteDefaultsRepository.getDefaultsSync()
 
     for (const rKey of routeKeys) {
-      const defs = routeDefaults[rKey] || []
+      const defs = defaultsList.filter((d) => d.routeId === rKey && d.active !== false)
       for (const d of defs) {
-        const hhmm = d.dep.replace(':', '')
+        const hhmm = d.departureTime.replace(':', '')
         const id = `trip_${rKey}_${hhmm}_${travelDate.replace(/-/g, '')}`
-        const bookedCount = d.totalSeats - d.availableSeats
-        const bookedSeats = Array.from({ length: bookedCount }, (_, idx) => String(idx + 1))
 
         trips.push({
           id,
@@ -319,15 +261,16 @@ export class TripsRepository {
           busId: d.busId,
           busNumber: d.busNumber,
           busName: d.busName,
+          templateId: d.templateId,
           coachLabel: d.coachLabel,
           travelDate,
-          departureTime: d.dep,
-          arrivalTime: d.arr,
+          departureTime: d.departureTime,
+          arrivalTime: d.arrivalTime,
           duration: '03h 15m',
-          fare: 200,
+          fare: d.fare,
           status: 'active',
-          availableSeats: d.availableSeats,
-          bookedSeats,
+          availableSeats: d.totalSeats,
+          bookedSeats: [],
           totalSeats: d.totalSeats,
           createdAt: now,
           updatedAt: now,

@@ -26,6 +26,7 @@ import { todayIST } from '@/lib/time/ist'
 import { formatTitleCaseWhileTyping, formatTitleCaseClean } from '@/lib/format/text'
 import { fetchCurrentProfile, subscribeToAuth, signOutUser } from '@/lib/auth/client-auth'
 import { SavedPassenger, UserProfile } from '@/lib/schema/account'
+import { BookingProgress } from '@/components/booking/BookingProgress'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import {
   getRouteWithCache,
@@ -36,36 +37,48 @@ import {
 import { Route, resolveRouteId, format12hTime } from '@/lib/types/route'
 import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { ThemedDropdown } from '@/components/ui/ThemedDropdown'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage, cityLabel, dateLabel } from '@/lib/i18n/user-language'
 import NavDrawer from '@/components/navigation/NavDrawer'
 
 function Header({ onMenu }: { onMenu?: () => void }) {
+  const { isMr } = useUserLanguage()
   return (
     <header className="availability-header account-header sticky top-0 z-50 bg-white border-b border-gray-200 shadow-xs flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <Link href="/availability" className="account-back" aria-label="Back to buses">
+        <Link href="/availability" className="account-back" aria-label={isMr ? 'बसेसकडे परत जा' : 'Back to buses'}>
           <ArrowLeft size={18} />
         </Link>
       </div>
 
-      <div className="flex items-center gap-4">
-        <nav className="hidden items-center gap-6 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
-          <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">Book a seat</Link>
-          <Link href="/about" className="hover:text-[#D97706] transition-colors">About Us</Link>
-          <Link href="/policies" className="hover:text-[#D97706] transition-colors">Policies</Link>
-          <Link href="/contact" className="hover:text-[#D97706] transition-colors">Contact Us</Link>
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
+          <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
+            {isMr ? 'सीट बुक करा' : 'Book a seat'}
+          </Link>
+          <Link href="/about" className="hover:text-[#D97706] transition-colors">
+            {isMr ? 'आमची माहिती' : 'About Us'}
+          </Link>
+          <Link href="/policies" className="hover:text-[#D97706] transition-colors">
+            {isMr ? 'नियम' : 'Policies'}
+          </Link>
+          <Link href="/contact" className="hover:text-[#D97706] transition-colors">
+            {isMr ? 'संपर्क' : 'Contact Us'}
+          </Link>
           <Link
             href="/account"
             className="!flex items-center gap-2 px-3.5 py-1.5 rounded-none bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-sm cursor-pointer"
           >
             <UserRound size={14} className="stroke-[2.2]" />
-            <span>Account</span>
+            <span>{isMr ? 'खाते' : 'Account'}</span>
           </Link>
         </nav>
+        <LanguageToggle variant="light" compact />
         {onMenu && (
           <button
             type="button"
             onClick={onMenu}
-            aria-label="Open menu"
+            aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}
             className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
           >
             <Menu size={24} />
@@ -77,16 +90,7 @@ function Header({ onMenu }: { onMenu?: () => void }) {
 }
 
 function Progress({ active }: { active: number }) {
-  return (
-    <nav className="booking-progress" aria-label="Booking progress">
-      {['Bus', 'Passengers', 'Seats', 'Review', 'Payment'].map((step, index) => (
-        <span key={step} className={index <= active ? 'active' : ''}>
-          <b>{index + 1}</b>
-          {step}
-        </span>
-      ))}
-    </nav>
-  )
+  return <BookingProgress currentStep={active} />
 }
 
 function PassengerCard({
@@ -170,6 +174,7 @@ function PassengerCard({
     return list
   }, [index, userProfile, savedTravellers])
 
+  const { lang, isMr } = useUserLanguage()
   const hasErrors = Boolean(fieldErrors && (fieldErrors.name || fieldErrors.age || fieldErrors.gender))
 
   return (
@@ -193,15 +198,17 @@ function PassengerCard({
           >
             {index + 1}
           </div>
-          <h3 className="text-sm font-bold text-slate-900">Passenger {index + 1}</h3>
+          <h3 className="text-sm font-bold text-slate-900">
+            {isMr ? `प्रवासी ${index + 1}` : `Passenger ${index + 1}`}
+          </h3>
           {index === 0 && (
             <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full">
-              Primary
+              {isMr ? 'मुख्य प्रवासी' : 'Primary'}
             </span>
           )}
         </div>
         <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
-          <span className="text-rose-500 font-bold">*</span> Required
+          <span className="text-rose-500 font-bold">*</span> {isMr ? 'आवश्यक' : 'Required'}
         </span>
       </div>
 
@@ -212,7 +219,7 @@ function PassengerCard({
             <div className="flex items-center gap-1.5">
               <UserCheck size={13} className="text-amber-600" />
               <span className="text-[11px] font-black text-amber-950 uppercase tracking-wider">
-                1-Click Auto Fill:
+                {isMr ? '१-क्लिक मध्ये माहिती भरा:' : '1-Click Auto Fill:'}
               </span>
             </div>
           </div>
@@ -251,7 +258,7 @@ function PassengerCard({
                   <User size={13} className={isSelected ? 'text-white' : 'text-amber-600'} />
                   <span className="font-bold">{traveller.name}</span>
                   <span className="text-[11px] opacity-80 font-normal">
-                    ({traveller.age}y, {traveller.gender === 'woman' || traveller.gender?.toLowerCase() === 'female' ? 'F' : 'M'})
+                    ({traveller.age}{isMr ? ' व.' : 'y'}, {traveller.gender === 'woman' || traveller.gender?.toLowerCase() === 'female' ? (isMr ? 'स्त्री' : 'F') : (isMr ? 'पु.' : 'M')})
                   </span>
                   {traveller.isSelf && (
                     <span
@@ -259,7 +266,7 @@ function PassengerCard({
                         isSelected ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-900'
                       }`}
                     >
-                      Self
+                      {isMr ? 'स्वतः' : 'Self'}
                     </span>
                   )}
                 </button>
@@ -273,13 +280,13 @@ function PassengerCard({
       <div className="grid grid-cols-[1fr_96px] sm:grid-cols-[1fr_110px] gap-3 mb-3.5">
         <div>
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-            Name <span className="text-rose-500">*</span>
+            {isMr ? 'पूर्ण नाव' : 'Name'} <span className="text-rose-500">*</span>
           </label>
           <input
             value={name}
             onChange={(event) => onChange({ name: formatTitleCaseWhileTyping(event.target.value) })}
             onBlur={() => onChange({ name: formatTitleCaseClean(name) })}
-            placeholder="As per ID proof"
+            placeholder={isMr ? 'ओळखपत्राप्रमाणे नाव' : 'As per ID proof'}
             required
             className={`w-full h-11 px-3.5 rounded-xl border text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-all ${
               fieldErrors?.name
@@ -288,12 +295,14 @@ function PassengerCard({
             }`}
           />
           {fieldErrors?.name && (
-            <span className="text-[11px] font-bold text-rose-600 block mt-1">Full Name is required</span>
+            <span className="text-[11px] font-bold text-rose-600 block mt-1">
+              {isMr ? 'पूर्ण नाव लिहिणे आवश्यक आहे' : 'Full Name is required'}
+            </span>
           )}
         </div>
         <div>
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-            Age <span className="text-rose-500">*</span>
+            {isMr ? 'वय' : 'Age'} <span className="text-rose-500">*</span>
           </label>
           <input
             value={age}
@@ -301,7 +310,7 @@ function PassengerCard({
             type="number"
             min="1"
             max="100"
-            placeholder="Age"
+            placeholder={isMr ? 'वय' : 'Age'}
             required
             className={`w-full h-11 px-3 rounded-xl border text-sm font-semibold text-slate-900 placeholder:text-slate-400 placeholder:font-normal outline-none transition-all text-center ${
               fieldErrors?.age
@@ -310,7 +319,9 @@ function PassengerCard({
             }`}
           />
           {fieldErrors?.age && (
-            <span className="text-[11px] font-bold text-rose-600 block mt-1">Valid Age required</span>
+            <span className="text-[11px] font-bold text-rose-600 block mt-1">
+              {isMr ? 'योग्य वय लिहा' : 'Valid Age required'}
+            </span>
           )}
         </div>
       </div>
@@ -319,11 +330,11 @@ function PassengerCard({
       <div className="mb-3.5">
         <div className="flex items-center justify-between mb-1.5">
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-            Gender <span className="text-rose-500">*</span>
+            {isMr ? 'प्रवासी महिला की पुरुष' : 'Gender'} <span className="text-rose-500">*</span>
           </label>
           {fieldErrors?.gender && (
             <span className="text-[11px] font-bold text-rose-600 animate-pulse">
-              Please select Woman or Man
+              {isMr ? 'कृपया महिला किंवा पुरुष निवडा' : 'Please select Woman or Man'}
             </span>
           )}
         </div>
@@ -344,7 +355,7 @@ function PassengerCard({
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
             }`}
           >
-            Woman
+            {isMr ? 'महिला' : 'Woman'}
           </button>
           <button
             type="button"
@@ -356,7 +367,7 @@ function PassengerCard({
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
             }`}
           >
-            Man
+            {isMr ? 'पुरुष' : 'Man'}
           </button>
         </div>
       </div>
@@ -366,6 +377,7 @@ function PassengerCard({
 
 export default function PassengersPage() {
   const router = useRouter()
+  const { lang, isMr } = useUserLanguage()
   const {
     passengerCount,
     passengers,
@@ -785,10 +797,10 @@ export default function PassengersPage() {
         <div className="mb-4 p-4 bg-white border border-slate-200/90 rounded-2xl shadow-2xs flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2 text-xs font-bold text-amber-600 uppercase tracking-wider">
-              <span>{journey.busName && !journey.busName.includes('Uday Express') ? journey.busName : 'Uday Bus'}</span>
+              <span>{journey.busName && !journey.busName.includes('Uday Express') ? journey.busName : (isMr ? 'उदय बस' : 'Uday Bus')}</span>
             </div>
             <div className="text-base font-extrabold text-slate-900 mt-0.5 tracking-tight">
-              {journey.from || 'Ahilyanagar'} → {journey.to || 'Pune'}
+              {cityLabel(journey.from || 'Ahilyanagar', lang)} → {cityLabel(journey.to || 'Pune', lang)}
             </div>
             <div className="flex items-center gap-3 mt-1 text-xs text-slate-500 font-medium">
               <span className="flex items-center gap-1">
@@ -797,20 +809,24 @@ export default function PassengersPage() {
               </span>
               <span className="flex items-center gap-1">
                 <Calendar size={12} className="text-slate-400" />
-                {journey.date || todayIST()}
+                {isMr ? dateLabel(journey.date || todayIST(), 'mr') : (journey.date || todayIST())}
               </span>
             </div>
           </div>
           <div className="text-right">
-            <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">Fare</span>
+            <span className="text-[11px] font-semibold text-slate-400 block uppercase tracking-wider">
+              {isMr ? 'तिकीट दर' : 'Fare'}
+            </span>
             <span className="text-base font-black text-amber-600">₹{journey.fare || 200}</span>
-            <span className="text-[11px] text-slate-400 block font-normal">/ seat</span>
+            <span className="text-[11px] text-slate-400 block font-normal">
+              {isMr ? '/ सीट' : '/ seat'}
+            </span>
           </div>
         </div>
 
         <div className="mb-4">
           <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
-            {step === 'count' ? 'Select Travellers' : 'Passenger Details'}
+            {step === 'count' ? (isMr ? 'प्रवासी संख्या निवडा' : 'Select Travellers') : (isMr ? 'प्रवाशांची माहिती भरा' : 'Passenger Details')}
           </h1>
         </div>
 
@@ -818,15 +834,19 @@ export default function PassengersPage() {
           <section className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col gap-5">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-sm font-bold text-slate-900 block">Adults / Travellers</span>
-                <span className="text-xs text-slate-500 block mt-0.5">Select number of passengers (max 6)</span>
+                <span className="text-sm font-bold text-slate-900 block">
+                  {isMr ? 'प्रवासी संख्या' : 'Adults / Travellers'}
+                </span>
+                <span className="text-xs text-slate-500 block mt-0.5">
+                  {isMr ? 'एकूण प्रवासी निवडा (जास्तीत जास्त ६)' : 'Select number of passengers (max 6)'}
+                </span>
               </div>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
                   onClick={() => setPassengerCount(passengerCount - 1)}
                   disabled={passengerCount <= 1}
-                  aria-label="Remove passenger"
+                  aria-label={isMr ? 'प्रवासी कमी करा' : 'Remove passenger'}
                   className="w-11 h-11 rounded-xl border-2 border-amber-500 bg-amber-50 text-amber-600 hover:bg-amber-100 active:scale-95 transition-all flex items-center justify-center font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Minus size={18} strokeWidth={3} />
@@ -838,7 +858,7 @@ export default function PassengersPage() {
                   type="button"
                   onClick={() => setPassengerCount(passengerCount + 1)}
                   disabled={passengerCount >= 6}
-                  aria-label="Add passenger"
+                  aria-label={isMr ? 'प्रवासी वाढवा' : 'Add passenger'}
                   className="w-11 h-11 rounded-xl border-2 border-amber-500 bg-amber-50 text-amber-600 hover:bg-amber-100 active:scale-95 transition-all flex items-center justify-center font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <Plus size={18} strokeWidth={3} />
@@ -848,7 +868,7 @@ export default function PassengersPage() {
 
             <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
               <span className="text-sm font-medium text-slate-600">
-                Total fare ({passengerCount} passenger{passengerCount > 1 ? 's' : ''})
+                {isMr ? `एकूण भाडे (${passengerCount} प्रवासी)` : `Total fare (${passengerCount} passenger${passengerCount > 1 ? 's' : ''})`}
               </span>
               <strong className="text-xl font-extrabold text-amber-600">₹{total}</strong>
             </div>
@@ -857,7 +877,7 @@ export default function PassengersPage() {
               className="w-full min-h-[50px] rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-extrabold text-sm tracking-wide shadow-xs hover:shadow active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
               onClick={continueToDetails}
             >
-              <span>Continue to passenger details</span>
+              <span>{isMr ? 'पुढे प्रवाशांची माहिती भरा' : 'Continue to passenger details'}</span>
               <ArrowRight size={17} />
             </button>
           </section>
@@ -876,30 +896,34 @@ export default function PassengersPage() {
                   <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center">
                     <MapPin size={16} />
                   </div>
-                  <h2 className="text-sm font-bold text-slate-900">Choose your stops</h2>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    {isMr ? 'चढण्याचा आणि उतरण्याचा स्टॉप निवडा' : 'Choose your stops'}
+                  </h2>
                 </div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded-full">
-                  Required
+                  {isMr ? 'आवश्यक' : 'Required'}
                 </span>
               </div>
 
               {loadingRoute ? (
                 <div className="py-4 text-center text-sm text-gray-500">
-                  Loading stops for route...
+                  {isMr ? 'थांब्यांची माहिती येत आहे...' : 'Loading stops for route...'}
                 </div>
               ) : routeNotAvailable ? (
                 <div className="p-4 bg-amber-50 border border-amber-300 rounded-lg text-amber-900">
-                  <p className="font-semibold text-sm">Boarding points not available for this route yet</p>
+                  <p className="font-semibold text-sm">
+                    {isMr ? 'या मार्गासाठी चढण्याचे थांबे सध्या उपलब्ध नाहीत' : 'Boarding points not available for this route yet'}
+                  </p>
                   <p className="text-xs text-amber-700 mt-1">
-                    Please select an active route with scheduled stops, or contact support.
+                    {isMr ? 'कृपया दुसरा मार्ग निवडा किंवा हेल्पलाईनवर संपर्क साधा.' : 'Please select an active route with scheduled stops, or contact support.'}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <ThemedDropdown
                     id="pickup-select"
-                    label={`Pick-up point (${journey.from})`}
-                    placeholder="Select pickup point"
+                    label={isMr ? `बसमध्ये चढण्याचे ठिकाण (${cityLabel(journey.from, lang)})` : `Pick-up point (${journey.from})`}
+                    placeholder={isMr ? 'चढण्याचा स्टॉप निवडा' : 'Select pickup point'}
                     value={pickupSnapshot?.pointId || ''}
                     required
                     options={(routeData?.pickupPoints || [])
@@ -941,8 +965,8 @@ export default function PassengersPage() {
 
                   <ThemedDropdown
                     id="drop-select"
-                    label={`Drop point (${journey.to})`}
-                    placeholder="Select drop point"
+                    label={isMr ? `उतरण्याचे ठिकाण (${cityLabel(journey.to, lang)})` : `Drop point (${journey.to})`}
+                    placeholder={isMr ? 'उतरण्याचा स्टॉप निवडा' : 'Select drop point'}
                     value={dropSnapshot?.pointId || ''}
                     required
                     options={(routeData?.dropPoints || [])
@@ -978,7 +1002,7 @@ export default function PassengersPage() {
                     <Users size={16} />
                   </div>
                   <h2 className="text-sm font-bold text-slate-900">
-                    {passengerCount} Passenger{passengerCount > 1 ? 's' : ''}
+                    {isMr ? `${passengerCount} प्रवासी` : `${passengerCount} Passenger${passengerCount > 1 ? 's' : ''}`}
                   </h2>
                 </div>
                 <div className="flex items-center gap-2">
@@ -987,7 +1011,7 @@ export default function PassengersPage() {
                     onClick={() => setStep('count')}
                     className="text-xs font-semibold text-slate-500 hover:text-amber-600 underline cursor-pointer"
                   >
-                    Change
+                    {isMr ? 'संख्या बदला' : 'Change'}
                   </button>
                 </div>
               </div>
@@ -1064,10 +1088,10 @@ export default function PassengersPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <span className="text-sm font-bold text-slate-900 block leading-tight">
-                        We&apos;re travelling together
+                        {isMr ? 'आम्ही सर्वजण एकत्र प्रवास करत आहोत' : "We're travelling together"}
                       </span>
                       <span className="text-xs text-slate-500 block mt-1 leading-snug">
-                        Helps suggest contiguous seats together
+                        {isMr ? 'बाजूबाजूच्या सीट सुचवण्यास मदत होते' : 'Helps suggest contiguous seats together'}
                       </span>
                     </div>
                   </div>
@@ -1103,14 +1127,14 @@ export default function PassengersPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-slate-900 leading-tight">
-                          Save travellers to profile?
+                          {isMr ? 'ही प्रवासी माहिती प्रोफाइलमध्ये जतन करू का?' : 'Save travellers to profile?'}
                         </span>
                         <span className="text-[10px] font-bold tracking-wider uppercase text-amber-800 bg-amber-100/90 px-2 py-0.5 rounded-full">
-                          Auto-save
+                          {isMr ? 'लक्षात ठेवा' : 'Auto-save'}
                         </span>
                       </div>
                       <span className="text-xs text-slate-500 block mt-1 leading-snug">
-                        Saves entered passengers for fast future bookings
+                        {isMr ? 'पुढच्या वेळी बुकिंग करताना माहिती आपोआप भरता येईल' : 'Saves entered passengers for fast future bookings'}
                       </span>
                     </div>
                   </div>
@@ -1121,7 +1145,7 @@ export default function PassengersPage() {
             {error && (
               <div className="my-1">
                 <ThemedErrorBanner
-                  title="Required Details"
+                  title={isMr ? 'आवश्यक माहिती' : 'Required Details'}
                   message={error}
                   onDismiss={() => setError('')}
                   variant="warning"
@@ -1137,11 +1161,17 @@ export default function PassengersPage() {
               {submitting ? (
                 <>
                   <Loader2 className="animate-spin" size={17} />
-                  <span>Opening seat selection...</span>
+                  <span>{isMr ? 'सीट नकाशा उघडत आहे...' : 'Opening seat selection...'}</span>
                 </>
               ) : (
                 <>
-                  <span>{routeNotAvailable ? 'Stops Not Available' : `Continue to select ${passengerCount > 1 ? `${passengerCount} seats` : 'seat'}`}</span>
+                  <span>
+                    {routeNotAvailable
+                      ? (isMr ? 'थांबे उपलब्ध नाहीत' : 'Stops Not Available')
+                      : isMr
+                      ? `पुढे ${passengerCount} सीट निवडा`
+                      : `Continue to select ${passengerCount > 1 ? `${passengerCount} seats` : 'seat'}`}
+                  </span>
                   <ArrowRight size={17} />
                 </>
               )}
@@ -1151,7 +1181,7 @@ export default function PassengersPage() {
       </section>
 
       <footer className="text-center text-xs text-gray-500 py-6">
-        Need help? Call Uday Travels Support at{' '}
+        {isMr ? 'मदत हवी आहे का? उदय ट्रॅव्हल्स हेल्पलाईनवर कॉल करा: ' : 'Need help? Call Uday Travels Support at '}
         <a href="tel:+919890066580" className="font-semibold text-amber-700 hover:underline">
           +91 98900 66580
         </a>

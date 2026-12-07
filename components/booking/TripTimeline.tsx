@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { MapPin, Clock, Zap, ExternalLink, ChevronRight } from 'lucide-react'
+import { useUserLanguage, cityLabel } from '@/lib/i18n/user-language'
 
 export type TripTimelineProps = {
   passengerCount: number
@@ -174,7 +175,8 @@ export function resolveLandmark(
 }
 
 export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
-  const seatLabel = passengerCount === 1 ? '1 Seat' : `${passengerCount} Seats`
+  const { lang, isMr } = useUserLanguage()
+  const seatLabel = isMr ? `${passengerCount} सीट` : passengerCount === 1 ? '1 Seat' : `${passengerCount} Seats`
   const summaryLine = trip.seatType ? `${trip.seatType} · ${seatLabel}` : seatLabel
 
   const displayDepTime = formatDisplayTime(trip.departure.time, '06:30 AM')
@@ -211,11 +213,13 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
       <div className="flex items-start justify-between gap-3 mb-5">
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight leading-snug flex items-center gap-2 flex-wrap">
-            <span>{trip.departure.place} to {trip.arrival.place}</span>
+            <span>
+              {cityLabel(trip.departure.place, lang)} {isMr ? 'ते' : 'to'} {cityLabel(trip.arrival.place, lang)}
+            </span>
           </h2>
         </div>
         <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-900 text-xs font-extrabold tracking-wide shrink-0 shadow-2xs">
-          NH60 Express
+          {isMr ? 'महामार्ग थेट सेवा' : 'NH60 Express'}
         </span>
       </div>
 
@@ -248,12 +252,12 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
                   {displayDepTime}
                 </span>
                 <span className="font-bold text-base sm:text-lg text-slate-900 truncate">
-                  {trip.departure.place}
+                  {cityLabel(trip.departure.place, lang)}
                 </span>
               </div>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300/80 text-amber-900 text-[11px] font-bold shrink-0 shadow-2xs">
                 <Clock size={12} className="text-amber-700" />
-                <span>Report by {reportTime}</span>
+                <span>{isMr ? `${reportTime} पर्यंत स्टॉपवर या` : `Report by ${reportTime}`}</span>
               </span>
             </div>
 
@@ -264,7 +268,7 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
                   <span className="w-5 h-5 rounded-md bg-amber-500/20 text-amber-800 flex items-center justify-center shrink-0">
                     <MapPin size={12} className="stroke-[2.5]" />
                   </span>
-                  <span className="font-extrabold text-slate-900">Boarding: {cleanBoardingTitle}</span>
+                  <span className="font-extrabold text-slate-900">{isMr ? 'बसमध्ये चढण्याचे ठिकाण:' : 'Boarding:'} {cleanBoardingTitle}</span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-slate-600 font-medium mt-1 ml-7 leading-relaxed break-words">
                   {boardingSubtitle}
@@ -276,7 +280,7 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
                 rel="noopener noreferrer"
                 className="self-start sm:self-center px-3 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 font-bold text-xs flex items-center gap-1.5 shadow-2xs shrink-0 transition-colors cursor-pointer"
               >
-                <span>View Map</span>
+                <span>{isMr ? 'नकाशा पहा' : 'View Map'}</span>
                 <ExternalLink size={12} />
               </a>
             </div>
@@ -290,7 +294,7 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
           {/* Continuous Track Spine (Transit through duration bar) */}
           <div 
             aria-hidden="true"
-            className="absolute -left-7 sm:-left-8 top-0 bottom-0 w-[2px] translate-x-[9px] bg-gradient-to-b from-amber-300 via-slate-300 to-slate-400 pointer-events-none" 
+            className="absolute -left-7 sm:-left-8 top-0 bottom-0 w-[2px] translate-x-[9px] bg-gradient-to-b from-amber-300 via-blue-300 to-blue-500 pointer-events-none" 
           />
 
           {/* Small Transit Marker on Spine */}
@@ -298,13 +302,15 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
             aria-hidden="true"
             className="absolute -left-7 sm:-left-8 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center z-10"
           >
-            <div className="w-2 h-2 rounded-full bg-slate-400 ring-2 ring-white shadow-xs" />
+            <div className="w-2 h-2 rounded-full bg-blue-500 ring-2 ring-white shadow-xs" />
           </div>
 
           <div className="min-w-0">
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-50 border border-slate-200/90 text-slate-700 text-[11px] sm:text-xs font-bold shadow-2xs">
               <Zap size={13} className="text-amber-500 fill-amber-500 shrink-0" />
-              <span>{trip.duration || '3h 15m'} · ~122 km · Non-Stop Highway Express</span>
+              <span>
+                {trip.duration || '3h 15m'} · {isMr ? '~१२२ किमी · विनाथांबा थेट सेवा' : '~122 km · Non-Stop Highway Express'}
+              </span>
             </span>
           </div>
         </div>
@@ -316,15 +322,15 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
           {/* Continuous Track Spine (Ending cleanly at destination dot) */}
           <div 
             aria-hidden="true"
-            className="absolute -left-7 sm:-left-8 top-0 h-6 w-[2px] translate-x-[9px] bg-slate-400 pointer-events-none" 
+            className="absolute -left-7 sm:-left-8 top-0 h-6 w-[2px] translate-x-[9px] bg-blue-500 pointer-events-none" 
           />
 
-          {/* Bottom Navy Dot */}
+          {/* Bottom Blue Dot */}
           <div 
             aria-hidden="true"
             className="absolute -left-7 sm:-left-8 top-4 w-5 h-5 flex items-center justify-center z-10"
           >
-            <div className="w-3.5 h-3.5 rounded-full bg-[#0F172A] ring-4 ring-slate-300/70 shadow-xs" />
+            <div className="w-3.5 h-3.5 rounded-full bg-[#2563EB] ring-4 ring-blue-200/80 shadow-xs" />
           </div>
 
           {/* Arrival Content */}
@@ -336,11 +342,11 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
                   {displayArrTime}
                 </span>
                 <span className="font-bold text-base sm:text-lg text-slate-900 truncate">
-                  {trip.arrival.place}
+                  {cityLabel(trip.arrival.place, lang)}
                 </span>
               </div>
               <span className="text-[11px] sm:text-xs text-slate-500 font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200/80 shrink-0 shadow-2xs">
-                Same Day
+                {isMr ? 'त्याच दिवशी' : 'Same Day'}
               </span>
             </div>
 
@@ -351,7 +357,7 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
                   <span className="w-5 h-5 rounded-md bg-slate-200 text-slate-800 flex items-center justify-center shrink-0">
                     <MapPin size={12} className="stroke-[2.5]" />
                   </span>
-                  <span className="font-extrabold text-slate-900">Drop: {cleanDropTitle}</span>
+                  <span className="font-extrabold text-slate-900">{isMr ? 'उतरण्याचे ठिकाण:' : 'Drop:'} {cleanDropTitle}</span>
                 </div>
                 <p className="text-[11px] sm:text-xs text-slate-600 font-medium mt-1 ml-7 leading-relaxed break-words">
                   {dropSubtitle}
@@ -363,7 +369,7 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
                 rel="noopener noreferrer"
                 className="self-start sm:self-center px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 font-bold text-xs flex items-center gap-1.5 shadow-2xs shrink-0 transition-colors cursor-pointer"
               >
-                <span>View Map</span>
+                <span>{isMr ? 'नकाशा पहा' : 'View Map'}</span>
                 <ExternalLink size={12} />
               </a>
             </div>

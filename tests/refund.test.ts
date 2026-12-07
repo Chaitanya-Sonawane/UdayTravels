@@ -26,7 +26,7 @@ describe('Refund & Cancellation Policy Engine', () => {
       expect(check.reason).toContain('closed')
     })
 
-    it('allows cancellation for same-day travel if departureTime is > 2 hours away', () => {
+    it('allows cancellation for same-day travel if departureTime is > 4 hours away', () => {
       const travelDate = '2026-11-18'
       const departureTime = '18:30' // 06:30 PM
       const now = new Date('2026-11-18T13:00:00+05:30') // 1:00 PM (5.5 hrs before departure)
@@ -39,10 +39,10 @@ describe('Refund & Cancellation Policy Engine', () => {
       expect(check.allowed).toBe(true)
     })
 
-    it('rejects cancellation for same-day travel if within 2 hours of departure', () => {
+    it('rejects cancellation for same-day travel if within 4 hours of departure', () => {
       const travelDate = '2026-11-18'
       const departureTime = '18:30'
-      const now = new Date('2026-11-18T17:00:00+05:30') // 5:00 PM (1.5 hrs before departure)
+      const now = new Date('2026-11-18T15:00:00+05:30') // 3:00 PM (3.5 hrs before departure)
       const check = isCancellationAllowed({
         routeId: 'PUN_AHM',
         travelDate,

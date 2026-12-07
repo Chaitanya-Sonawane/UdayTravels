@@ -1,7 +1,7 @@
 import { getAdminDb } from '../firebase/admin'
 import { AppError, ErrorCodes } from '../errors/app-error'
 import { TicketsRepository } from '../data/tickets.repo'
-import { SeatsRepository } from '../data/seats.repo'
+import { SeatsRepository, BusSeatsDoc } from '../data/seats.repo'
 import { AvailabilityRepository } from '../data/availability.repo'
 import { WalletsRepository } from '../data/wallets.repo'
 import { RefundsRepository } from '../data/refunds.repo'
@@ -41,8 +41,10 @@ export async function cancelBooking(
     throw new AppError(ErrorCodes.NOT_FOUND, `Ticket ${ticketNo} not found`)
   }
 
-  // Authorize caller: must be ticket owner or admin
-  if (ticket.uid !== callerUid && callerUid !== 'admin') {
+  const isOperatorOverride = callerUid === 'admin' || callerUid === 'driver'
+
+  // Authorize caller: must be ticket owner, admin, or active driver
+  if (ticket.uid !== callerUid && !isOperatorOverride) {
     throw new AppError(ErrorCodes.FORBIDDEN, 'You do not have permission to cancel this ticket')
   }
 
@@ -70,7 +72,7 @@ export async function cancelBooking(
     travelDate: ticket.travelDate,
     departureTime,
     bookedAtIso: ticket.bookedAt,
-    allowAdminOverride: callerUid === 'admin',
+    allowAdminOverride: isOperatorOverride,
   })
 
   if (!policyCheck.allowed) {
@@ -81,7 +83,7 @@ export async function cancelBooking(
   }
 
   // Anonymous user check: in production strict mode without verified contact mobile
-  if (isAnonymous && callerUid !== 'admin' && process.env.NODE_ENV === 'production' && !ticket.contactMobile) {
+  if (isAnonymous && !isOperatorOverride && process.env.NODE_ENV === 'production' && !ticket.contactMobile) {
     throw new AppError(
       ErrorCodes.ACCOUNT_LINK_REQUIRED,
       'Please sign in or link your phone number to cancel and receive your refund'
@@ -140,9 +142,9 @@ export async function cancelBooking(
     const split = compute2575Refund(proratedTotalPaidPaise)
     refundBreakdown = {
       totalPaidPaise: proratedTotalPaidPaise,
-      feePaise: 0,
-      netRefundPaise: proratedTotalPaidPaise,
-      sourceRefundPaise: split.sourceRefundPaise,
+      feePaise: split.cancellationFeePaise,
+      netRefundPaise: split.walletCreditPaise,
+      sourceRefundPaise: 0,
       walletRefundPaise: split.walletCreditPaise,
       seatCount: seatsToCancel.length,
     }
@@ -158,31 +160,72 @@ export async function cancelBooking(
   const nowIso = new Date().toISOString()
   let createdRefundDoc: RefundDoc | undefined
 
+  // If ticket was created under an anonymous/guest UID without a users doc, credit the matching registered profile wallet if one exists
+  let walletCreditUid = ticket.uid
+  if (refundBreakdown.walletRefundPaise > 0 && !process.env.VITEST) {
+    try {
+      const ownerSnap = await db.collection('users').doc(ticket.uid).get()
+      if (!ownerSnap.exists && ticket.contactMobile) {
+        const cleanMobile = ticket.contactMobile.replace(/\D/g, '').slice(-10)
+        if (/^[6-9]\d{9}$/.test(cleanMobile)) {
+          const matchedUsers = await db
+            .collection('users')
+            .where('mobile', '==', cleanMobile)
+            .limit(1)
+            .get()
+          if (!matchedUsers.empty && matchedUsers.docs[0]) {
+            walletCreditUid = matchedUsers.docs[0].id
+          }
+        }
+      }
+    } catch {
+      // Fall back to ticket.uid safely
+    }
+  }
+
   await db.runTransaction(async (t) => {
-    // Re-verify ticket inside transaction
+    // Phase 1: Execute ALL transaction reads before ANY writes (required by Cloud Firestore)
     const txTicket = await TicketsRepository.getTicketInTx(t, ticketNo)
     if (!txTicket || txTicket.status !== 'CONFIRMED') {
       throw new AppError(ErrorCodes.CONFLICT, 'Ticket status changed concurrently')
     }
 
-    // 1. Release selected seats in bus_seats
-    SeatsRepository.releaseSeatsInTx(t, txTicket.tripId, txTicket.travelDate, seatsToCancel)
-
-    // 2. Decrement booked count in availability
-    await AvailabilityRepository.adjustBookedInTx(
+    const busSeatsSnap = await t.get(
+      db.collection('bus_seats').doc(`${txTicket.tripId}_${txTicket.travelDate}`)
+    )
+    const availSnap = await AvailabilityRepository.readAvailabilitySnapInTx(
       t,
+      txTicket.route.routeId,
+      txTicket.travelDate
+    )
+    const targetWalletUid = walletCreditUid || txTicket.uid
+    const walletDoc =
+      refundBreakdown.walletRefundPaise > 0
+        ? await WalletsRepository.getWalletDocInTx(t, targetWalletUid)
+        : null
+
+    // Phase 2: Execute ALL transaction writes
+    SeatsRepository.releaseSeatsInTx(
+      t,
+      txTicket.tripId,
+      txTicket.travelDate,
+      seatsToCancel,
+      busSeatsSnap.exists ? (busSeatsSnap.data() as BusSeatsDoc) : undefined
+    )
+
+    AvailabilityRepository.applyBookedAdjustmentInTx(
+      t,
+      availSnap,
       txTicket.route.routeId,
       txTicket.travelDate,
       txTicket.tripId,
       -seatsToCancel.length
     )
 
-    // 3. Credit store credit wallet if wallet was used or allocated
-    if (refundBreakdown.walletRefundPaise > 0) {
-      const walletDoc = await WalletsRepository.getWalletDocInTx(t, txTicket.uid)
+    if (refundBreakdown.walletRefundPaise > 0 && walletDoc) {
       WalletsRepository.creditInTx(
         t,
-        txTicket.uid,
+        targetWalletUid,
         refundBreakdown.walletRefundPaise,
         'REFUND',
         ticketNo,
@@ -211,13 +254,20 @@ export async function cancelBooking(
     }
 
     // 5. Update Ticket status (CANCELLED if all seats cancelled, remaining CONFIRMED if partial)
+    const defaultCancelReason =
+      callerUid === 'driver'
+        ? 'Cancelled by Driver (Passenger not coming)'
+        : callerUid === 'admin'
+        ? 'Administrative / Counter override'
+        : 'Cancelled by user via Web App'
+
     if (!isPartial) {
       TicketsRepository.updateTicketInTx(t, ticketNo, {
         status: 'CANCELLED',
         cancellationFeePaise: refundBreakdown.feePaise,
         refundPaise: refundBreakdown.netRefundPaise,
-        cancellationSource: callerUid === 'admin' ? 'MANUAL_ADMIN_OVERRIDE' : 'WEBAPP_USER_SELF_SERVICE',
-        cancellationReason: reason || (callerUid === 'admin' ? 'Administrative / Counter override' : 'Cancelled by user via Web App'),
+        cancellationSource: isOperatorOverride ? 'MANUAL_ADMIN_OVERRIDE' : 'WEBAPP_USER_SELF_SERVICE',
+        cancellationReason: reason || defaultCancelReason,
         cancelledAt: nowIso,
       })
     } else {
@@ -234,8 +284,8 @@ export async function cancelBooking(
         },
         cancellationFeePaise: (txTicket.cancellationFeePaise || 0) + refundBreakdown.feePaise,
         refundPaise: (txTicket.refundPaise || 0) + refundBreakdown.netRefundPaise,
-        cancellationSource: callerUid === 'admin' ? 'MANUAL_ADMIN_OVERRIDE' : 'WEBAPP_USER_SELF_SERVICE',
-        cancellationReason: reason || (callerUid === 'admin' ? 'Administrative / Counter override' : 'Cancelled by user via Web App'),
+        cancellationSource: isOperatorOverride ? 'MANUAL_ADMIN_OVERRIDE' : 'WEBAPP_USER_SELF_SERVICE',
+        cancellationReason: reason || defaultCancelReason,
         cancelledPassengers: [...((txTicket as any).cancelledPassengers || []), ...cancelledPassengers],
         updatedAt: nowIso,
       })
@@ -247,22 +297,22 @@ export async function cancelBooking(
     if (!isPartial) {
       await BookingsRepository.updateBookingStatus(ticket.grp, 'cancelled')
     }
-  } catch (bErr) {
-    console.warn('[cancelBooking] Booking update warning:', bErr)
+  } catch {
+    // Non-blocking secondary mirror update
   }
 
   // Update Trips collection
   try {
     await TripsRepository.recordCancellationInTrip(ticket.tripId, seatsToCancel.length, seatsToCancel)
-  } catch (tErr) {
-    console.warn('[cancelBooking] Trip record warning:', tErr)
+  } catch {
+    // Non-blocking secondary mirror update
   }
 
   // Update Firebase Realtime Database live seat states
   try {
     await cancelSeatsInRtdb({ tripId: ticket.tripId, seatIds: seatsToCancel })
-  } catch (rErr) {
-    console.warn('[cancelBooking] RTDB release warning:', rErr)
+  } catch {
+    // Non-blocking secondary mirror update
   }
 
   // Post-transaction external calls:
@@ -270,8 +320,8 @@ export async function cancelBooking(
   if (createdRefundDoc && ticket.payment.razorpayPaymentId) {
     try {
       await issueRefund(ticketNo)
-    } catch (err) {
-      console.warn(`[Cancellation] External Razorpay refund queued as PENDING for ticket ${ticketNo}:`, err)
+    } catch {
+      // Refund already recorded as PENDING for retry
     }
   }
 

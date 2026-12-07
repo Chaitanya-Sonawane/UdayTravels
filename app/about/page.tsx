@@ -20,8 +20,12 @@ import {
 import { subscribeToAuth, hasDeviceAccount, markDeviceAccountCreated, isUserLoggedIn } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
 import DotMatrixFooter from '@/components/footer/DotMatrixFooter'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage } from '@/lib/i18n/user-language'
+import { MaskedTextReveal, SectionTransition, StaggeredCards } from '@/components/animations'
 
 export default function AboutPage() {
+  const { isMr } = useUserLanguage()
   const router = useRouter()
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [deviceHasAccount, setDeviceHasAccount] = useState(false)
@@ -259,7 +263,7 @@ export default function AboutPage() {
     {
       id: '06',
       title: 'Support When Your Plans Change',
-      subtitle: '25% source refund + 75% instant wallet credit',
+      subtitle: '75% instant wallet credit · 25% cancellation charge (non-refundable)',
       content: (
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <p className="text-white/90">
@@ -286,7 +290,7 @@ export default function AboutPage() {
 
             <div className="pt-3 border-t border-white/10 text-xs sm:text-sm text-neutral-300">
               <span className="font-bold text-[#F8B018] block mb-1">Cancellation Policy:</span>
-              As per our cancellation policy, the value of a cancelled ticket is retained as travel credit for your next journey (<strong>25% refund</strong> to source payment method + <strong>75% credited instantly</strong> to your Uday Travels Wallet with zero expiry).
+              As per our cancellation policy, 75% of a cancelled ticket's value is credited instantly as travel credit for your next journey (<strong>75% credited instantly</strong> to your Uday Travels Wallet with zero expiry, while the remaining <strong>25% is cancelled</strong> as a non-refundable cancellation charge).
             </div>
           </div>
         </div>
@@ -316,7 +320,7 @@ export default function AboutPage() {
               className="p-4 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] hover:border-[#F8B018]/50 transition-colors block"
             >
               <strong className="text-white text-xs sm:text-sm font-bold block">Cancellation &amp; Refund</strong>
-              <span className="text-[11px] text-neutral-400 mt-1 block">25% original source refund + 75% instant wallet credit.</span>
+              <span className="text-[11px] text-neutral-400 mt-1 block">75% instant wallet credit · 25% cancellation charge (not refunded).</span>
             </Link>
 
             <Link
@@ -410,38 +414,46 @@ export default function AboutPage() {
       {/* Header */}
       <header className="border-b border-white/10 bg-[#0B0F19]/90 px-5 py-5 md:px-10 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md">
         <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors">
-          <ArrowLeft size={16} /> Back to home
+          <ArrowLeft size={16} /> {isMr ? 'मुख्य पानावर जा' : 'Back to home'}
         </Link>
-        <Link href="/" className="inline-flex items-center gap-2.5 group" title="Uday Travels Home">
-          <span className="brand-logo-mark w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center text-[11px] sm:text-xs tracking-wider shadow-md shadow-[#F8B018]/25 transition-transform group-hover:scale-105 shrink-0" style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}>
-            UT
-          </span>
-          <span className="font-mono font-bold tracking-widest text-xs uppercase text-[#F8B018] group-hover:text-white transition-colors">
-            ABOUT UDAY TRAVELS
-          </span>
-        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageToggle variant="dark" compact />
+          <Link href="/" className="inline-flex items-center gap-2.5 group" title="Uday Travels Home">
+            <span className="brand-logo-mark w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center text-[11px] sm:text-xs tracking-wider shadow-md shadow-[#F8B018]/25 transition-transform group-hover:scale-105 shrink-0" style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}>
+              UT
+            </span>
+            <span className="font-mono font-bold tracking-widest text-xs uppercase text-[#F8B018] group-hover:text-white transition-colors hidden sm:inline">
+              {isMr ? 'उदय ट्रॅव्हल्स माहिती' : 'ABOUT UDAY TRAVELS'}
+            </span>
+          </Link>
+        </div>
       </header>
 
       {/* Main Section */}
+      <SectionTransition scrub={0.75} distance={36}>
       <section className="max-w-[1440px] w-full mx-auto px-5 py-12 md:py-20 md:px-10 xl:px-16 space-y-12">
         <div className="border-b border-white/10 pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div>
-            <span className="text-xs uppercase tracking-widest text-[#F8B018] font-mono font-bold block mb-2">
-              Reliable Intercity Travel
-            </span>
-            <h1 className="text-3xl sm:text-4xl md:text-6xl font-black uppercase text-white font-[family-name:var(--font-archivo)] tracking-tight">
-              About Uday Travels
-            </h1>
-            <p className="text-neutral-400 mt-3 text-sm md:text-base leading-relaxed max-w-2xl">
-              Thoughtfully timed, quietly comfortable, and always moving. Uday Travels is Maharashtra&apos;s trusted coach service connecting Ahilyanagar and Pune.
-            </p>
-          </div>
+          <MaskedTextReveal immediate duration={0.9} distance={40}>
+            <div>
+              <span className="text-xs uppercase tracking-widest text-[#F8B018] font-mono font-bold block mb-2">
+                {isMr ? 'विश्वासार्ह इंटरसिटी बस सेवा' : 'Reliable Intercity Travel'}
+              </span>
+              <h1 className="text-3xl sm:text-4xl md:text-6xl font-black uppercase text-white font-[family-name:var(--font-archivo)] tracking-tight">
+                {isMr ? 'उदय ट्रॅव्हल्स बद्दल माहिती' : 'About Uday Travels'}
+              </h1>
+              <p className="text-neutral-400 mt-3 text-sm md:text-base leading-relaxed max-w-2xl">
+                {isMr
+                  ? 'वेळेवर सुटणारी, आरामदायी आणि खात्रीशीर बस सेवा — अहिल्यानगर आणि पुणे दरम्यान प्रवाशांचा विश्वासू सोबती.'
+                  : "Thoughtfully timed, quietly comfortable, and always moving. Uday Travels is Maharashtra's trusted coach service connecting Ahilyanagar and Pune."}
+              </p>
+            </div>
+          </MaskedTextReveal>
           <button
             type="button"
             onClick={handleFindJourney}
             className="inline-flex items-center gap-2 bg-[#F8B018] text-[#0B0F19] text-xs font-bold px-5 py-3 rounded-xl hover:bg-[#ffb020] transition-colors cursor-pointer shadow-md shrink-0 self-start md:self-auto"
           >
-            Find your journey <ArrowUpRight size={15} />
+            {isMr ? 'बस शोधा' : 'Find your journey'} <ArrowUpRight size={15} />
           </button>
         </div>
 
@@ -494,13 +506,17 @@ export default function AboutPage() {
         {/* Our Commitment Card */}
         <article className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 sm:p-8 space-y-4 text-sm text-neutral-300 leading-relaxed">
           <h2 className="text-base sm:text-lg font-bold uppercase text-white font-[family-name:var(--font-archivo)]">
-            Our Commitment to Maharashtra Travellers
+            {isMr ? 'प्रवाशांसाठी आमची कटिबद्धता' : 'Our Commitment to Maharashtra Travellers'}
           </h2>
           <p>
-            Whether you are a student travelling between colleges, a professional commuting for work, or a family visiting relatives, Uday Travels ensures punctual departures, clean interiors, and straightforward transparent pricing without hidden surcharges.
+            {isMr
+              ? 'तुम्ही विद्यार्थी असाल, नोकरी निमित्त प्रवास करत असाल किंवा कुटुंबासह जात असाल — उदय ट्रॅव्हल्स तुम्हाला वेळेवर सुटणाऱ्या, स्वच्छ आणि परवडणाऱ्या दरात (₹२००) सुरक्षित बस सेवेची खात्री देते.'
+              : 'Whether you are a student travelling between colleges, a professional commuting for work, or a family visiting relatives, Uday Travels ensures punctual departures, clean interiors, and straightforward transparent pricing without hidden surcharges.'}
           </p>
           <p>
-            With digital seat reservations, live Firestore seat synchronization, and instant WhatsApp boarding passes, our mission is to make road travel across Maharashtra hassle-free and dependable.
+            {isMr
+              ? 'ऑनलाईन सीट निवड, झटपट QR तिकीट आणि लाईव्ह बस लोकेशन यामुळे तुमचा प्रवास अधिक सोपा व सुरक्षित होतो.'
+              : 'With digital seat reservations, live Firestore seat synchronization, and instant WhatsApp boarding passes, our mission is to make road travel across Maharashtra hassle-free and dependable.'}
           </p>
         </article>
 
@@ -508,17 +524,18 @@ export default function AboutPage() {
         <div className="pt-8 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between text-xs text-neutral-400 gap-4">
           <div className="flex items-center gap-2.5">
             <span className="w-5 h-5 bg-[#F8B018] text-[#0B0F19] font-black rounded flex items-center justify-center text-[10px]">UT</span>
-            <span>Uday Travels © 2026. All rights reserved.</span>
+            <span>{isMr ? 'उदय ट्रॅव्हल्स © २०२६. सर्व हक्क राखीव.' : 'Uday Travels © 2026. All rights reserved.'}</span>
           </div>
           <button
             type="button"
             onClick={handleFindJourney}
             className="inline-flex items-center gap-2 bg-[#F8B018] text-[#0B0F19] text-xs font-bold px-5 py-3 rounded-xl hover:bg-[#ffb020] transition-colors cursor-pointer shadow-md"
           >
-            Find your journey <ArrowUpRight size={15} />
+            {isMr ? 'बस शोधा' : 'Find your journey'} <ArrowUpRight size={15} />
           </button>
         </div>
       </section>
+      </SectionTransition>
 
       {/* DIRECT AT THE VERY LAST - LED DOT MATRIX FOOTER ("UDAY TRAVELS") */}
       <DotMatrixFooter />

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { withApiGateway } from '@/lib/server/gateway'
 import {
   Document,
   Page,
@@ -280,8 +281,15 @@ interface PassengerEntry {
   boardedAt?: string
 }
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url)
+export const GET = withApiGateway(
+  {
+    name: 'admin.manifest.pdf',
+    auth: 'ADMIN',
+    rateLimit: { bucket: 'admin_manifest_pdf', max: 30, windowMs: 5 * 60_000, keyBy: 'ip+actor' },
+    auditAction: 'ADMIN_MANIFEST_PDF',
+  },
+  async ({ req }) => {
+    const { searchParams } = new URL(req.url)
   const tripId = searchParams.get('tripId')
   const date = searchParams.get('date') || new Date().toISOString().slice(0, 10)
 
@@ -544,4 +552,4 @@ export async function GET(req: Request) {
       { status: 500 }
     )
   }
-}
+})

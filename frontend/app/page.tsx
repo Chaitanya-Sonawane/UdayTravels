@@ -18,6 +18,7 @@ import {
   HelpCircle,
   Wallet,
   RotateCcw,
+  Bus,
 } from 'lucide-react'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile, hasDeviceAccount, isUserLoggedIn } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
@@ -126,6 +127,21 @@ export default function Page() {
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    if (!menuOpen || typeof document === 'undefined') return
+    const prevHtmlOverflow = document.documentElement.style.overflow
+    const prevBodyOverflow = document.body.style.overflow
+    const prevOverscroll = document.body.style.overscrollBehavior
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    document.body.style.overscrollBehavior = 'none'
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow
+      document.body.style.overflow = prevBodyOverflow
+      document.body.style.overscrollBehavior = prevOverscroll
+    }
+  }, [menuOpen])
+
   const handleLogout = async () => {
     await signOutUser()
     setCurrentUser(null)
@@ -159,8 +175,15 @@ export default function Page() {
           className="hero-image absolute inset-0 h-full w-full object-cover object-[center_36%] sm:object-center select-none"
         />
 
-        {/* Black fade overlay across the whole screen background image */}
-        <div className="absolute inset-0 bg-black/40 z-10 pointer-events-none" />
+        {/* Full-screen vertical black fade overlay (top vignette, clear mid bus, deep bottom fade) */}
+        <div
+          aria-hidden="true"
+          className="hero-black-fade absolute inset-0 z-10 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(0, 0, 0, 0.44) 0%, rgba(0, 0, 0, 0.16) 20%, rgba(0, 0, 0, 0.24) 44%, rgba(0, 0, 0, 0.56) 68%, rgba(0, 0, 0, 0.84) 86%, rgba(0, 0, 0, 0.96) 100%)',
+          }}
+        />
 
         {/* TOP NAVIGATION / NAVBAR (FIXED FOR WHOLE MAIN PAGE) */}
         <header
@@ -186,15 +209,43 @@ export default function Page() {
             </span>
           </Link>
 
-          {/* Navigation Menu Trigger (Clean Hamburger Symbol) */}
-          <button
-            type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
-            className="flex items-center justify-center p-2 text-white hover:text-[#F8B018] bg-transparent border-0 cursor-pointer transition-colors shadow-none"
-            aria-label="Open navigation menu"
-          >
-            <Menu size={28} className="text-white hover:text-[#F8B018] stroke-[2.5] transition-colors" />
-          </button>
+          {/* Center Desktop Navbar Links */}
+          <nav className="hidden md:flex items-center gap-6 text-xs font-extrabold uppercase tracking-wider">
+            <Link href="/availability" className="text-white/90 hover:text-[#F8B018] transition-colors">
+              Daily Buses
+            </Link>
+            <Link href="/hire" className="inline-flex items-center gap-1.5 text-[#F8B018] hover:text-white transition-colors">
+              <Bus size={14} />
+              <span>Bus Hire</span>
+            </Link>
+            <Link href="/bookings" className="text-white/90 hover:text-[#F8B018] transition-colors">
+              My Bookings
+            </Link>
+            <Link href="/track" className="text-white/90 hover:text-[#F8B018] transition-colors">
+              Track Bus
+            </Link>
+          </nav>
+
+          {/* Top Header Actions: Bus Hire shortcut + Hamburger */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <Link
+              href="/hire"
+              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-[#F8B018] hover:bg-[#ffbe2e] text-black font-extrabold text-[11px] sm:text-xs uppercase tracking-wide shadow-md transition-all"
+            >
+              <Bus size={15} />
+              <span>Bus Hire</span>
+            </Link>
+
+            {/* Navigation Menu Trigger (Clean Hamburger Symbol) */}
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              className="flex items-center justify-center p-2 text-white hover:text-[#F8B018] bg-transparent border-0 cursor-pointer transition-colors shadow-none"
+              aria-label="Open navigation menu"
+            >
+              <Menu size={28} className="text-white hover:text-[#F8B018] stroke-[2.5] transition-colors" />
+            </button>
+          </div>
         </header>
 
         {/* Navigation Drawer matching User's Mockup in Yellow & Black Theme */}
@@ -276,6 +327,20 @@ export default function Page() {
                       <List size={18} className="text-[#F8B018]" />
                       <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
                         Bookings
+                      </span>
+                    </div>
+                    <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
+                  </Link>
+
+                  <Link
+                    href="/hire"
+                    onClick={() => setMenuOpen(false)}
+                    className="px-4 py-3 rounded-2xl flex items-center justify-between bg-white/[0.03] hover:bg-white/[0.08] hover:border-[#F8B018]/30 border border-white/5 text-white/90 font-medium transition-all group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <Bus size={18} className="text-[#F8B018]" />
+                      <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
+                        Bus Hire
                       </span>
                     </div>
                     <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />

@@ -1,9 +1,17 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
+import { withApiGateway } from '@/lib/server/gateway'
 import { getRazorpayClient } from '@/lib/payments/razorpay'
 
-export async function POST(req: Request) {
-  try {
+export const POST = withApiGateway(
+  {
+    name: 'dev.razorpay.createOrder',
+    auth: 'DEV_ONLY',
+    rateLimit: { bucket: 'dev_create_order', max: 15, windowMs: 5 * 60_000, keyBy: 'ip' },
+    auditAction: 'DEV_CREATE_ORDER',
+  },
+  async ({ req }) => {
+    try {
     const body = await req.json().catch(() => ({}))
     const { amount, currency = 'INR', receipt, notes } = body
 
@@ -51,4 +59,4 @@ export async function POST(req: Request) {
       { status: statusCode }
     )
   }
-}
+})

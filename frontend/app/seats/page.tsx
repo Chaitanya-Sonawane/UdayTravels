@@ -26,6 +26,7 @@ import { subscribeToTripSeats } from '@/lib/firebase/rtdb-client'
 import { todayIST } from '@/lib/time/ist'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
 import NavDrawer from '@/components/navigation/NavDrawer'
+import { BookingProgress } from '@/components/booking/BookingProgress'
 import {
   ALL_SEAT_ROWS,
   ALL_SEAT_COLS,
@@ -47,8 +48,6 @@ import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { SeatPublicDoc } from '@/lib/data/seats.repo'
 import { HOLD_TTL_MS } from '@/lib/config/seat-rules'
 import { BUS_TEMPLATES, BusTemplateId, getTemplateForBus } from '@/lib/domain/seats/bus-templates'
-
-const steps = ['Bus', 'Passengers', 'Seats', 'Review', 'Payment']
 
 function BookingHeader({ onMenu }: { onMenu?: () => void }) {
   return (
@@ -86,14 +85,7 @@ function BookingHeader({ onMenu }: { onMenu?: () => void }) {
           )}
         </div>
       </header>
-      <nav className="booking-progress" aria-label="Booking progress">
-        {steps.map((step, index) => (
-          <span key={step} className={index <= 2 ? 'active' : ''}>
-            <b>{index + 1}</b>
-            {step}
-          </span>
-        ))}
-      </nav>
+      <BookingProgress currentStep={2} />
     </>
   )
 }
@@ -130,153 +122,125 @@ function BusSeatGraphic({
   isLadiesOnly?: boolean
   isGenderBlocked?: boolean
 }) {
-  // 1. User selected seat: Golden Yellow (#F8B018)
+  const isLadiesOrFemale =
+    !isSelected && ((isLadiesOnly && !isOccupied) || (isOccupied && bookedGender === 'F'))
+
+  let bodyFill = '#FFFFFF'
+  let bodyStroke = '#5A6474'
+  let bolsterFill: string | null = null
+  let bolsterStroke = '#5A6474'
+  let armFill = '#FFFFFF'
+  let armStroke = '#5A6474'
+  let textFill = '#1E293B'
+  let svgClass = 'hover:scale-105 transition-transform duration-100'
+
   if (isSelected) {
-    return (
-      <svg width="34" height="40" viewBox="0 0 36 42" fill="none" className="transition-transform duration-150">
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-          fill="#F8B018"
-          stroke="#0B0F19"
-          strokeWidth="1.8"
-        />
-        <line x1="7" y1="31" x2="29" y2="31" stroke="#B45309" strokeWidth="1.8" />
-        <rect x="2" y="14" width="6" height="24" rx="2" fill="#F8B018" stroke="#0B0F19" strokeWidth="1.8" />
-        <rect x="28" y="14" width="6" height="24" rx="2" fill="#F8B018" stroke="#0B0F19" strokeWidth="1.8" />
-        {seatId && (
-          <text
-            x="18"
-            y="17"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#0B0F19"
-          >
-            {seatId}
-          </text>
-        )}
-      </svg>
-    )
+    bodyFill = '#F8B018'
+    bodyStroke = '#0B0F19'
+    bolsterStroke = '#B45309'
+    armFill = '#F8B018'
+    armStroke = '#0B0F19'
+    textFill = '#0B0F19'
+    svgClass = 'transition-transform duration-150'
+  } else if (isLadiesOrFemale) {
+    const isBookedFemale = Boolean(isOccupied && bookedGender === 'F')
+    bodyFill = isBookedFemale ? '#FCE7F3' : '#FFFFFF'
+    bodyStroke = '#5A6474'
+    bolsterFill = '#E879F9'
+    bolsterStroke = '#A855F7'
+    armFill = '#E879F9'
+    armStroke = '#A855F7'
+    textFill = '#A855F7'
+    svgClass = ''
+  } else if (isOccupied) {
+    bodyFill = '#D8DAE0'
+    bodyStroke = '#5A6474'
+    bolsterStroke = '#5A6474'
+    armFill = '#D8DAE0'
+    armStroke = '#5A6474'
+    textFill = '#5A6474'
+    svgClass = ''
+  } else if (isGenderBlocked) {
+    bodyFill = '#F1F5F9'
+    bodyStroke = '#94A3B8'
+    bolsterStroke = '#94A3B8'
+    armFill = '#F1F5F9'
+    armStroke = '#94A3B8'
+    textFill = '#94A3B8'
+    svgClass = 'opacity-40'
   }
 
-  // 2. Ladies Reserved or Booked by Female: White backrest with vibrant Pink Armrests & Front Band
-  if ((isLadiesOnly && !isOccupied) || (isOccupied && bookedGender === 'F')) {
-    const isBooked = isOccupied && bookedGender === 'F'
-    return (
-      <svg width="34" height="40" viewBox="0 0 36 42" fill="none">
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V31H7V4Z"
-          fill={isBooked ? '#FCE7F3' : '#FFFFFF'}
-          stroke="#5A6474"
-          strokeWidth="1.6"
-        />
-        <rect x="7" y="31" width="22" height="9" fill="#E879F9" stroke="#A855F7" strokeWidth="1.6" />
-        <rect x="2" y="14" width="6" height="26" rx="2" fill="#E879F9" stroke="#A855F7" strokeWidth="1.6" />
-        <rect x="28" y="14" width="6" height="26" rx="2" fill="#E879F9" stroke="#A855F7" strokeWidth="1.6" />
-        {seatId && (
-          <text
-            x="18"
-            y="17"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#A855F7"
-          >
-            {seatId}
-          </text>
-        )}
-      </svg>
-    )
-  }
-
-  // 3. Booked Seat: Muted Grey fill
-  if (isOccupied) {
-    return (
-      <svg width="34" height="40" viewBox="0 0 36 42" fill="none">
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-          fill="#D8DAE0"
-          stroke="#5A6474"
-          strokeWidth="1.6"
-        />
-        <line x1="7" y1="31" x2="29" y2="31" stroke="#5A6474" strokeWidth="1.6" />
-        <rect x="2" y="14" width="6" height="24" rx="2" fill="#D8DAE0" stroke="#5A6474" strokeWidth="1.6" />
-        <rect x="28" y="14" width="6" height="24" rx="2" fill="#D8DAE0" stroke="#5A6474" strokeWidth="1.6" />
-        {seatId && (
-          <text
-            x="18"
-            y="17"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#5A6474"
-          >
-            {seatId}
-          </text>
-        )}
-      </svg>
-    )
-  }
-
-  // 4. Opposite Gender Blocked
-  if (isGenderBlocked) {
-    return (
-      <svg width="34" height="40" viewBox="0 0 36 42" fill="none" className="opacity-40">
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-          fill="#F1F5F9"
-          stroke="#94A3B8"
-          strokeWidth="1.6"
-        />
-        <line x1="7" y1="31" x2="29" y2="31" stroke="#94A3B8" strokeWidth="1.6" />
-        <rect x="2" y="14" width="6" height="24" rx="2" fill="#F1F5F9" stroke="#94A3B8" strokeWidth="1.6" />
-        <rect x="28" y="14" width="6" height="24" rx="2" fill="#F1F5F9" stroke="#94A3B8" strokeWidth="1.6" />
-        {seatId && (
-          <text
-            x="18"
-            y="17"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#94A3B8"
-          >
-            {seatId}
-          </text>
-        )}
-      </svg>
-    )
-  }
-
-  // 5. Available Seat: Clean White
   return (
-    <svg width="34" height="40" viewBox="0 0 36 42" fill="none" className="hover:scale-105 transition-transform duration-100">
-      <path
-        d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-        fill="#FFFFFF"
-        stroke="#5A6474"
-        strokeWidth="1.6"
-      />
-      <line x1="7" y1="31" x2="29" y2="31" stroke="#5A6474" strokeWidth="1.6" />
-      <rect x="2" y="14" width="6" height="24" rx="2" fill="#FFFFFF" stroke="#5A6474" strokeWidth="1.6" />
-      <rect x="28" y="14" width="6" height="24" rx="2" fill="#FFFFFF" stroke="#5A6474" strokeWidth="1.6" />
+    <svg width="38" height="38" viewBox="0 0 42 42" fill="none" className={svgClass}>
+      <g className="flow-seat-chassis">
+        {bolsterFill ? (
+          <>
+            <path
+              d="M10 5C10 3.89543 10.8954 3 12 3H30C31.1046 3 32 3.89543 32 5V30H10V5Z"
+              fill={bodyFill}
+              stroke={bodyStroke}
+              strokeWidth="1.6"
+            />
+            <rect
+              x="10"
+              y="30"
+              width="22"
+              height="9"
+              fill={bolsterFill}
+              stroke={bolsterStroke}
+              strokeWidth="1.6"
+            />
+          </>
+        ) : (
+          <>
+            <path
+              d="M10 5C10 3.89543 10.8954 3 12 3H30C31.1046 3 32 3.89543 32 5V37C32 38.1046 31.1046 39 30 39H12C10.8954 39 10 38.1046 10 37V5Z"
+              fill={bodyFill}
+              stroke={bodyStroke}
+              strokeWidth={isSelected ? '1.8' : '1.6'}
+            />
+            <line
+              x1="10"
+              y1="30"
+              x2="32"
+              y2="30"
+              stroke={bolsterStroke}
+              strokeWidth={isSelected ? '1.8' : '1.6'}
+            />
+          </>
+        )}
+        <rect
+          x="5"
+          y="14"
+          width="6"
+          height="24"
+          rx="2"
+          fill={armFill}
+          stroke={armStroke}
+          strokeWidth={isSelected ? '1.8' : '1.6'}
+        />
+        <rect
+          x="31"
+          y="14"
+          width="6"
+          height="24"
+          rx="2"
+          fill={armFill}
+          stroke={armStroke}
+          strokeWidth={isSelected ? '1.8' : '1.6'}
+        />
+      </g>
       {seatId && (
         <text
-          x="18"
+          x="21"
           y="17"
           textAnchor="middle"
           dominantBaseline="central"
           fontSize="10"
           fontFamily="ui-monospace, monospace"
           fontWeight="900"
-          fill="#1E293B"
+          fill={textFill}
+          className="flow-seat-label"
         >
           {seatId}
         </text>
@@ -458,23 +422,36 @@ export default function SeatsPage() {
     let unsubscribeFn: (() => void) | null = null
     let pollInterval: NodeJS.Timeout | null = null
 
-    // Resilient fallback polling keeps seat map perfectly live if client stream drops or errors
-    const startFallbackPolling = () => {
-      if (pollInterval) return
-      pollInterval = setInterval(async () => {
-        if (!active) return
-        try {
-          const res = await fetch(`/api/seats?route=${route}&date=${date}&tripId=${tripId}`)
-          if (res.ok) {
-            const data = await res.json()
-            if (active && data?.publicMap) {
-              setPublicDoc(data.publicMap)
-            }
+    const fetchFreshSeatsSnapshot = async () => {
+      if (!active) return
+      try {
+        const headers = await getApiAuthHeaders()
+        const currentGrp = rawStore.grp ? `&grp=${encodeURIComponent(rawStore.grp)}` : ''
+        const res = await fetch(
+          `/api/seats?route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}&tripId=${encodeURIComponent(tripId)}${currentGrp}`,
+          { headers, cache: 'no-store' }
+        )
+        if (!res.ok) return
+        const data = await res.json()
+        if (active && data?.publicMap) {
+          setPublicDoc(data.publicMap)
+          if (Array.isArray(data.myHeldSeats)) {
+            setMyHeldSeatIds(data.myHeldSeats)
           }
-        } catch {
-          // ignore transient background poll failure
+          setLoadingPublicMap(false)
         }
-      }, 8000)
+      } catch {
+        // ignore transient background poll failure
+      }
+    }
+
+    // Always keep lightweight background polling active alongside onSnapshot + RTDB
+    // so new phone accounts / mobile networks never miss live seat changes
+    const startLivePolling = () => {
+      if (pollInterval) return
+      pollInterval = setInterval(() => {
+        void fetchFreshSeatsSnapshot()
+      }, 3500)
     }
 
     // Fetch trip metadata from /api/seats
@@ -482,9 +459,13 @@ export default function SeatsPage() {
       try {
         const headers = await getApiAuthHeaders()
         const currentGrp = rawStore.grp ? `&grp=${encodeURIComponent(rawStore.grp)}` : ''
-        const res = await fetch(`/api/seats?route=${route}&date=${date}&tripId=${tripId}${currentGrp}`, {
-          headers,
-        })
+        const res = await fetch(
+          `/api/seats?route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}&tripId=${encodeURIComponent(tripId)}${currentGrp}`,
+          {
+            headers,
+            cache: 'no-store',
+          }
+        )
         if (!res.ok) return
         const data = await res.json()
         if (active && data) {
@@ -500,8 +481,9 @@ export default function SeatsPage() {
           if (data.publicMap) {
             setPublicDoc(data.publicMap)
           }
-          const incomingHeld = Array.isArray(data.myHeldSeats) ? data.myHeldSeats : []
-          setMyHeldSeatIds((prev) => Array.from(new Set([...prev, ...incomingHeld])))
+          if (Array.isArray(data.myHeldSeats)) {
+            setMyHeldSeatIds(data.myHeldSeats)
+          }
         }
       } catch {
         // Safe catch for trip metadata
@@ -511,13 +493,21 @@ export default function SeatsPage() {
     }
 
     loadTripMeta()
+    startLivePolling()
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      void fetchFreshSeatsSnapshot()
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleVisibilityOrFocus)
+      document.addEventListener('visibilitychange', handleVisibilityOrFocus)
+    }
 
     // Subscribe directly to seat_public/{tripId}_{date} with onSnapshot (cloud or live emulator)
     // If in offline / mock dev mode, rely purely on internal /api/seats polling to avoid browser WebChannel errors
     const isOffline = isClientOfflineMode()
-    if (isOffline) {
-      startFallbackPolling()
-    } else if (tripId && date) {
+    if (!isOffline && tripId && date) {
       const docId = `${tripId}_${date}`
       try {
         const db = getClientDb()
@@ -534,15 +524,12 @@ export default function SeatsPage() {
             }
           },
           (_err) => {
-            // Silently fallback without logging uncaught console errors
-            startFallbackPolling()
+            // Polling is already active as backup
           }
         )
       } catch {
-        startFallbackPolling()
+        // Polling is already active as backup
       }
-    } else {
-      startFallbackPolling()
     }
 
     // 2. Realtime Database High-Frequency Seat Synchronization
@@ -557,15 +544,23 @@ export default function SeatsPage() {
 
           for (const [sId, sData] of Object.entries(rtdbSeats)) {
             if (sData.status === 'booked') {
-              updatedTaken[sId] = sData.gender?.startsWith('F') || sData.gender === 'woman' ? 'F' : 'M'
+              const explicitGender = sData.gender
+                ? sData.gender.startsWith('F') || sData.gender === 'woman'
+                  ? 'F'
+                  : 'M'
+                : prev.taken?.[sId] || 'M'
+              updatedTaken[sId] = prev.taken?.[sId] || explicitGender
               delete updatedHeld[sId]
             } else if (sData.status === 'held' && sData.holdUntil && sData.holdUntil > now) {
-              updatedHeld[sId] = {
-                gender: sData.gender?.startsWith('F') || sData.gender === 'woman' ? 'F' : 'M',
-                expiresAt: sData.holdUntil,
+              if (!updatedTaken[sId]) {
+                updatedHeld[sId] = {
+                  gender: sData.gender?.startsWith('F') || sData.gender === 'woman' ? 'F' : 'M',
+                  expiresAt: sData.holdUntil,
+                }
               }
             } else if (sData.status === 'available') {
               delete updatedHeld[sId]
+              delete updatedTaken[sId]
             }
           }
 
@@ -592,7 +587,7 @@ export default function SeatsPage() {
       ) {
         event.preventDefault()
         event.stopPropagation()
-        startFallbackPolling()
+        startLivePolling()
       }
     }
 
@@ -607,7 +602,7 @@ export default function SeatsPage() {
       ) {
         event.preventDefault()
         event.stopPropagation()
-        startFallbackPolling()
+        startLivePolling()
       }
     }
 
@@ -620,6 +615,8 @@ export default function SeatsPage() {
       active = false
       if (pollInterval) clearInterval(pollInterval)
       if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleVisibilityOrFocus)
+        document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
         window.removeEventListener('error', handleGlobalError)
         window.removeEventListener('unhandledrejection', handleUnhandledRejection)
       }
@@ -1474,18 +1471,18 @@ export default function SeatsPage() {
             </div>
           )}
 
-          {/* Coach Cabin Container matching PDF structure */}
+          {/* Coach Cabin Container (Vertical on Mobile, Horizontal on Laptop >=960px) */}
           <div className="flow-bus-shell flow-seat-map" role="group" aria-label="Choose bus seats">
-            {/* Front of Bus Header matching PDF */}
-            <div className="flex items-center justify-between pb-3 mb-3 border-b-2 border-slate-200">
+            {/* Front of Bus Header */}
+            <div className="flow-bus-front-header">
               <span className="text-xs sm:text-sm font-bold text-slate-600">
                 Entrance
               </span>
-              <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
+              <span className="flow-bus-front-label">
                 FRONT OF BUS
               </span>
               <div
-                className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs"
+                className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs shrink-0"
                 title="Driver's Steering Wheel"
               >
                 <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
@@ -1498,35 +1495,44 @@ export default function SeatsPage() {
               </div>
             </div>
 
-            {/* Front Row (Seat 1 on left, Seats 2, 3, 4 or 2, 3 on right) matching PDF */}
-            {busTemplate.frontRow && (
-              <div className="flow-seat-row mb-2">
-                <div className="flow-seat-col-left">
-                  {busTemplate.frontRow.leftSeats.map((sId) => renderSeatButton(sId))}
-                  {busTemplate.frontRow.leftSeats.length < 2 && (
-                    <div className="w-[34px] h-[40px] invisible pointer-events-none" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="flow-seat-aisle" aria-hidden="true" />
-                <div className="flow-seat-col-right">
-                  {busTemplate.frontRow.rightSeats.map((sId) => renderSeatButton(sId))}
-                </div>
-              </div>
-            )}
-
-            {/* Main Passenger Rows */}
-            <div className="flow-seat-rows">
-              {busTemplate.rows.map((row) => (
-                <div className="flow-seat-row" key={row.rowLabel}>
+            {/* Front Row + Main Passenger Rows */}
+            <div className="flow-bus-decks">
+              {busTemplate.frontRow && (
+                <div className="flow-seat-row">
                   <div className="flow-seat-col-left">
-                    {row.leftSeats.map((sId) => renderSeatButton(sId))}
+                    {busTemplate.frontRow.leftSeats.map((sId) => renderSeatButton(sId))}
+                    {busTemplate.frontRow.leftSeats.length < 2 && (
+                      <div className="flow-seat-spacer" aria-hidden="true" />
+                    )}
                   </div>
-                  <div className="flow-seat-aisle" aria-hidden="true" />
+                  <div className="flow-seat-aisle" aria-hidden="true">
+                    <span className="hidden lg:inline-block relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400">
+                      FR
+                    </span>
+                  </div>
                   <div className="flow-seat-col-right">
-                    {row.rightSeats.map((sId) => renderSeatButton(sId))}
+                    {busTemplate.frontRow.rightSeats.map((sId) => renderSeatButton(sId))}
                   </div>
                 </div>
-              ))}
+              )}
+
+              <div className="flow-seat-rows">
+                {busTemplate.rows.map((row) => (
+                  <div className="flow-seat-row" key={row.rowLabel}>
+                    <div className="flow-seat-col-left">
+                      {row.leftSeats.map((sId) => renderSeatButton(sId))}
+                    </div>
+                    <div className="flow-seat-aisle" aria-hidden="true">
+                      <span className="hidden lg:inline-block relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400">
+                        {row.rowLabel}
+                      </span>
+                    </div>
+                    <div className="flow-seat-col-right">
+                      {row.rightSeats.map((sId) => renderSeatButton(sId))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
             {/* Rear Bench */}
@@ -1536,8 +1542,8 @@ export default function SeatsPage() {
               </div>
             )}
 
-            {/* Back of Bus Footer matching PDF */}
-            <div className="pt-3 mt-3 border-t-2 border-slate-200 text-center">
+            {/* Back of Bus Footer */}
+            <div className="flow-bus-back-footer">
               <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
                 BACK OF BUS
               </span>

@@ -1,7 +1,7 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { requireUser } from '@/lib/server/guard'
+import { withApiGateway } from '@/lib/server/gateway'
 import { UsersRepository } from '@/lib/data/users.repo'
 import { GenderEnum } from '@/lib/schema/account'
 
@@ -12,67 +12,50 @@ const AddPassengerSchema = z.object({
   isSelf: z.boolean().optional(),
 })
 
-export async function GET(req: Request) {
-  const auth = await requireUser(req)
-  if (!auth.success) {
-    return auth.response
+export const GET = withApiGateway(
+  {
+    name: 'account.passengers.list',
+    auth: 'USER',
+    rateLimit: { bucket: 'account_passengers_get', max: 60, windowMs: 5 * 60_000, keyBy: 'ip+actor' },
+  },
+  async ({ ctx }) => {
+    try {
+      const list = await UsersRepository.getSavedPassengers(ctx.uid!)
+      return NextResponse.json({ savedPassengers: list }, { status: 200 })
+    } catch (err: unknown) {
+      console.error('[Passengers API] Error fetching saved passengers:', err)
+      return NextResponse.json(
+        { error: { code: 'FETCH_FAILED', message: 'Failed to retrieve saved passengers' } },
+        { status: 500 }
+      )
+    }
   }
+)
 
-  try {
-    const list = await UsersRepository.getSavedPassengers(auth.uid)
-    return NextResponse.json({ savedPassengers: list }, { status: 200 })
-  } catch (err: unknown) {
-    console.error('[Passengers API] Error fetching saved passengers:', err)
-    return NextResponse.json(
-      { error: { code: 'FETCH_FAILED', message: 'Failed to retrieve saved passengers' } },
-      { status: 500 }
-    )
-  }
-}
-
-export async function POST(req: Request) {
-  const auth = await requireUser(req)
-  if (!auth.success) {
-    return auth.response
-  }
-
-  let body: unknown
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json(
-      { error: { code: 'INVALID_JSON', message: 'Malformed JSON payload' } },
-      { status: 400 }
-    )
-  }
-
-  const parsed = AddPassengerSchema.safeParse(body)
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '),
+export const POST = withApiGateway(
+  {
+    name: 'account.passengers.add',
+    auth: 'USER',
+    rateLimit: { bucket: 'account_passengers_add', max: 30, windowMs: 5 * 60_000, keyBy: 'ip+actor' },
+    bodySchema: AddPassengerSchema,
+    auditAction: 'SAVED_PASSENGER_ADDED',
+  },
+  async ({ ctx }) => {
+    try {
+      const updatedList = await UsersRepository.addSavedPassenger(ctx.uid!, ctx.body)
+      return NextResponse.json(
+        {
+          success: true,
+          savedPassengers: updatedList,
         },
-      },
-      { status: 400 }
-    )
+        { status: 201 }
+      )
+    } catch (err: unknown) {
+      console.error('[Passengers API] Error saving passenger:', err)
+      return NextResponse.json(
+        { error: { code: 'SAVE_FAILED', message: 'Failed to save passenger details' } },
+        { status: 500 }
+      )
+    }
   }
-
-  try {
-    const updatedList = await UsersRepository.addSavedPassenger(auth.uid, parsed.data)
-    return NextResponse.json(
-      {
-        success: true,
-        savedPassengers: updatedList,
-      },
-      { status: 201 }
-    )
-  } catch (err: unknown) {
-    console.error('[Passengers API] Error saving passenger:', err)
-    return NextResponse.json(
-      { error: { code: 'SAVE_FAILED', message: 'Failed to save passenger details' } },
-      { status: 500 }
-    )
-  }
-}
+)

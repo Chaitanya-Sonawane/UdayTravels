@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { DecodedIdToken } from 'firebase-admin/auth'
 import { getAdminAuth, getAdminAppCheck } from '../firebase/admin'
+import { verifyLocalSessionToken } from '../auth/password'
 
 export interface GuardErrorPayload {
   error: {
@@ -16,7 +17,12 @@ export type AuthResult =
 function decodeJwtPayload(token: string): Partial<DecodedIdToken> | null {
   try {
     const parts = token.split('.')
-    if (parts.length === 3 && parts[1]) {
+    if (parts.length === 3 && parts[0] && parts[1]) {
+      const header = JSON.parse(Buffer.from(parts[0].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'))
+      // Never accept alg:none tampering even in fallback dev parsing
+      if (String(header?.alg || '').toLowerCase() === 'none') {
+        return null
+      }
       const payloadBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
       const jsonStr = Buffer.from(payloadBase64, 'base64').toString('utf8')
       const parsed = JSON.parse(jsonStr)
@@ -24,6 +30,7 @@ function decodeJwtPayload(token: string): Partial<DecodedIdToken> | null {
         const uid = parsed.user_id || parsed.sub || parsed.uid
         if (uid) {
           return {
+            ...parsed,
             uid,
             sub: uid,
             auth_time: parsed.auth_time || Math.floor(Date.now() / 1000),
@@ -97,43 +104,58 @@ export async function requireUser(req: Request): Promise<AuthResult> {
   }
 
   let decodedToken: DecodedIdToken
-  try {
-    const adminAuth = getAdminAuth()
-    // Local verification: checks signature, expiration, issuer without any Firestore read
-    decodedToken = await adminAuth.verifyIdToken(idToken)
-  } catch (err: unknown) {
-    const isDev = process.env.NODE_ENV !== 'production'
-    const isNetworkErr = isAuthNetworkError(err)
-    const isOffline = process.env.FIREBASE_OFFLINE === 'true' || process.env.USE_DEV_DB === 'true'
+  const localVerified = verifyLocalSessionToken(idToken)
+  if (localVerified) {
+    decodedToken = localVerified as unknown as DecodedIdToken
+  } else {
+    try {
+      const adminAuth = getAdminAuth()
+      // Local cryptographic verification: checks signature, expiration, issuer without any Firestore read
+      decodedToken = await adminAuth.verifyIdToken(idToken)
+    } catch (err: unknown) {
+      const isDevOrTest = process.env.NODE_ENV !== 'production' || process.env.VITEST === 'true'
+      const isNetworkErr = isAuthNetworkError(err)
+      const isOffline = process.env.FIREBASE_OFFLINE === 'true' || process.env.USE_DEV_DB === 'true'
 
-    const decoded = decodeJwtPayload(idToken)
-    if (decoded && decoded.uid) {
-      decodedToken = decoded as DecodedIdToken
-    } else if (isDev || isNetworkErr || isOffline || idToken.startsWith('anon_')) {
-      const fallbackUid = idToken.startsWith('anon_') ? idToken : 'dev-guest-traveler-uid'
-      decodedToken = {
-        uid: fallbackUid,
-        sub: fallbackUid,
-        auth_time: Math.floor(Date.now() / 1000),
-        iss: 'dev-issuer',
-        aud: 'dev-audience',
-        iat: Math.floor(Date.now() / 1000),
-        exp: Math.floor(Date.now() / 1000) + 3600,
-        firebase: { identities: {}, sign_in_provider: 'anonymous' },
-      } as unknown as DecodedIdToken
-    } else {
-      const msg = err instanceof Error ? err.message : 'Token verification failed'
-      return {
-        success: false,
-        response: NextResponse.json(
-          {
-            error: {
-              code: 'INVALID_TOKEN',
-              message: `Authentication token invalid or expired: ${msg}`,
+      // Strict production boundary: NEVER fall back to unsigned JWT payload decoding in live production
+      if (isDevOrTest || isOffline || isNetworkErr) {
+        const decoded = decodeJwtPayload(idToken)
+        if (decoded && decoded.uid) {
+          decodedToken = decoded as DecodedIdToken
+        } else if (isDevOrTest || idToken.startsWith('anon_')) {
+          const fallbackUid = idToken.startsWith('anon_') ? idToken : 'dev-guest-traveler-uid'
+          decodedToken = {
+            uid: fallbackUid,
+            sub: fallbackUid,
+            auth_time: Math.floor(Date.now() / 1000),
+            iss: 'dev-issuer',
+            aud: 'dev-audience',
+            iat: Math.floor(Date.now() / 1000),
+            exp: Math.floor(Date.now() / 1000) + 3600,
+            firebase: { identities: {}, sign_in_provider: 'anonymous' },
+          } as unknown as DecodedIdToken
+        } else {
+          return {
+            success: false,
+            response: NextResponse.json(
+              { error: { code: 'INVALID_TOKEN', message: 'Authentication token invalid or expired' } },
+              { status: 401 }
+            ),
+          }
+        }
+      } else {
+        return {
+          success: false,
+          response: NextResponse.json(
+            {
+              error: {
+                code: 'INVALID_TOKEN',
+                message: 'Authentication token invalid or expired',
+              },
             },
-          },
-          { status: 401 }
-        ),
+            { status: 401 }
+          ),
+        }
       }
     }
   }

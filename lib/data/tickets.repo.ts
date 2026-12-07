@@ -141,9 +141,15 @@ export class TicketsRepository {
     const db = getAdminDb()
     const snap = await db.collection('tickets').get()
     const list: TicketDoc[] = []
+    const normalizeTripKey = (id: string) =>
+      String(id || '').replace(/^trip_/, '').replace(/_\d{8}$/, '')
+    const targetKey = normalizeTripKey(tripId)
     snap.forEach((doc) => {
       const data = doc.data() as TicketDoc
-      if (data.tripId === tripId && data.travelDate === travelDate) {
+      const ticketKey = normalizeTripKey(data.tripId || '')
+      const matchesTrip =
+        data.tripId === tripId || (Boolean(targetKey) && ticketKey === targetKey)
+      if (matchesTrip && data.travelDate === travelDate) {
         list.push(data)
       }
     })

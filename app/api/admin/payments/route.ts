@@ -1,5 +1,6 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
+import { withApiGateway } from '@/lib/server/gateway'
 import { TicketsRepository } from '@/lib/data/tickets.repo'
 import { listRazorpayPayments, RazorpayPaymentItem, isRazorpayTestMode } from '@/lib/payments/razorpay'
 import { RouteId, ROUTES } from '@/lib/config/routes'
@@ -96,8 +97,14 @@ function categorizeMethod(methodStr: string): { label: string; category: 'CASH' 
   return { label: methodStr || 'Counter Cash', category: 'CASH' }
 }
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url)
+export const GET = withApiGateway(
+  {
+    name: 'admin.payments.audit',
+    auth: 'ADMIN',
+    rateLimit: { bucket: 'admin_payments', max: 60, windowMs: 60_000, keyBy: 'ip+actor' },
+  },
+  async ({ req }) => {
+    const { searchParams } = new URL(req.url)
   const dateParam = searchParams.get('date') // YYYY-MM-DD or 'ALL'
   const routeParam = searchParams.get('route') || 'ALL'
   const methodParam = searchParams.get('method') || 'ALL'
@@ -409,4 +416,4 @@ export async function GET(req: Request) {
       { status: 500 }
     )
   }
-}
+})

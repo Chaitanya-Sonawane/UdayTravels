@@ -16,8 +16,11 @@ import {
   PhoneCall,
   LogOut,
   ChevronRight,
+  Bus,
 } from 'lucide-react'
 import { User } from 'firebase/auth'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 interface NavDrawerProps {
   open: boolean
@@ -33,6 +36,7 @@ function NavLinkItem({
   href,
   icon: Icon,
   label,
+  mrLabel,
   isActive = false,
   isLight,
   onClick,
@@ -40,10 +44,13 @@ function NavLinkItem({
   href: string
   icon: React.ComponentType<{ size: number; className?: string }>
   label: string
+  mrLabel?: string
   isActive?: boolean
   isLight: boolean
   onClick: () => void
 }) {
+  const { isMr } = useUserLanguage()
+  const displayLabel = isMr && mrLabel ? mrLabel : label
   if (isActive) {
     return (
       <Link
@@ -62,7 +69,7 @@ function NavLinkItem({
               isLight ? 'text-amber-950 group-hover:text-black' : 'text-white group-hover:text-[#F8B018]'
             }`}
           >
-            {label}
+            {displayLabel}
           </span>
         </div>
         <ChevronRight
@@ -90,7 +97,7 @@ function NavLinkItem({
             isLight ? 'text-gray-800 group-hover:text-gray-950' : 'text-white/90 group-hover:text-white'
           }`}
         >
-          {label}
+          {displayLabel}
         </span>
       </div>
       <ChevronRight
@@ -138,12 +145,72 @@ export default function NavDrawer({
     return () => window.removeEventListener('uday_auth_changed', handleAuthChanged)
   }, [open])
 
+  React.useEffect(() => {
+    if (!open || typeof document === 'undefined') return
+    const prevHtmlOverflow = document.documentElement.style.overflow
+    const prevBodyOverflow = document.body.style.overflow
+    const prevOverscroll = document.body.style.overscrollBehavior
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    document.body.style.overscrollBehavior = 'none'
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow
+      document.body.style.overflow = prevBodyOverflow
+      document.body.style.overscrollBehavior = prevOverscroll
+    }
+  }, [open])
+
   if (!open) return null
 
+  return (
+    <NavDrawerInner
+      onClose={onClose}
+      currentUser={currentUser}
+      userName={userName}
+      userPhone={userPhone}
+      onLogout={onLogout}
+      theme={theme}
+      localProfile={localProfile}
+      setLocalProfile={setLocalProfile}
+      loggingOut={loggingOut}
+      setLoggingOut={setLoggingOut}
+    />
+  )
+}
+
+function NavDrawerInner({
+  onClose,
+  currentUser,
+  userName,
+  userPhone,
+  onLogout,
+  theme,
+  localProfile,
+  setLocalProfile,
+  loggingOut,
+  setLoggingOut,
+}: {
+  onClose: () => void
+  currentUser: User | null
+  userName?: string
+  userPhone?: string
+  onLogout: () => Promise<void> | void
+  theme: 'light' | 'dark'
+  localProfile: { name?: string; phone?: string; mobile?: string } | null
+  setLocalProfile: React.Dispatch<React.SetStateAction<{ name?: string; phone?: string; mobile?: string } | null>>
+  loggingOut: boolean
+  setLoggingOut: React.Dispatch<React.SetStateAction<boolean>>
+}) {
+  const { isMr } = useUserLanguage()
   const isLight = theme === 'light'
   const effectiveName = userName || currentUser?.displayName || localProfile?.name || ''
   const effectivePhone = userPhone || currentUser?.phoneNumber || localProfile?.mobile || localProfile?.phone || currentUser?.email || ''
-  const isAuthUser = Boolean((currentUser && !currentUser.isAnonymous) || effectiveName || effectivePhone)
+  const hasLocalSessionToken =
+    typeof window !== 'undefined' && Boolean(localStorage.getItem('uday_auth_token'))
+  const isAuthUser = Boolean(
+    (currentUser && !currentUser.isAnonymous) ||
+      (hasLocalSessionToken && (effectiveName || effectivePhone))
+  )
 
   const handleLogoutClick = async () => {
     if (loggingOut) return
@@ -165,6 +232,7 @@ export default function NavDrawer({
       onClick={onClose}
     >
       <aside
+        data-lenis-prevent
         className={`w-full max-w-sm sm:max-w-md h-full flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-250 p-6 sm:p-7 relative z-[101] ${
           isLight
             ? 'bg-white border-l border-amber-200/90 text-gray-900 shadow-2xl shadow-gray-400/25'
@@ -174,37 +242,40 @@ export default function NavDrawer({
       >
         <div>
           {/* Clean Navigation Bar Top without duplicate logo */}
-          <div className={`flex items-center justify-between pb-4 ${isLight ? 'border-b border-gray-200' : 'border-b border-white/10'}`}>
+          <div className={`flex items-center justify-between gap-2 pb-4 ${isLight ? 'border-b border-gray-200' : 'border-b border-white/10'}`}>
             <span className={`text-xs uppercase font-extrabold tracking-widest ${isLight ? 'text-amber-800' : 'text-[#F8B018]'} font-mono`}>
-              Menu
+              {isMr ? 'मेनू' : 'Menu'}
             </span>
-            <button
-              type="button"
-              onClick={onClose}
-              className={`p-1.5 -mr-1 rounded-lg transition-colors cursor-pointer ${
-                isLight ? 'text-gray-500 hover:text-gray-900 hover:bg-gray-100' : 'text-white/70 hover:text-white hover:bg-white/10'
-              }`}
-              aria-label="Close menu"
-            >
-              <X size={20} />
-            </button>
+            <div className="flex items-center gap-2">
+              <LanguageToggle variant={isLight ? 'light' : 'dark'} />
+              <button
+                type="button"
+                onClick={onClose}
+                className={`p-1.5 -mr-1 rounded-lg transition-colors cursor-pointer ${
+                  isLight ? 'text-gray-500 hover:text-gray-900 hover:bg-gray-100' : 'text-white/70 hover:text-white hover:bg-white/10'
+                }`}
+                aria-label={isMr ? 'मेनू बंद करा' : 'Close menu'}
+              >
+                <X size={20} />
+              </button>
+            </div>
           </div>
 
           {/* 1. Header Area: Log in to manage your bookings OR Profile */}
           {!isAuthUser ? (
             <div className="pt-4 pb-5 space-y-3">
               <h2 className={`text-xl sm:text-2xl font-black tracking-tight leading-snug ${isLight ? 'text-gray-900' : 'text-white'}`}>
-                Log in to manage your bookings
+                {isMr ? 'तुमची तिकिटे पाहण्यासाठी लॉगिन करा' : 'Log in to manage your bookings'}
               </h2>
               <Link
                 href="/account"
                 onClick={onClose}
                 className="w-full py-3.5 rounded-none bg-[#F8B018] hover:bg-[#ffbe2e] text-black font-extrabold text-sm sm:text-base shadow-lg shadow-[#F8B018]/25 hover:shadow-[#F8B018]/40 transition-all text-center block cursor-pointer active:scale-[0.99]"
               >
-                Log in
+                {isMr ? 'लॉगिन करा' : 'Log in'}
               </Link>
               <p className={`text-xs sm:text-sm ${isLight ? 'text-gray-600' : 'text-white/70'}`}>
-                Don&apos;t have an account?{' '}
+                {isMr ? 'खाते नाही का?' : "Don't have an account?"}{' '}
                 <Link
                   href="/account"
                   onClick={onClose}
@@ -212,38 +283,47 @@ export default function NavDrawer({
                     isLight ? 'text-[#D97706] hover:text-[#B45309]' : 'text-[#F8B018] hover:text-[#ffca58]'
                   }`}
                 >
-                  Sign up
+                  {isMr ? 'नवीन खाते तयार करा' : 'Sign up'}
                 </Link>
               </p>
             </div>
           ) : (
             <div className="pt-4 pb-5">
-              <div
-                className={`p-4 rounded-2xl flex items-center gap-3.5 ${
+              <Link
+                href="/account"
+                onClick={onClose}
+                aria-label={isMr ? 'प्रोफाइल उघडा' : 'Open profile'}
+                className={`p-4 rounded-2xl flex items-center gap-3.5 transition-all group cursor-pointer ${
                   isLight
-                    ? 'bg-amber-50/80 border border-amber-200/90 shadow-sm'
-                    : 'bg-[#111827] border border-[#F8B018]/35 shadow-lg shadow-black/40'
+                    ? 'bg-amber-50/80 hover:bg-amber-100/80 border border-amber-200/90 hover:border-amber-400 shadow-sm'
+                    : 'bg-[#111827] hover:bg-[#1a2234] border border-[#F8B018]/35 hover:border-[#F8B018] shadow-lg shadow-black/40'
                 }`}
               >
-                <div className="w-11 h-11 rounded-full bg-[#F8B018] text-black font-black text-base flex items-center justify-center shadow-md shadow-[#F8B018]/30 shrink-0">
+                <span className="w-11 h-11 rounded-full bg-[#F8B018] text-black font-black text-base flex items-center justify-center shadow-md shadow-[#F8B018]/30 shrink-0 leading-none select-none">
                   {(effectiveName || 'P')[0]?.toUpperCase()}
-                </div>
+                </span>
                 <div className="min-w-0 flex-1">
                   <div className={`font-extrabold text-sm truncate ${isLight ? 'text-gray-900' : 'text-white'}`}>
-                    {effectiveName || 'Passenger'}
+                    {effectiveName || (isMr ? 'प्रवासी' : 'Passenger')}
                   </div>
                   <div className={`text-xs font-mono font-bold tracking-wide truncate ${isLight ? 'text-[#B45309]' : 'text-[#F8B018]'}`}>
                     {effectivePhone}
                   </div>
                 </div>
-              </div>
+                <ChevronRight
+                  size={18}
+                  className={`shrink-0 transition-transform group-hover:translate-x-1 ${
+                    isLight ? 'text-amber-700' : 'text-[#F8B018]'
+                  }`}
+                />
+              </Link>
             </div>
           )}
 
           {/* 2. Section: My details */}
           <div className="space-y-1.5 pt-1">
             <h3 className={`text-xs sm:text-sm font-extrabold tracking-wider uppercase mb-2.5 ${isLight ? 'text-[#B45309]' : 'text-[#F8B018]'}`}>
-              My details
+              {isMr ? 'माझी माहिती' : 'My details'}
             </h3>
 
             {/* Bookings -> My Bookings Page */}
@@ -251,7 +331,17 @@ export default function NavDrawer({
               href="/bookings"
               icon={List}
               label="Bookings"
+              mrLabel="माझी तिकिटे"
               isActive
+              isLight={isLight}
+              onClick={onClose}
+            />
+
+            {/* Bus Hire -> Charter & Group Bus Hire */}
+            <NavLinkItem
+              href="/hire"
+              icon={Bus}
+              label={isMr ? 'पूर्ण बस भाड्याने घ्या' : 'Bus Hire'}
               isLight={isLight}
               onClick={onClose}
             />
@@ -260,7 +350,7 @@ export default function NavDrawer({
             <NavLinkItem
               href="/account?tab=settings"
               icon={UserRound}
-              label="Personal information"
+              label={isMr ? 'वैयक्तिक माहिती' : 'Personal information'}
               isLight={isLight}
               onClick={onClose}
             />
@@ -272,14 +362,14 @@ export default function NavDrawer({
           {/* 3. Section: Payments */}
           <div className="space-y-1.5">
             <h3 className={`text-xs sm:text-sm font-extrabold tracking-wider uppercase mb-2.5 ${isLight ? 'text-[#B45309]' : 'text-[#F8B018]'}`}>
-              Payments
+              {isMr ? 'पेमेंट आणि वॉलेट' : 'Payments'}
             </h3>
 
             {/* Uday Wallet -> Dedicated Wallet Page */}
             <NavLinkItem
               href="/wallet"
               icon={Wallet}
-              label="Uday Wallet"
+              label={isMr ? 'उदय वॉलेट (शिल्लक)' : 'Uday Wallet'}
               isLight={isLight}
               onClick={onClose}
             />
@@ -288,7 +378,7 @@ export default function NavDrawer({
             <NavLinkItem
               href="/gift-cards"
               icon={Gift}
-              label="Redeem gift card"
+              label={isMr ? 'गिफ्ट कार्ड वापरा' : 'Redeem gift card'}
               isLight={isLight}
               onClick={onClose}
             />
@@ -300,14 +390,14 @@ export default function NavDrawer({
           {/* 4. Section: More */}
           <div className="space-y-1.5">
             <h3 className={`text-xs sm:text-sm font-extrabold tracking-wider uppercase mb-2.5 ${isLight ? 'text-[#B45309]' : 'text-[#F8B018]'}`}>
-              More
+              {isMr ? 'इतर माहिती' : 'More'}
             </h3>
 
             {/* Offers & Discounts */}
             <NavLinkItem
               href="/offers"
               icon={Tag}
-              label="Offers & Discounts"
+              label={isMr ? 'सूट आणि ऑफर्स' : 'Offers & Discounts'}
               isLight={isLight}
               onClick={onClose}
             />
@@ -316,7 +406,7 @@ export default function NavDrawer({
             <NavLinkItem
               href="/about"
               icon={Info}
-              label="Know about Uday Travels"
+              label={isMr ? 'उदय ट्रॅव्हल्स बद्दल माहिती' : 'Know about Uday Travels'}
               isLight={isLight}
               onClick={onClose}
             />
@@ -325,7 +415,7 @@ export default function NavDrawer({
             <NavLinkItem
               href="/help"
               icon={HelpCircle}
-              label="Help & FAQs"
+              label={isMr ? 'मदत आणि प्रश्नोत्तरे' : 'Help & FAQs'}
               isLight={isLight}
               onClick={onClose}
             />
@@ -334,7 +424,7 @@ export default function NavDrawer({
             <NavLinkItem
               href="/bookings"
               icon={RotateCcw}
-              label="Cancel Ticket & Refund Status"
+              label={isMr ? 'तिकीट रद्द आणि परतावा' : 'Cancel Ticket & Refund Status'}
               isLight={isLight}
               onClick={onClose}
             />
@@ -343,7 +433,7 @@ export default function NavDrawer({
             <NavLinkItem
               href="/policies"
               icon={FileText}
-              label="Policies & Rules"
+              label={isMr ? 'नियम आणि अटी' : 'Policies & Rules'}
               isLight={isLight}
               onClick={onClose}
             />
@@ -352,7 +442,7 @@ export default function NavDrawer({
             <NavLinkItem
               href="/contact"
               icon={PhoneCall}
-              label="Contact Us"
+              label={isMr ? 'संपर्क करा' : 'Contact Us'}
               isLight={isLight}
               onClick={onClose}
             />
@@ -371,16 +461,16 @@ export default function NavDrawer({
               className="w-full h-11 flex items-center justify-center gap-2 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 active:scale-[0.98] border border-red-700/80 shadow-md shadow-red-600/25 transition-all cursor-pointer disabled:opacity-60"
             >
               <LogOut size={16} />
-              <span>{loggingOut ? 'Logging out...' : 'Logout'}</span>
+              <span>{loggingOut ? (isMr ? 'बाहेर पडत आहे...' : 'Logging out...') : (isMr ? 'लॉगआउट करा' : 'Logout')}</span>
             </button>
           ) : (
           <div className={`text-center text-xs flex items-center justify-center gap-2 ${isLight ? 'text-gray-500' : 'text-white/50'}`}>
             <span className="w-1.5 h-1.5 rounded-full bg-[#F8B018]" />
             <Link href="/" onClick={onClose} className={`font-bold hover:underline ${isLight ? 'text-gray-800' : 'text-white/80'}`}>
-              UDAY TRAVELS
+              {isMr ? 'उदय ट्रॅव्हल्स' : 'UDAY TRAVELS'}
             </Link>
             <span>&bull;</span>
-            <span>Pune &harr; Ahilyanagar</span>
+            <span>{isMr ? 'पुणे ↔ अहिल्यानगर' : 'Pune ↔ Ahilyanagar'}</span>
           </div>
           )}
         </div>

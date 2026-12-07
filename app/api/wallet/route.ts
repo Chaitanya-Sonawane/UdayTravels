@@ -1,29 +1,32 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
-import { requireUser } from '@/lib/server/guard'
+import { withApiGateway } from '@/lib/server/gateway'
 import { WalletsRepository } from '@/lib/data/wallets.repo'
 import { paiseToRupeesDisplay } from '@/lib/money'
 import { AppError } from '@/lib/errors/app-error'
 
-export async function GET(req: Request) {
-  const auth = await requireUser(req)
-  if (!auth.success) {
-    return auth.response
+export const GET = withApiGateway(
+  {
+    name: 'wallet.get',
+    auth: 'USER',
+    rateLimit: { bucket: 'wallet_get', max: 60, windowMs: 5 * 60_000, keyBy: 'ip+actor' },
+  },
+  async ({ ctx }) => {
+    try {
+      const uid = ctx.uid!
+      const wallet = await WalletsRepository.getWallet(uid)
+      const transactions = await WalletsRepository.getLedger(uid)
+      return NextResponse.json({
+        uid,
+        balancePaise: wallet.balancePaise,
+        availablePaise: wallet.availablePaise,
+        balanceDisplay: paiseToRupeesDisplay(wallet.balancePaise),
+        availableDisplay: paiseToRupeesDisplay(wallet.availablePaise),
+        activeHolds: wallet.activeHolds,
+        transactions,
+      })
+    } catch (err: unknown) {
+      return AppError.fromUnknown(err).toResponse()
+    }
   }
-
-  try {
-    const wallet = await WalletsRepository.getWallet(auth.uid)
-    const transactions = await WalletsRepository.getLedger(auth.uid)
-    return NextResponse.json({
-      uid: auth.uid,
-      balancePaise: wallet.balancePaise,
-      availablePaise: wallet.availablePaise,
-      balanceDisplay: paiseToRupeesDisplay(wallet.balancePaise),
-      availableDisplay: paiseToRupeesDisplay(wallet.availablePaise),
-      activeHolds: wallet.activeHolds,
-      transactions,
-    })
-  } catch (err: unknown) {
-    return AppError.fromUnknown(err).toResponse()
-  }
-}
+)

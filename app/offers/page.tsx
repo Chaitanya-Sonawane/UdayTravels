@@ -2,8 +2,11 @@
 
 import Link from 'next/link'
 import { ArrowLeft, Tag, Bus, Sparkles, CheckCircle2 } from 'lucide-react'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export default function OffersPage() {
+  const { isMr } = useUserLanguage()
   return (
     <main className="min-h-screen bg-[#0B0F19] text-white flex flex-col justify-between">
       {/* Header */}
@@ -12,7 +15,7 @@ export default function OffersPage() {
           <Link
             href="/"
             className="p-2 -ml-2 text-white/70 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
-            aria-label="Back to home"
+            aria-label={isMr ? 'मुख्य पानावर जा' : 'Back to home'}
           >
             <ArrowLeft size={20} />
           </Link>
@@ -29,12 +32,15 @@ export default function OffersPage() {
           </Link>
         </div>
 
-        <Link
-          href="/availability"
-          className="text-xs uppercase tracking-wider font-extrabold text-[#F8B018] hover:underline"
-        >
-          Book a seat
-        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageToggle variant="dark" compact />
+          <Link
+            href="/availability"
+            className="text-xs uppercase tracking-wider font-extrabold text-[#F8B018] hover:underline"
+          >
+            {isMr ? 'सीट बुक करा' : 'Book a seat'}
+          </Link>
+        </div>
       </header>
 
       {/* Main Content Area: No Offers Found Empty State */}
@@ -51,19 +57,30 @@ export default function OffersPage() {
 
           {/* Heading & Subtitle */}
           <h1 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-            No Offers Found
+            {isMr ? 'सध्या कोणतीही ऑफर उपलब्ध नाही' : 'No Offers Found'}
           </h1>
           <p className="text-sm text-white/60 mt-3 leading-relaxed max-w-xs mx-auto">
-            There are currently no active promotional offers or discounts for your account. We roll out special discounts during festival rushes!
+            {isMr
+              ? 'सध्या तुमच्या खात्यावर कोणतीही सूट किंवा ऑफर सुरू नाही. सणासुदीला खास ऑफर्स येतात!'
+              : 'There are currently no active promotional offers or discounts for your account. We roll out special discounts during festival rushes!'}
           </p>
 
           {/* Best Value Guarantee Box */}
           <div className="mt-8 pt-6 border-t border-white/10 text-left bg-white/[0.03] p-4 rounded-2xl border border-white/5 space-y-2">
             <div className="flex items-center gap-2 text-[#F8B018] text-xs font-bold uppercase tracking-wider">
-              <Sparkles size={14} /> Guaranteed Best Rate
+              <Sparkles size={14} /> {isMr ? 'नेहमीच योग्य तिकीट दर' : 'Guaranteed Best Rate'}
             </div>
             <p className="text-xs text-white/70 leading-relaxed">
-              All daily departures between <strong className="text-white">Pune &harr; Ahilyanagar</strong> are fixed at a flat fare of <strong className="text-[#F8B018]">₹200 per seat</strong> with no surge pricing or hidden convenience fees.
+              {isMr ? (
+                <>
+                  <strong className="text-white">पुणे ↔ अहिल्यानगर</strong> दरम्यान सर्व रोजच्या बसेससाठी फक्त{' '}
+                  <strong className="text-[#F8B018]">₹२०० ठराविक दर</strong> आहे — कोणतेही जास्तीचे शुल्क नाही.
+                </>
+              ) : (
+                <>
+                  All daily departures between <strong className="text-white">Pune &harr; Ahilyanagar</strong> are fixed at a flat fare of <strong className="text-[#F8B018]">₹200 per seat</strong> with no surge pricing or hidden convenience fees.
+                </>
+              )}
             </p>
           </div>
 
@@ -73,13 +90,13 @@ export default function OffersPage() {
               href="/availability"
               className="w-full py-3.5 rounded-xl bg-[#F8B018] hover:bg-[#ffbe2e] text-black font-extrabold text-sm shadow-lg shadow-[#F8B018]/20 transition-all text-center block cursor-pointer"
             >
-              View Available Buses
+              {isMr ? 'उपलब्ध बसेस पहा' : 'View Available Buses'}
             </Link>
             <Link
               href="/"
               className="text-xs font-bold text-white/60 hover:text-white transition-colors"
             >
-              Back to Home
+              {isMr ? 'मुख्य पानावर जा' : 'Back to Home'}
             </Link>
           </div>
         </div>
@@ -87,7 +104,9 @@ export default function OffersPage() {
 
       {/* Footer */}
       <footer className="py-6 border-t border-white/10 text-center text-xs text-white/50">
-        <p>&copy; {new Date().getFullYear()} Uday Travels &bull; Pune &harr; Ahilyanagar Highway Express</p>
+        <p>
+          &copy; {new Date().getFullYear()} {isMr ? 'उदय ट्रॅव्हल्स • पुणे ↔ अहिल्यानगर थेट बस सेवा' : 'Uday Travels • Pune ↔ Ahilyanagar Highway Express'}
+        </p>
       </footer>
     </main>
   )

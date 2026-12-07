@@ -1,9 +1,17 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import crypto from 'node:crypto'
+import { withApiGateway } from '@/lib/server/gateway'
 
-export async function POST(req: Request) {
-  try {
+export const POST = withApiGateway(
+  {
+    name: 'dev.razorpay.verifyPayment',
+    auth: 'DEV_ONLY',
+    rateLimit: { bucket: 'dev_verify_payment', max: 15, windowMs: 5 * 60_000, keyBy: 'ip' },
+    auditAction: 'DEV_VERIFY_PAYMENT',
+  },
+  async ({ req }) => {
+    try {
     const body = await req.json().catch(() => ({}))
 
     // Support both snake_case (Razorpay default) and camelCase
@@ -92,4 +100,4 @@ export async function POST(req: Request) {
       { status: 500 }
     )
   }
-}
+})

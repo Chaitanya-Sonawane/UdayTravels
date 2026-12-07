@@ -1,6 +1,7 @@
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
   signOut,
   onAuthStateChanged,
   User,
@@ -207,6 +208,13 @@ export async function signUpUser(
   try {
     const credential = await createUserWithEmailAndPassword(auth, emailToUse, password)
     user = credential.user
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('uday_auth_token')
+        localStorage.removeItem('uday_guest_token')
+        localStorage.setItem('uday_current_uid', user.uid)
+      } catch {}
+    }
   } catch (fbErr: any) {
     const code = fbErr?.code || ''
     const msg = fbErr?.message || ''
@@ -217,6 +225,8 @@ export async function signUpUser(
       code === 'auth/invalid-api-key' ||
       code === 'auth/unauthorized-domain' ||
       code === 'auth/network-request-failed' ||
+      code === 'auth/web-storage-unsupported' ||
+      code === 'auth/operation-not-supported-in-this-environment' ||
       msg.includes('CONFIGURATION_NOT_FOUND') ||
       msg.includes('OPERATION_NOT_ALLOWED')
 
@@ -251,11 +261,31 @@ export async function signUpUser(
       throw new UdayAuthError(parsed)
     }
 
+    // Try hydrating Firebase Client Auth if server issued a customToken
+    if (data.customToken) {
+      try {
+        const customCred = await signInWithCustomToken(auth, data.customToken)
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.removeItem('uday_auth_token')
+            localStorage.removeItem('uday_guest_token')
+            localStorage.setItem('uday_current_uid', customCred.user.uid)
+          } catch {}
+        }
+        markDeviceAccountCreated(data.profile)
+        return {
+          user: customCred.user,
+          profile: data.profile,
+        }
+      } catch {}
+    }
+
     // Store local session tokens
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem('uday_auth_token', data.token)
         localStorage.setItem('uday_current_uid', data.user.uid)
+        localStorage.removeItem('uday_guest_token')
         document.cookie = `uday_auth_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`
         window.dispatchEvent(new CustomEvent('uday_auth_changed', { detail: data.user }))
       } catch {}
@@ -277,19 +307,31 @@ export async function signUpUser(
     isSelf: true,
   }
 
-  // Save profile to repository via /api/account
-  const headers = await getApiAuthHeaders()
-  const res = await fetch('/api/account', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      name: profile.name,
-      mobile: profile.mobile,
-      age: profile.age,
-      gender: profile.gender,
-      email: profile.email || emailToUse,
-    }),
-  })
+  // Save profile to Firestore repository using the newly registered user's fresh Firebase token
+  const persistAccountProfile = async () => {
+    const freshToken = await user!.getIdToken(true)
+    const baseHeaders = await getApiAuthHeaders()
+    return fetch('/api/account', {
+      method: 'POST',
+      headers: {
+        ...baseHeaders,
+        Authorization: `Bearer ${freshToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: profile.name,
+        mobile: profile.mobile,
+        age: profile.age,
+        gender: profile.gender,
+        email: profile.email || emailToUse,
+      }),
+    })
+  }
+
+  let res = await persistAccountProfile()
+  if (!res.ok) {
+    res = await persistAccountProfile()
+  }
 
   let userProfile: UserProfile = {
     uid: user.uid,
@@ -327,6 +369,13 @@ export async function signInUser(
   // 1. Try Firebase Client Auth
   try {
     const credential = await signInWithEmailAndPassword(auth, emailToUse, password)
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('uday_auth_token')
+        localStorage.removeItem('uday_guest_token')
+        localStorage.setItem('uday_current_uid', credential.user.uid)
+      } catch {}
+    }
     markDeviceAccountCreated()
     return credential.user
   } catch (fbErr: any) {
@@ -339,15 +388,22 @@ export async function signInUser(
       code === 'auth/invalid-api-key' ||
       code === 'auth/unauthorized-domain' ||
       code === 'auth/network-request-failed' ||
+      code === 'auth/web-storage-unsupported' ||
+      code === 'auth/operation-not-supported-in-this-environment' ||
       msg.includes('CONFIGURATION_NOT_FOUND') ||
       msg.includes('OPERATION_NOT_ALLOWED')
 
-    if (!isCloudConfigIssue && (code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/invalid-credential')) {
+    if (
+      !isCloudConfigIssue &&
+      code !== 'auth/wrong-password' &&
+      code !== 'auth/user-not-found' &&
+      code !== 'auth/invalid-credential'
+    ) {
       const parsed = parseAuthError(fbErr, { identifier, mode: 'login' })
       throw new UdayAuthError(parsed)
     }
 
-    // 2. Seamless server fallback when cloud auth is unconfigured
+    // 2. Unified server login: resolves mobile -> real email (e.g. Gmail), passwordHash accounts, and cross-device accounts
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -366,11 +422,28 @@ export async function signInUser(
       throw new UdayAuthError(parsed)
     }
 
+    // Prefer real Firebase Client Auth session via customToken when available
+    if (data.customToken) {
+      try {
+        const customCred = await signInWithCustomToken(auth, data.customToken)
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.removeItem('uday_auth_token')
+            localStorage.removeItem('uday_guest_token')
+            localStorage.setItem('uday_current_uid', customCred.user.uid)
+          } catch {}
+        }
+        markDeviceAccountCreated(data.profile)
+        return customCred.user
+      } catch {}
+    }
+
     // Store local session tokens
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem('uday_auth_token', data.token)
         localStorage.setItem('uday_current_uid', data.user.uid)
+        localStorage.removeItem('uday_guest_token')
         document.cookie = `uday_auth_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`
         window.dispatchEvent(new CustomEvent('uday_auth_changed', { detail: data.user }))
       } catch {}

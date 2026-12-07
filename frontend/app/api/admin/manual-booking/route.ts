@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { firestoreMeter } from '@/lib/firebase/meter'
 import { TicketsRepository } from '@/lib/data/tickets.repo'
-import { SeatsRepository, BusSeatsDoc } from '@/lib/data/seats.repo'
+import { SeatsRepository, BusSeatsDoc, BusSeatEntry, buildPublicDoc } from '@/lib/data/seats.repo'
 import { AvailabilityRepository } from '@/lib/data/availability.repo'
 import { generateQrToken } from '@/lib/payments/signature'
 import { bookSeatsInRtdb } from '@/lib/firebase/rtdb'
@@ -149,9 +149,10 @@ export async function POST(req: Request) {
 
   try {
     await db.runTransaction(async (t) => {
-      // 1. Verify seat availability
+      // 1. Execute ALL transaction reads before ANY writes (required by Cloud Firestore)
       const busDocRef = db.collection('bus_seats').doc(docId)
       const busSnap = await t.get(busDocRef)
+      const availSnap = await AvailabilityRepository.readAvailabilitySnapInTx(t, routeId, travelDate)
       const busData = busSnap.exists ? (busSnap.data() as BusSeatsDoc) : null
       const existingSeats = busData?.seats || {}
 
@@ -195,17 +196,13 @@ export async function POST(req: Request) {
         }
       }
 
-      // 2. Write confirmed seats to bus_seats
-      const updatedSeatsMap: Record<string, unknown> = {
-        updatedAt: nowIso,
-        rulesVersion: 2,
-        tripId,
-        date: travelDate,
+      // 2. Write clean confirmed seats to bus_seats
+      const updatedSeats: Record<string, BusSeatEntry> = {
+        ...existingSeats,
       }
-
       for (const p of passengers) {
         const genderMapped = p.gender === 'female' || p.gender === 'F' ? 'F' : 'M'
-        updatedSeatsMap[`seats.${p.seat}`] = {
+        updatedSeats[p.seat] = {
           state: 'CONFIRMED',
           grp,
           ticketNo,
@@ -215,41 +212,27 @@ export async function POST(req: Request) {
         }
       }
 
-      firestoreMeter.recordWrite('bus_seats', docId)
-      if (busSnap.exists) {
-        t.update(busDocRef, updatedSeatsMap as any)
-      } else {
-        t.set(
-          busDocRef,
-          {
-            tripId,
-            date: travelDate,
-            departureAt: Date.now(),
-            rulesVersion: 2,
-            v: 1,
-            seats: {},
-            updatedAt: nowIso,
-            ...updatedSeatsMap,
-          },
-          { merge: true }
-        )
-      }
-
-      // 3. Update public mirror seat_public
-      const publicDocRef = db.collection('seat_public').doc(docId)
-      const publicUpdate: Record<string, unknown> = {
+      const updatedBusDoc: BusSeatsDoc = {
+        tripId,
+        date: travelDate,
+        departureAt: busData?.departureAt || Date.now(),
+        seats: updatedSeats,
+        rulesVersion: 2,
+        v: (busData?.v || 0) + 1,
         updatedAt: nowIso,
       }
-      for (const p of passengers) {
-        const genderMapped = p.gender === 'female' || p.gender === 'F' ? 'F' : 'M'
-        publicUpdate[`taken.${p.seat}`] = genderMapped
-        publicUpdate[`held.${p.seat}`] = null
-      }
+
+      firestoreMeter.recordWrite('bus_seats', docId)
+      t.set(busDocRef, updatedBusDoc)
+
+      // 3. Write clean public mirror seat_public (no dotted keys or stale holds)
+      const publicDocRef = db.collection('seat_public').doc(docId)
+      const publicDoc = buildPublicDoc(updatedBusDoc, Date.now())
       firestoreMeter.recordWrite('seat_public', docId)
-      t.set(publicDocRef, publicUpdate, { merge: true })
+      t.set(publicDocRef, publicDoc)
 
       // 4. Update availability booked counter
-      await AvailabilityRepository.adjustBookedInTx(t, routeId, travelDate, tripId, passengers.length)
+      AvailabilityRepository.applyBookedAdjustmentInTx(t, availSnap, routeId, travelDate, tripId, passengers.length)
 
       // 5. Create Ticket Document
       TicketsRepository.createTicketInTx(t, ticketDoc)
@@ -288,13 +271,18 @@ export async function POST(req: Request) {
     })
 
     // Async non-blocking RTDB mirror
+    const seatGenders: Record<string, 'Male' | 'Female'> = {}
+    for (const p of passengers) {
+      seatGenders[p.seat] = p.gender === 'female' || p.gender === 'F' ? 'Female' : 'Male'
+    }
     bookSeatsInRtdb({
       tripId,
       seatIds,
       userId: 'admin',
       ticketNo,
       bookingId: grp,
-    }).catch((err) => console.warn('[Manual Booking] RTDB broadcast warning:', err))
+      seatGenders,
+    }).catch(() => {})
 
     return NextResponse.json({
       success: true,

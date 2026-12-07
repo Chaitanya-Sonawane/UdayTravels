@@ -111,7 +111,7 @@ describe('50 Full Process QA Test Suite — Uday Travels Complete Verification',
 
   it('12. Bus Schedule API Fetch: /api/availability endpoint exists and processes requests', () => {
     const apiRoute = fs.readFileSync(path.join(process.cwd(), 'app/api/availability/route.ts'), 'utf-8')
-    expect(apiRoute).toContain('export async function GET')
+    expect(apiRoute).toContain('export const GET = withApiGateway')
     expect(apiRoute).toContain('route')
     expect(apiRoute).toContain('date')
   })
@@ -308,7 +308,7 @@ describe('50 Full Process QA Test Suite — Uday Travels Complete Verification',
     const timeline = calculateCancellationTimeline({
       travelDate: '2026-12-15',
       departureTime: '18:00',
-      cutoffHours: 2,
+      cutoffHours: 4,
     })
     expect(timeline.isClosed).toBe(false)
     expect(timeline.allowedUntilFormatted).toBeDefined()
@@ -334,36 +334,36 @@ describe('50 Full Process QA Test Suite — Uday Travels Complete Verification',
     const pastTimeline = calculateCancellationTimeline({
       travelDate: '2020-01-01',
       departureTime: '06:00',
-      cutoffHours: 2,
+      cutoffHours: 4,
     })
     expect(pastTimeline.isClosed).toBe(true)
   })
 
   // ==========================================
-  // Category 8: Admin Panel Operations & Authority (43-47)
+  // Category 8: Admin Backend Operations & Authority (43-47)
   // ==========================================
-  it('43. Admin Authentication & Route Protection: requires admin console and activeTab management', () => {
-    const adminPage = fs.readFileSync(path.join(process.cwd(), 'app/admin/page.tsx'), 'utf-8')
-    expect(adminPage).toContain('export default function AdminPage')
-    expect(adminPage).toContain('activeTab')
+  it('43. Admin Authentication & Route Protection: requires admin API gateway protection', () => {
+    const adminLogin = fs.readFileSync(path.join(process.cwd(), 'app/api/admin/auth/login/route.ts'), 'utf-8')
+    expect(adminLogin).toContain('withApiGateway')
+    expect(adminLogin).toContain('UNAUTHORIZED_ADMIN')
   })
 
-  it('44. Daily Route Bus Scheduler: admin can toggle bus departures active/inactive across 30 days', () => {
-    const schedulerComponent = fs.readFileSync(path.join(process.cwd(), 'components/admin/DailyRouteBusScheduler.tsx'), 'utf-8')
-    expect(schedulerComponent).toContain('export function DailyRouteBusScheduler')
-    expect(schedulerComponent).toContain('Schedule Route')
+  it('44. Daily Route Bus Scheduler API: admin backend schedules and toggles bus departures', () => {
+    const scheduleRoute = fs.readFileSync(path.join(process.cwd(), 'app/api/admin/schedule/route.ts'), 'utf-8')
+    expect(scheduleRoute).toContain('withApiGateway')
+    expect(scheduleRoute).toContain("auth: 'ADMIN'")
   })
 
-  it('45. Manual Counter Booking: admin can issue tickets at office desk with cash', () => {
-    const manualCounter = fs.readFileSync(path.join(process.cwd(), 'components/admin/ManualCounterBooking.tsx'), 'utf-8')
-    expect(manualCounter).toContain('export function ManualCounterBooking')
-    expect(manualCounter).toContain('Cash at Office')
+  it('45. Manual Counter Booking API: admin backend issues counter tickets', () => {
+    const manualRoute = fs.readFileSync(path.join(process.cwd(), 'app/api/admin/manual-booking/route.ts'), 'utf-8')
+    expect(manualRoute).toContain('withApiGateway')
+    expect(manualRoute).toContain("auth: 'ADMIN'")
   })
 
-  it('46. Passenger Manifest & Dispatch Sheet: displays real-time passengers with seat assignments', () => {
-    const manifestDispatch = fs.readFileSync(path.join(process.cwd(), 'components/admin/PassengerManifestDispatch.tsx'), 'utf-8')
-    expect(manifestDispatch).toContain('Passenger Manifest')
-    expect(manifestDispatch).toContain('seatNo')
+  it('46. Passenger Manifest & Dispatch API: provides real-time manifest & boarding updates', () => {
+    const manifestRoute = fs.readFileSync(path.join(process.cwd(), 'app/api/admin/manifest/route.ts'), 'utf-8')
+    expect(manifestRoute).toContain('withApiGateway')
+    expect(manifestRoute).toContain("auth: 'ADMIN'")
   })
 
   it('47. Passenger Manifest PDF Export: admin can download printable dispatch sheet', () => {

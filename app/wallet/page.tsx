@@ -17,6 +17,9 @@ import { User as FirebaseUser } from 'firebase/auth'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
 import NavDrawer from '@/components/navigation/NavDrawer'
+import { LoadingSplash } from '@/components/ui/LoadingSplash'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 interface WalletData {
   balancePaise: number
@@ -25,33 +28,22 @@ interface WalletData {
   availableDisplay: string
 }
 
-interface WalletTx {
-  entryId: string
-  amountPaise: number
-  type?: string
-  description?: string
-  referenceId?: string
-  createdAt?: string
-}
-
 export function WalletPageContent({
   initialUser = null,
   initialLoadingAuth = true,
   initialWallet = null,
-  initialTransactions = [],
 }: {
   initialUser?: FirebaseUser | null
   initialLoadingAuth?: boolean
   initialWallet?: WalletData | null
-  initialTransactions?: WalletTx[]
 } = {}) {
   const router = useRouter()
+  const { isMr } = useUserLanguage()
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(initialUser)
   const [loadingAuth, setLoadingAuth] = useState(initialLoadingAuth)
   const [userName, setUserName] = useState('')
   const [userPhone, setUserPhone] = useState('')
   const [wallet, setWallet] = useState<WalletData | null>(initialWallet)
-  const [transactions, setTransactions] = useState<WalletTx[]>(initialTransactions)
   const [loadingWallet, setLoadingWallet] = useState(false)
   const [walletError, setWalletError] = useState('')
   const [sheet, setSheet] = useState(false)
@@ -72,7 +64,6 @@ export function WalletPageContent({
         balanceDisplay: data.balanceDisplay || '₹0.00',
         availableDisplay: data.availableDisplay || '₹0.00',
       })
-      setTransactions(Array.isArray(data.transactions) ? data.transactions : [])
     } catch (err: any) {
       setWalletError(err?.message || 'Unable to load wallet balance right now.')
     } finally {
@@ -108,7 +99,6 @@ export function WalletPageContent({
       } else {
         setCurrentUser(null)
         setWallet(null)
-        setTransactions([])
         setLoadingAuth(false)
       }
     })
@@ -124,7 +114,6 @@ export function WalletPageContent({
     await signOutUser()
     setCurrentUser(null)
     setWallet(null)
-    setTransactions([])
     setSheet(false)
     router.push('/')
   }
@@ -153,40 +142,41 @@ export function WalletPageContent({
             >
               UT
             </span>
-            <span className="page-brand-name font-black tracking-widest text-xs sm:text-sm text-gray-950 group-hover:text-[#D97706] transition-colors">
+            <span className="page-brand-name font-black tracking-widest text-xs sm:text-sm text-gray-950 group-hover:text-[#D97706] transition-colors whitespace-nowrap">
               UDAY TRAVELS
             </span>
           </Link>
         </div>
 
-        <div className="flex items-center gap-4">
-          <nav className="hidden items-center gap-6 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
             <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
-              Book a seat
+              {isMr ? 'सीट बुक करा' : 'Book a seat'}
             </Link>
             <Link href="/about" className="hover:text-[#D97706] transition-colors">
-              About Us
+              {isMr ? 'आमची माहिती' : 'About Us'}
             </Link>
             <Link href="/policies" className="hover:text-[#D97706] transition-colors">
-              Policies
+              {isMr ? 'नियम' : 'Policies'}
             </Link>
             <Link href="/contact" className="hover:text-[#D97706] transition-colors">
-              Contact Us
+              {isMr ? 'संपर्क' : 'Contact Us'}
             </Link>
             <Link
               href="/account"
-              aria-label="My Account"
+              aria-label={isMr ? 'माझे खाते' : 'My Account'}
               className="!flex items-center gap-2 px-3.5 py-1.5 rounded-none bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-2xs"
             >
               <User size={14} className="stroke-[2.2]" />
-              <span>{currentUser ? userName || 'My Account' : 'Account'}</span>
+              <span>{currentUser ? userName || (isMr ? 'माझे खाते' : 'My Account') : (isMr ? 'खाते' : 'Account')}</span>
             </Link>
           </nav>
 
+          <LanguageToggle variant="light" compact />
           <button
             type="button"
             onClick={() => setSheet(true)}
-            aria-label="Open menu"
+            aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}
             className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
           >
             <Menu size={22} />
@@ -200,27 +190,22 @@ export function WalletPageContent({
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#F8B018]" />
             <span className="text-[10px] font-black uppercase tracking-widest text-[#B45309]">
-              PAYMENTS &amp; CREDITS
+              {isMr ? 'पेमेंट आणि वॉलेट शिल्लक' : 'PAYMENTS & CREDITS'}
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-gray-950 tracking-tight mt-0.5 mb-0">
-            Uday Wallet
+            {isMr ? 'उदय वॉलेट' : 'Uday Wallet'}
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-1 mb-0">
-            View your available wallet value, instant cancellation credits, and transaction history.
+            {isMr
+              ? 'तुमच्या उदय वॉलेटमधील शिल्लक रक्कम आणि रद्द तिकिटांचे पैसे येथे पहा.'
+              : 'View your available wallet value and instant cancellation credits.'}
           </p>
         </div>
       </section>
 
       <div className="max-w-xl lg:max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
-        {loadingAuth && (
-          <div className="py-14 text-center bg-white rounded-3xl border border-amber-100/90 shadow-xs">
-            <Loader2 size={26} className="animate-spin text-[#F8B018] mx-auto mb-3" />
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-600 font-mono m-0">
-              Checking wallet session...
-            </p>
-          </div>
-        )}
+        {loadingAuth && <LoadingSplash message={isMr ? 'वॉलेट तपासत आहे...' : 'Checking wallet session...'} />}
 
         {!loadingAuth && !currentUser && (
           <section className="bg-white border border-amber-100/90 shadow-xs rounded-3xl p-7 sm:p-10 text-center space-y-4">
@@ -230,10 +215,12 @@ export function WalletPageContent({
             <div className="space-y-1">
               <div className="text-3xl font-black text-gray-950 font-mono">₹0.00</div>
               <h2 className="text-base sm:text-lg font-extrabold text-gray-900 m-0">
-                Sign in to view your Uday Wallet
+                {isMr ? 'तुमचे उदय वॉलेट पाहण्यासाठी लॉगिन करा' : 'Sign in to view your Uday Wallet'}
               </h2>
               <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto m-0">
-                Log in to view your live wallet value, instant refund credits, and payment ledger.
+                {isMr
+                  ? 'वॉलेटमधील शिल्लक रक्कम आणि रद्द केलेल्या तिकिटांचे पैसे पाहण्यासाठी लॉगिन करा.'
+                  : 'Log in to view your live wallet value and instant refund credits.'}
               </p>
             </div>
             <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
@@ -241,14 +228,14 @@ export function WalletPageContent({
                 href="/account?mode=login&redirect=/wallet"
                 className="inline-flex items-center justify-center gap-2 px-7 h-11 rounded-full bg-[#F8B018] hover:bg-[#e5a212] text-gray-950 font-extrabold text-sm shadow-xs transition-all"
               >
-                <span>Log in to Uday Wallet</span>
+                <span>{isMr ? 'उदय वॉलेटमध्ये लॉगिन करा' : 'Log in to Uday Wallet'}</span>
                 <ArrowRight size={15} />
               </Link>
               <Link
                 href="/availability"
                 className="inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 font-bold text-sm transition-colors"
               >
-                <span>Book a seat</span>
+                <span>{isMr ? 'सीट बुक करा' : 'Book a seat'}</span>
               </Link>
             </div>
           </section>
@@ -271,10 +258,10 @@ export function WalletPageContent({
                   </div>
                   <div>
                     <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                      Available Wallet Value
+                      {isMr ? 'उपलब्ध वॉलेट शिल्लक' : 'Available Wallet Value'}
                     </span>
                     <h2 className="text-base sm:text-lg font-extrabold text-gray-950 m-0">
-                      Uday Travels Wallet
+                      {isMr ? 'उदय ट्रॅव्हल्स वॉलेट' : 'Uday Travels Wallet'}
                     </h2>
                   </div>
                 </div>
@@ -286,7 +273,7 @@ export function WalletPageContent({
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 bg-white hover:bg-amber-50 border border-amber-200 px-3.5 py-2 rounded-full cursor-pointer transition-colors shadow-2xs disabled:opacity-60"
                 >
                   <RefreshCw size={13} className={loadingWallet ? 'animate-spin' : ''} />
-                  <span>Refresh</span>
+                  <span>{isMr ? 'ताजे करा' : 'Refresh'}</span>
                 </button>
               </div>
 
@@ -298,15 +285,17 @@ export function WalletPageContent({
                   {loadingWallet && !wallet ? '...' : wallet ? wallet.availableDisplay : '₹0.00'}
                 </div>
                 <p className="text-xs sm:text-sm text-gray-600 m-0">
-                  Instant cancellation credits · Automatically applies toward your next booking with zero expiry.
+                  {isMr
+                    ? 'तिकीट रद्द केल्यावर जमा झालेले पैसे पुढील तिकीट बुक करताना आपोआप वापरले जातात (मुदत नाही).'
+                    : 'Instant cancellation credits · Automatically applies toward your next booking with zero expiry.'}
                 </p>
               </div>
 
               {wallet && wallet.balancePaise > wallet.availablePaise && (
                 <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-amber-200 text-xs text-amber-900 font-semibold">
-                  <span>Total Balance: {wallet.balanceDisplay}</span>
+                  <span>{isMr ? `एकूण शिल्लक: ${wallet.balanceDisplay}` : `Total Balance: ${wallet.balanceDisplay}`}</span>
                   <span className="text-gray-400">·</span>
-                  <span>Available: {wallet.availableDisplay}</span>
+                  <span>{isMr ? `वापरण्यासाठी उपलब्ध: ${wallet.availableDisplay}` : `Available: ${wallet.availableDisplay}`}</span>
                 </div>
               )}
 
@@ -315,7 +304,7 @@ export function WalletPageContent({
                   href="/availability"
                   className="inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-[#F8B018] hover:bg-[#e5a212] text-gray-950 font-extrabold text-xs sm:text-sm shadow-xs transition-all"
                 >
-                  <span>Book now</span>
+                  <span>{isMr ? 'आता तिकीट बुक करा' : 'Book now'}</span>
                   <ArrowRight size={15} />
                 </Link>
                 <Link
@@ -323,65 +312,9 @@ export function WalletPageContent({
                   className="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-full bg-white hover:bg-gray-50 border border-gray-200 text-gray-800 font-bold text-xs sm:text-sm transition-colors"
                 >
                   <Ticket size={15} className="text-[#D97706]" />
-                  <span>My Bookings</span>
+                  <span>{isMr ? 'माझी तिकिटे' : 'My Bookings'}</span>
                 </Link>
               </div>
-            </section>
-
-            {/* Wallet Transactions List */}
-            <section className="bg-white border border-amber-100/90 shadow-xs rounded-3xl p-5 sm:p-7 space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <h3 className="text-sm sm:text-base font-extrabold text-gray-950 m-0">
-                  Wallet Transactions
-                </h3>
-                <span className="text-xs font-mono text-gray-500">
-                  {transactions.length} {transactions.length === 1 ? 'entry' : 'entries'}
-                </span>
-              </div>
-
-              {transactions.length === 0 ? (
-                <div className="py-8 text-center space-y-1.5">
-                  <p className="text-sm font-bold text-gray-800 m-0">
-                    No wallet transactions recorded yet
-                  </p>
-                  <p className="text-xs text-gray-500 m-0">
-                    Instant cancellation credits and wallet fare payments will appear here.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-gray-100">
-                  {transactions.map((tx) => {
-                    const isCredit = Number(tx.amountPaise) >= 0
-                    const amountRupees = (Math.abs(Number(tx.amountPaise) || 0) / 100).toFixed(2)
-                    return (
-                      <div key={tx.entryId} className="py-3.5 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <strong className="text-xs sm:text-sm text-gray-900 block truncate">
-                            {tx.description || tx.type || 'Wallet Activity'}
-                          </strong>
-                          <span className="text-[11px] text-gray-500 block">
-                            Ref: {tx.referenceId || '—'} ·{' '}
-                            {tx.createdAt
-                              ? new Date(tx.createdAt).toLocaleDateString('en-IN', {
-                                  day: '2-digit',
-                                  month: 'short',
-                                  year: 'numeric',
-                                })
-                              : ''}
-                          </span>
-                        </div>
-                        <span
-                          className={`text-sm font-mono font-bold shrink-0 ${
-                            isCredit ? 'text-emerald-600' : 'text-rose-600'
-                          }`}
-                        >
-                          {isCredit ? '+' : '-'}₹{amountRupees}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
             </section>
           </>
         )}

@@ -35,8 +35,7 @@ export class RoutesRepository {
         return getAllSeedRoutes()
       }
       return list.sort((a, b) => a.label.localeCompare(b.label))
-    } catch (err) {
-      console.warn('[RoutesRepository] getAllRoutes failed, using seed fallback:', err)
+    } catch {
       return getAllSeedRoutes()
     }
   }
@@ -80,8 +79,8 @@ export class RoutesRepository {
           return rawDoc.data() as Route
         }
       }
-    } catch (err) {
-      console.warn(`[RoutesRepository] getRouteById notice for ${canonicalId}:`, err)
+    } catch {
+      // Quietly fall back to seed route
     }
 
     // Always fallback to authoritative seed data so passenger booking flows never fail

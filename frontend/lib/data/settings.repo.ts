@@ -45,8 +45,7 @@ export class SettingsRepository {
         return DEFAULT_SETTINGS
       }
       return snap.data() as BusinessSettings
-    } catch (err) {
-      console.warn('[SettingsRepository] getSettings failed, using defaults:', err)
+    } catch {
       return DEFAULT_SETTINGS
     }
   }

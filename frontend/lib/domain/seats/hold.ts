@@ -169,20 +169,27 @@ export async function placeSeatHold(params: PlaceSeatHoldParams): Promise<PlaceS
 
   // Mirror hold to Realtime Database non-blocking (so HTTP response returns immediately without hanging)
   try {
+    const paxGenderMap = new Map(
+      (params.passengers || []).map((p) => [
+        p.seatId,
+        p.gender === 'F' ? ('Female' as const) : ('Male' as const),
+      ])
+    )
     Promise.all(
       seatIds.map((seatId) =>
         holdSeatInRtdb({
           tripId,
           seatId,
           userId: uid,
+          gender: paxGenderMap.get(seatId) || 'Male',
           holdTtlMs: HOLD_TTL_MS || 300000,
         })
       )
-    ).catch((rtdbErr) => {
-      console.warn('[placeSeatHold] Non-blocking RTDB mirror warning:', rtdbErr)
+    ).catch(() => {
+      // Non-blocking RTDB mirror fallback
     })
-  } catch (rtdbErr) {
-    console.warn('[placeSeatHold] Non-blocking RTDB mirror warning:', rtdbErr)
+  } catch {
+    // Non-blocking RTDB mirror fallback
   }
 
   const holdToken = signHoldToken(grp, uid, seatIds, holdExpiresAt)

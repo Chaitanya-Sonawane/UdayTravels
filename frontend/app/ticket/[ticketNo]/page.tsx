@@ -357,29 +357,29 @@ export default function TicketPage() {
         </div>
       </header>
 
-      <div className="ticket-shell w-full max-w-xl sm:max-w-2xl lg:max-w-6xl xl:max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-7 pb-12">
+      <div className="ticket-shell w-full min-h-[calc(100vh-72px)] mx-auto flex flex-col justify-start">
         {/* Centered Confirmation Hero matching target design */}
-        <div className="text-center mb-7 space-y-3">
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+        <div className="text-center mb-8 sm:mb-10 space-y-3.5">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-5">
             {isCancelled ? (
-              <div className="w-14 h-14 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
-                <div className="w-10 h-10 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-md shadow-rose-500/25">
-                  <XCircle size={22} strokeWidth={2.5} />
+              <div className="w-16 h-16 rounded-full bg-rose-100 flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-md shadow-rose-500/25">
+                  <XCircle size={24} strokeWidth={2.5} />
                 </div>
               </div>
             ) : (
-              <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
-                <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/25">
-                  <Check size={22} strokeWidth={3} />
+              <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/25">
+                  <Check size={24} strokeWidth={3} />
                 </div>
               </div>
             )}
 
             <div className="text-center sm:text-left">
-              <h1 className="text-2xl sm:text-[28px] font-black text-gray-950 tracking-tight leading-tight">
+              <h1 className="text-3xl sm:text-4xl font-black text-gray-950 tracking-tight leading-tight">
                 {isCancelled ? 'Booking Cancelled!' : 'Booking Confirmed!'}
               </h1>
-              <p className="text-xs sm:text-sm text-gray-500 font-medium mt-0.5">
+              <p className="text-sm sm:text-base text-gray-500 font-medium mt-1">
                 {isCancelled
                   ? 'This ticket has been cancelled and refund processed as per policy.'
                   : 'Your ticket has been successfully booked.'}
@@ -387,26 +387,26 @@ export default function TicketPage() {
             </div>
           </div>
 
-          <div className="flex justify-center pt-1">
+          <div className="flex justify-center pt-1.5">
             <button
               type="button"
               onClick={copyTicket}
-              className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-amber-50 border border-[#F8B018]/60 hover:bg-amber-100/70 transition-colors cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-3 px-5 py-2 rounded-full bg-amber-50 border border-[#F8B018]/65 hover:bg-amber-100/70 transition-colors cursor-pointer shadow-xs"
             >
-              <span className="text-xs font-medium text-gray-600">Booking ID</span>
-              <strong className="font-mono text-xs sm:text-sm font-black text-gray-950 tracking-wide">
+              <span className="text-xs sm:text-sm font-semibold text-gray-600">Booking ID</span>
+              <strong className="font-mono text-sm sm:text-base font-black text-gray-950 tracking-wide">
                 {ticket.ticketNo}
               </strong>
-              <Copy size={13} className={copied ? 'text-emerald-600' : 'text-gray-500'} />
-              {copied && <span className="text-[11px] font-bold text-emerald-700">Copied!</span>}
+              <Copy size={15} className={copied ? 'text-emerald-600' : 'text-gray-500'} />
+              {copied && <span className="text-xs font-bold text-emerald-700">Copied!</span>}
             </button>
           </div>
         </div>
 
         {/* 2-Column Laptop Grid */}
-        <div className="lg:grid lg:grid-cols-12 lg:gap-7 lg:items-start">
+        <div className="w-full lg:grid lg:grid-cols-12 lg:gap-8 xl:gap-10 lg:items-start">
           {/* Left Column: Gold Boarding Pass E-Ticket + Primary Actions Row */}
-          <div className="lg:col-span-8 space-y-4">
+          <div className="lg:col-span-8 space-y-5">
             <div
               className={`bg-white rounded-3xl border overflow-hidden shadow-md ${
                 isCancelled ? 'border-rose-300' : 'border-[#F8B018]/65'
@@ -414,30 +414,30 @@ export default function TicketPage() {
             >
               {/* Gold Boarding Pass Header Strip */}
               <div
-                className={`px-5 sm:px-6 py-3.5 flex items-center justify-between ${
+                className={`px-6 sm:px-8 py-4 sm:py-5 flex items-center justify-between ${
                   isCancelled ? 'bg-rose-600 text-white' : 'bg-[#F8B018] text-[#0B0F19]'
                 }`}
               >
-                <div className="flex items-center gap-2.5">
-                  <span className="w-7 h-7 rounded-lg bg-[#0B0F19] text-[#F8B018] font-black text-[11px] flex items-center justify-center tracking-tight shadow-2xs">
+                <div className="flex items-center gap-3">
+                  <span className="w-9 h-9 rounded-xl bg-[#0B0F19] text-[#F8B018] font-black text-xs sm:text-sm flex items-center justify-center tracking-tight shadow-2xs">
                     UT
                   </span>
-                  <span className="font-black text-sm sm:text-base tracking-wide uppercase">
+                  <span className="font-black text-base sm:text-lg tracking-wide uppercase">
                     UDAY TRAVELS
                   </span>
                 </div>
-                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold">
+                <div className="flex items-center gap-2.5 text-sm sm:text-base font-bold">
                   {isCancelled && (
                     <span
                       data-testid="ticket-status-badge"
-                      className="px-2.5 py-0.5 rounded-full bg-white text-rose-700 font-black text-[11px] uppercase tracking-wider"
+                      className="px-3 py-1 rounded-full bg-white text-rose-700 font-black text-xs uppercase tracking-wider"
                     >
                       CANCELLED
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-2">
                     <span>E-Ticket</span>
-                    <TicketIcon size={15} />
+                    <TicketIcon size={17} />
                   </span>
                 </div>
               </div>
@@ -447,103 +447,103 @@ export default function TicketPage() {
                 {/* Decorative semicircular ticket cutouts on left/right outer edges */}
                 <span
                   aria-hidden="true"
-                  className="hidden md:block absolute -left-3 top-[60%] w-6 h-6 rounded-full bg-[#F8F9FA] border-r border-gray-200 z-10"
+                  className="hidden md:block absolute -left-3.5 top-[58%] w-7 h-7 rounded-full bg-[#F3F4F6] border-r border-gray-200 z-10"
                 />
                 <span
                   aria-hidden="true"
-                  className="hidden md:block absolute -right-3 top-[60%] w-6 h-6 rounded-full bg-[#F8F9FA] border-l border-gray-200 z-10"
+                  className="hidden md:block absolute -right-3.5 top-[58%] w-7 h-7 rounded-full bg-[#F3F4F6] border-l border-gray-200 z-10"
                 />
 
                 {/* Main Left Section (8/12) */}
-                <div className="md:col-span-8 p-5 sm:p-6 md:border-r md:border-dashed md:border-gray-200 space-y-5">
+                <div className="md:col-span-8 p-6 sm:p-8 lg:p-9 md:border-r md:border-dashed md:border-gray-200 space-y-6">
                   {/* Route Header with City Codes */}
-                  <div className="flex flex-wrap items-center gap-4 sm:gap-7">
+                  <div className="flex flex-wrap items-center gap-5 sm:gap-8">
                     <div>
-                      <div className="text-lg sm:text-xl font-black text-gray-950 tracking-tight">
+                      <div className="text-xl sm:text-2xl lg:text-[28px] font-black text-gray-950 tracking-tight">
                         {`${fromCity} (${fromCode})`}
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium mt-1">
-                        <MapPin size={12} className="text-[#F8B018] shrink-0" />
+                      <div className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-500 font-medium mt-1.5">
+                        <MapPin size={14} className="text-[#F8B018] shrink-0" />
                         <span className="line-clamp-1">{ticket.pickup?.name}</span>
                       </div>
                     </div>
 
-                    <div className="w-8 h-8 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
-                      <ArrowRight size={15} className="text-gray-800" />
+                    <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                      <ArrowRight size={18} className="text-gray-800" />
                     </div>
 
                     <div>
-                      <div className="text-lg sm:text-xl font-black text-gray-950 tracking-tight">
+                      <div className="text-xl sm:text-2xl lg:text-[28px] font-black text-gray-950 tracking-tight">
                         {`${toCity} (${toCode})`}
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs text-gray-500 font-medium mt-1">
-                        <MapPin size={12} className="text-[#F8B018] shrink-0" />
+                      <div className="flex items-center gap-1.5 text-xs sm:text-sm text-gray-500 font-medium mt-1.5">
+                        <MapPin size={14} className="text-[#F8B018] shrink-0" />
                         <span className="line-clamp-1">{ticket.drop?.name}</span>
                       </div>
                     </div>
                   </div>
 
                   {/* 5-Column Metadata Strip */}
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 py-3.5 border-y border-gray-100">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
-                        <Calendar size={12} className="text-[#F8B018] shrink-0" />
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 sm:gap-5 py-5 border-y border-gray-100">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-xs sm:text-[13px] text-gray-500 font-medium">
+                        <Calendar size={14} className="text-[#F8B018] shrink-0" />
                         <span>Travel Date</span>
                       </div>
-                      <strong className="block text-xs font-extrabold text-gray-950 leading-snug">
+                      <strong className="block text-sm sm:text-[15px] font-extrabold text-gray-950 leading-snug">
                         {dateShort(ticket.travelDate)}
                       </strong>
                     </div>
 
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
-                        <BusFront size={12} className="text-[#F8B018] shrink-0" />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-xs sm:text-[13px] text-gray-500 font-medium">
+                        <BusFront size={14} className="text-[#F8B018] shrink-0" />
                         <span>Departure</span>
                       </div>
-                      <strong className="block text-xs font-extrabold text-gray-950 font-mono">
+                      <strong className="block text-sm sm:text-[15px] font-extrabold text-gray-950 font-mono">
                         {pickupTime}
                       </strong>
                     </div>
 
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
-                        <Clock size={12} className="text-[#F8B018] shrink-0" />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-xs sm:text-[13px] text-gray-500 font-medium">
+                        <Clock size={14} className="text-[#F8B018] shrink-0" />
                         <span>Arrival (Est.)</span>
                       </div>
-                      <strong className="block text-xs font-extrabold text-gray-950 font-mono">
+                      <strong className="block text-sm sm:text-[15px] font-extrabold text-gray-950 font-mono">
                         {dropTime}
                       </strong>
-                      <span className="block text-[10px] text-gray-400 font-semibold">~3h 15m</span>
+                      <span className="block text-xs text-gray-400 font-semibold">~3h 15m</span>
                     </div>
 
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
-                        <Armchair size={12} className="text-[#F8B018] shrink-0" />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-xs sm:text-[13px] text-gray-500 font-medium">
+                        <Armchair size={14} className="text-[#F8B018] shrink-0" />
                         <span>Seats</span>
                       </div>
-                      <strong className="block text-xs font-extrabold text-gray-950 font-mono">
+                      <strong className="block text-sm sm:text-[15px] font-extrabold text-gray-950 font-mono">
                         {seatNumbers}
                       </strong>
                     </div>
 
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-1 text-[11px] text-gray-500 font-medium">
-                        <Users size={12} className="text-[#F8B018] shrink-0" />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-xs sm:text-[13px] text-gray-500 font-medium">
+                        <Users size={14} className="text-[#F8B018] shrink-0" />
                         <span>Passengers</span>
                       </div>
-                      <strong className="block text-xs font-extrabold text-gray-950">
+                      <strong className="block text-sm sm:text-[15px] font-extrabold text-gray-950">
                         {paxCount}
                       </strong>
                     </div>
                   </div>
 
                   {/* Passenger Details List */}
-                  <div className="space-y-2.5">
-                    <div className="flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center">
-                        <UserRound size={12} className="text-[#B45309]" />
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-7 h-7 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center">
+                        <UserRound size={14} className="text-[#B45309]" />
                       </span>
-                      <h2 className="text-xs sm:text-sm font-extrabold text-gray-900">
+                      <h2 className="text-sm sm:text-base font-extrabold text-gray-900">
                         Passenger Details
                       </h2>
                     </div>
@@ -552,21 +552,21 @@ export default function TicketPage() {
                       {passengers.map((passenger: any, idx: number) => (
                         <div
                           key={`${passenger.seat}-${idx}`}
-                          className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm"
+                          className="py-3 flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base"
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span className="w-7 h-7 rounded-lg bg-amber-100 text-amber-950 font-black text-xs flex items-center justify-center shrink-0">
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <span className="w-8 h-8 rounded-lg bg-amber-100 text-amber-950 font-black text-xs sm:text-sm flex items-center justify-center shrink-0">
                               {idx + 1}
                             </span>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-gray-900">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-gray-900">
                               <strong className="font-extrabold text-gray-950">{passenger.name}</strong>
                               <span className="text-gray-300">•</span>
-                              <span className="text-xs text-gray-500 capitalize">
+                              <span className="text-xs sm:text-sm text-gray-500 capitalize">
                                 {passenger.gender || 'Passenger'}
                                 {passenger.age ? `, ${passenger.age} yrs` : ''}
                               </span>
                               <span className="text-gray-300">•</span>
-                              <span className="text-xs text-gray-700 font-semibold">
+                              <span className="text-xs sm:text-sm text-gray-700 font-semibold">
                                 Seat <strong className="font-mono font-black text-gray-950">{passenger.seat}</strong>
                               </span>
                             </div>
@@ -578,33 +578,33 @@ export default function TicketPage() {
                 </div>
 
                 {/* Right QR Stub Section (4/12) */}
-                <div className="md:col-span-4 p-5 sm:p-6 border-t md:border-t-0 border-dashed border-gray-200 flex flex-col items-center justify-center text-center bg-gray-50/40">
+                <div className="md:col-span-4 p-6 sm:p-8 lg:p-9 border-t md:border-t-0 border-dashed border-gray-200 flex flex-col items-center justify-center text-center bg-gray-50/40">
                   <button
                     type="button"
                     onClick={() => setQr(true)}
-                    className="relative p-2.5 bg-white rounded-2xl border border-gray-200 shadow-xs hover:border-[#F8B018] transition-colors cursor-pointer group"
+                    className="relative p-3.5 bg-white rounded-2xl border border-gray-200 shadow-xs hover:border-[#F8B018] transition-colors cursor-pointer group"
                     aria-label="Enlarge boarding QR code"
                   >
                     <QRCodeSVG
                       value={ticket.qrToken || ticket.ticketNo}
-                      size={112}
+                      size={156}
                       level="M"
                     />
                     <span
                       aria-hidden="true"
-                      className="absolute inset-0 m-auto w-6 h-6 rounded-md bg-[#F8B018] border-2 border-white text-[#0B0F19] font-black text-[9px] flex items-center justify-center shadow-xs"
+                      className="absolute inset-0 m-auto w-8 h-8 rounded-lg bg-[#F8B018] border-2 border-white text-[#0B0F19] font-black text-[11px] flex items-center justify-center shadow-xs"
                     >
                       UT
                     </span>
                   </button>
 
-                  <span className="text-[11px] text-gray-500 font-medium mt-3">Ticket No.</span>
-                  <strong className="font-mono text-xs sm:text-sm font-black text-gray-950 tracking-wide mt-0.5">
+                  <span className="text-xs sm:text-sm text-gray-500 font-medium mt-4">Ticket No.</span>
+                  <strong className="font-mono text-sm sm:text-base font-black text-gray-950 tracking-wide mt-0.5">
                     {ticket.ticketNo}
                   </strong>
 
                   {/* Crisp Decorative Barcode Strip */}
-                  <div className="mt-3 flex items-stretch justify-center gap-[2px] h-7 opacity-85" aria-hidden="true">
+                  <div className="mt-4 flex items-stretch justify-center gap-[2.5px] h-9 opacity-85" aria-hidden="true">
                     {BARCODE_WIDTHS.map((w, idx) => (
                       <span
                         key={idx}
@@ -618,72 +618,88 @@ export default function TicketPage() {
             </div>
 
             {/* Row 1: Primary Ticket Actions (Download PDF & Book Return Trip) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <a
                 href={`/api/tickets/${ticket.ticketNo}/pdf`}
                 download={`UdayTravels-${ticket.ticketNo}.pdf`}
-                className="group w-full h-[52px] px-4 rounded-2xl bg-white border border-slate-200/95 hover:border-amber-400 hover:bg-amber-50/40 text-slate-900 font-bold text-xs sm:text-[13px] flex items-center justify-center gap-2.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
+                className="group w-full h-[58px] sm:h-[62px] px-5 rounded-2xl bg-white border border-slate-200/95 hover:border-amber-400 hover:bg-amber-50/40 text-slate-900 font-bold text-sm sm:text-[15px] flex items-center justify-center gap-3 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
-                <span className="w-7 h-7 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-800 flex items-center justify-center shrink-0 group-hover:bg-amber-100 transition-colors">
-                  <Download size={14} className="stroke-[2.3]" />
+                <span className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-800 flex items-center justify-center shrink-0 group-hover:bg-amber-100 transition-colors">
+                  <Download size={16} className="stroke-[2.3]" />
                 </span>
                 <span>Download Ticket (PDF)</span>
               </a>
 
               <Link
                 href={`/availability?from=${encodeURIComponent(toCity)}&to=${encodeURIComponent(fromCity)}`}
-                className="group w-full h-[52px] px-4 rounded-2xl bg-[#F8B018] hover:bg-[#e5a010] border border-[#F59E0B] text-[#0B0F19] font-extrabold text-xs sm:text-[13px] flex items-center justify-center gap-2.5 shadow-sm shadow-amber-500/20 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
+                className="group w-full h-[58px] sm:h-[62px] px-5 rounded-2xl bg-[#F8B018] hover:bg-[#e5a010] border border-[#F59E0B] text-[#0B0F19] font-extrabold text-sm sm:text-[15px] flex items-center justify-center gap-3 shadow-sm shadow-amber-500/20 hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
-                <span className="w-7 h-7 rounded-lg bg-[#0B0F19]/10 text-[#0B0F19] flex items-center justify-center shrink-0">
-                  <ArrowLeftRight size={14} className="stroke-[2.4]" />
+                <span className="w-8 h-8 rounded-xl bg-[#0B0F19]/10 text-[#0B0F19] flex items-center justify-center shrink-0">
+                  <ArrowLeftRight size={16} className="stroke-[2.4]" />
                 </span>
                 <span>Book Return Trip</span>
               </Link>
             </div>
 
             {/* Row 2: Account & Booking Management Actions */}
-            <div className={`grid gap-3 ${!isCancelled ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
+            <div className={`grid gap-4 ${!isCancelled ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'}`}>
               <Link
                 href="/account"
-                className="group w-full h-[50px] px-3.5 rounded-2xl bg-white hover:bg-amber-50/60 border border-amber-200/90 hover:border-amber-400 text-slate-900 font-bold text-xs flex items-center justify-center gap-2.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
+                className="group w-full h-[54px] sm:h-[58px] px-4 rounded-2xl bg-white hover:bg-amber-50/60 border border-amber-200/90 hover:border-amber-400 text-slate-900 font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
                 <span className="w-7 h-7 rounded-lg bg-amber-100/80 text-[#B45309] flex items-center justify-center shrink-0">
-                  <Wallet size={14} className="stroke-[2.2]" />
+                  <Wallet size={15} className="stroke-[2.2]" />
                 </span>
                 <span>Go to Wallet</span>
               </Link>
 
               <Link
                 href="/bookings"
-                className="group w-full h-[50px] px-3.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/95 hover:border-slate-300 text-slate-900 font-bold text-xs flex items-center justify-center gap-2.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
+                className="group w-full h-[54px] sm:h-[58px] px-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/95 hover:border-slate-300 text-slate-900 font-bold text-xs sm:text-sm flex items-center justify-center gap-2.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
               >
                 <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
-                  <TicketIcon size={14} className="text-amber-600 stroke-[2.2]" />
+                  <TicketIcon size={15} className="text-amber-600 stroke-[2.2]" />
                 </span>
                 <span>View all bookings</span>
               </Link>
 
               {!isCancelled && (
-                <CancelBookingButton onClick={() => setCancelModal(true)} />
+                <CancelBookingButton
+                  onClick={() => setCancelModal(true)}
+                  className="!h-[54px] sm:!h-[58px] !text-xs sm:!text-sm"
+                />
               )}
 
               {/* Preserved headless QA reference hook */}
               <span className="track-button hidden" aria-hidden="true" />
             </div>
+
+            {/* Row 3: Back to Home Action */}
+            <div>
+              <Link
+                href="/"
+                className="group w-full h-[54px] sm:h-[58px] px-5 rounded-2xl bg-slate-900 hover:bg-black text-white font-bold text-sm sm:text-[15px] flex items-center justify-center gap-2.5 shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer whitespace-nowrap"
+              >
+                <span className="w-7 h-7 rounded-lg bg-[#F8B018]/15 text-[#F8B018] flex items-center justify-center shrink-0">
+                  <Home size={15} className="stroke-[2.2]" />
+                </span>
+                <span>Back to Home</span>
+              </Link>
+            </div>
           </div>
 
           {/* Right Column: Booking Summary, Trip Information & Important Notes */}
-          <div className="lg:col-span-4 space-y-4 mt-6 lg:mt-0 lg:sticky lg:top-24">
+          <div className="lg:col-span-4 space-y-5 mt-6 lg:mt-0 lg:sticky lg:top-24">
             {/* 1. Booking Summary Card */}
-            <div className="bg-white rounded-2xl border border-gray-200/90 p-5 shadow-xs space-y-3.5">
-              <div className="flex items-center gap-2.5 pb-2 border-b border-gray-100">
-                <span className="w-7 h-7 rounded-lg bg-amber-100 text-[#B45309] flex items-center justify-center shrink-0">
-                  <Receipt size={15} />
+            <div className="bg-white rounded-3xl border border-gray-200/90 p-6 sm:p-7 shadow-xs space-y-4">
+              <div className="flex items-center gap-3 pb-3 border-b border-gray-100">
+                <span className="w-8 h-8 rounded-xl bg-amber-100 text-[#B45309] flex items-center justify-center shrink-0">
+                  <Receipt size={16} />
                 </span>
-                <h2 className="text-sm sm:text-base font-black text-gray-950">Booking Summary</h2>
+                <h2 className="text-base sm:text-lg font-black text-gray-950">Booking Summary</h2>
               </div>
 
-              <div className="space-y-2 text-xs sm:text-sm">
+              <div className="space-y-3 text-sm sm:text-[15px]">
                 <div className="flex items-center justify-between text-gray-600">
                   <span>Base Fare (₹{perSeatRupees} × {paxCount})</span>
                   <strong className="font-mono font-bold text-gray-900">₹{totalRupees}</strong>
@@ -694,21 +710,21 @@ export default function TicketPage() {
                 </div>
               </div>
 
-              <div className="rounded-xl bg-amber-50/90 border border-amber-200/70 px-3.5 py-2.5 flex items-center justify-between">
-                <strong className="text-xs sm:text-sm font-black text-gray-950">Total Paid</strong>
-                <strong className="text-sm sm:text-base font-black font-mono text-gray-950">
+              <div className="rounded-2xl bg-amber-50/90 border border-amber-200/70 px-4 py-3.5 flex items-center justify-between">
+                <strong className="text-sm sm:text-base font-black text-gray-950">Total Paid</strong>
+                <strong className="text-base sm:text-xl font-black font-mono text-gray-950">
                   ₹{totalRupees}
                 </strong>
               </div>
 
               {isCancelled && (
-                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 flex items-start gap-2.5">
+                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 flex items-start gap-2.5">
                   <span className="w-6 h-6 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0 mt-0.5">
                     <XCircle size={13} />
                   </span>
-                  <div className="text-xs">
+                  <div className="text-xs sm:text-sm">
                     <strong className="block font-extrabold text-rose-800">Booking Cancelled</strong>
-                    <span className="text-[11px] text-rose-700 block mt-0.5">
+                    <span className="text-xs text-rose-700 block mt-0.5">
                       Refund split processed: 25% source + 75% Uday Wallet.
                     </span>
                   </div>
@@ -717,15 +733,15 @@ export default function TicketPage() {
             </div>
 
             {/* 2. Trip Information Card */}
-            <div className="bg-white rounded-2xl border border-gray-200/90 p-5 shadow-xs space-y-3.5">
-              <div className="flex items-center gap-2.5 pb-2 border-b border-gray-100">
-                <span className="w-7 h-7 rounded-lg bg-amber-100 text-[#B45309] flex items-center justify-center shrink-0">
-                  <BusFront size={15} />
+            <div className="bg-white rounded-3xl border border-gray-200/90 p-6 sm:p-7 shadow-xs space-y-4">
+              <div className="flex items-center gap-3 pb-3 border-b border-gray-100">
+                <span className="w-8 h-8 rounded-xl bg-amber-100 text-[#B45309] flex items-center justify-center shrink-0">
+                  <BusFront size={16} />
                 </span>
-                <h2 className="text-sm sm:text-base font-black text-gray-950">Trip Information</h2>
+                <h2 className="text-base sm:text-lg font-black text-gray-950">Trip Information</h2>
               </div>
 
-              <dl className="space-y-2.5 text-xs">
+              <dl className="space-y-3.5 text-sm sm:text-[15px]">
                 <div className="flex items-center justify-between gap-3">
                   <dt className="text-gray-500 font-medium">Route</dt>
                   <dd className="font-bold text-gray-950 text-right">{fromCity} → {toCity}</dd>
@@ -749,10 +765,10 @@ export default function TicketPage() {
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ticket.pickup?.name || '')}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="hover:text-[#D97706] inline-flex items-center gap-1"
+                      className="hover:text-[#D97706] inline-flex items-center gap-1.5"
                     >
                       <span>{ticket.pickup?.name}</span>
-                      <ExternalLink size={10} className="text-amber-600 shrink-0" />
+                      <ExternalLink size={12} className="text-amber-600 shrink-0" />
                     </a>
                   </dd>
                 </div>
@@ -763,10 +779,10 @@ export default function TicketPage() {
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ticket.drop?.name || '')}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="hover:text-[#D97706] inline-flex items-center gap-1"
+                      className="hover:text-[#D97706] inline-flex items-center gap-1.5"
                     >
                       <span>{ticket.drop?.name}</span>
-                      <ExternalLink size={10} className="text-amber-600 shrink-0" />
+                      <ExternalLink size={12} className="text-amber-600 shrink-0" />
                     </a>
                   </dd>
                 </div>

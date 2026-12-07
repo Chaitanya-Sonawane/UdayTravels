@@ -19,6 +19,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { BookingSummary } from '@/components/booking/BookingSummary'
+import { BookingProgress } from '@/components/booking/BookingProgress'
 import { formatDisplayTime, cleanPointName } from '@/components/booking/TripTimeline'
 import { useBookingStore } from '@/lib/booking-store'
 import { subscribeToAuth, fetchCurrentProfile, signOutUser } from '@/lib/auth/client-auth'
@@ -28,7 +29,10 @@ import { openCheckout } from '@/lib/razorpay-client'
 import { paymentReducer } from '@/lib/payment-machine'
 import type { Passenger as ComponentPassenger } from '@/components/booking/PassengerList'
 import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
+import { LoadingSplash } from '@/components/ui/LoadingSplash'
 import NavDrawer from '@/components/navigation/NavDrawer'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage, cityLabel, dateLabel } from '@/lib/i18n/user-language'
 import { todayIST } from '@/lib/time/ist'
 
 function computeTripDuration(dep?: string, arr?: string, fallback = '2h 45m'): string {
@@ -56,6 +60,7 @@ function computeTripDuration(dep?: string, arr?: string, fallback = '2h 45m'): s
 
 function BookingSummaryContent() {
   const router = useRouter()
+  const { lang, isMr } = useUserLanguage()
   const searchParams = useSearchParams()
   const {
     passengers,
@@ -287,6 +292,29 @@ function BookingSummaryContent() {
     setStatusMessage('⚠️ Hold session expired! Please re-select your seats.')
   }, [isProceeding, paymentState])
 
+  const isSandboxDevMode = process.env.NODE_ENV !== 'production'
+
+  const redirectToConfirmedTicket = useCallback((verifyPayload: any) => {
+    const destTicket = verifyPayload?.ticketNo || verifyPayload?.pnr
+    if (!destTicket || typeof destTicket !== 'string') {
+      throw new Error('Ticket confirmation succeeded, but no ticket number was returned.')
+    }
+    dispatch({ type: 'SUCCESS' })
+    useBookingStore.getState().clear()
+    if (typeof window !== 'undefined') {
+      try {
+        if (verifyPayload?.ticket) {
+          localStorage.setItem(`uday_ticket_${destTicket}`, JSON.stringify(verifyPayload.ticket))
+        }
+        const existingMyTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
+        const item = verifyPayload?.ticket || { ticketNo: destTicket }
+        const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
+        localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
+      } catch {}
+      window.location.assign(`/ticket/${encodeURIComponent(destTicket)}`)
+    }
+  }, [])
+
   const handleProceed = async () => {
     if (expired) {
       setStatusMessage('⚠️ Booking session expired. Please reselect your seats.')
@@ -348,21 +376,7 @@ function BookingSummaryContent() {
         if (!verifyRes.ok) {
           throw new Error(verifyData.error?.message || 'Failed to finalize booking')
         }
-        dispatch({ type: 'SUCCESS' })
-        const destTicket = verifyData.ticketNo || verifyData.pnr
-        useBookingStore.getState().clear()
-        if (typeof window !== 'undefined' && destTicket) {
-          try {
-            if (verifyData.ticket) {
-              localStorage.setItem(`uday_ticket_${destTicket}`, JSON.stringify(verifyData.ticket))
-            }
-            const existingMyTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
-            const item = verifyData.ticket || { ticketNo: destTicket }
-            const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
-            localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
-          } catch {}
-        }
-        window.location.href = `/ticket/${destTicket}`
+        redirectToConfirmedTicket(verifyData)
         return
       }
 
@@ -431,21 +445,7 @@ function BookingSummaryContent() {
             if (!verifyRes.ok) {
               throw new Error(verifyResult.error?.message || 'Payment verification failed')
             }
-            dispatch({ type: 'SUCCESS' })
-            const destTicket = verifyResult.ticketNo || verifyResult.pnr
-            useBookingStore.getState().clear()
-            if (typeof window !== 'undefined' && destTicket) {
-              try {
-                if (verifyResult.ticket) {
-                  localStorage.setItem(`uday_ticket_${destTicket}`, JSON.stringify(verifyResult.ticket))
-                }
-                const existingMyTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
-                const item = verifyResult.ticket || { ticketNo: destTicket }
-                const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
-                localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
-              } catch {}
-            }
-            window.location.href = `/ticket/${destTicket}`
+            redirectToConfirmedTicket(verifyResult)
           } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Verification failed'
             dispatch({ type: 'FAILED' })
@@ -527,21 +527,7 @@ function BookingSummaryContent() {
         throw new Error(verifyData.error?.message || 'Failed to finalize booking')
       }
 
-      dispatch({ type: 'SUCCESS' })
-      const destTicket = verifyData.ticketNo || verifyData.pnr
-      useBookingStore.getState().clear()
-      if (typeof window !== 'undefined' && destTicket) {
-        try {
-          if (verifyData.ticket) {
-            localStorage.setItem(`uday_ticket_${destTicket}`, JSON.stringify(verifyData.ticket))
-          }
-          const existingMyTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
-          const item = verifyData.ticket || { ticketNo: destTicket }
-          const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
-          localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
-        } catch {}
-      }
-      window.location.href = `/ticket/${destTicket}`
+      redirectToConfirmedTicket(verifyData)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Instant test payment failed'
       dispatch({ type: 'FAILED' })
@@ -567,24 +553,33 @@ function BookingSummaryContent() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-4">
-          <nav className="hidden items-center gap-6 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
-            <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">Book a seat</Link>
-            <Link href="/about" className="hover:text-[#D97706] transition-colors">About Us</Link>
-            <Link href="/policies" className="hover:text-[#D97706] transition-colors">Policies</Link>
-            <Link href="/contact" className="hover:text-[#D97706] transition-colors">Contact Us</Link>
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
+            <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
+              {isMr ? 'सीट बुक करा' : 'Book a seat'}
+            </Link>
+            <Link href="/about" className="hover:text-[#D97706] transition-colors">
+              {isMr ? 'आमची माहिती' : 'About Us'}
+            </Link>
+            <Link href="/policies" className="hover:text-[#D97706] transition-colors">
+              {isMr ? 'नियम' : 'Policies'}
+            </Link>
+            <Link href="/contact" className="hover:text-[#D97706] transition-colors">
+              {isMr ? 'संपर्क' : 'Contact Us'}
+            </Link>
             <Link
               href="/account"
               className="!flex items-center gap-2 px-3.5 py-1.5 rounded-none bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-sm cursor-pointer"
             >
               <UserRound size={14} className="stroke-[2.2]" />
-              <span>Account</span>
+              <span>{isMr ? 'खाते' : 'Account'}</span>
             </Link>
           </nav>
+          <LanguageToggle variant="light" compact />
           <button
             type="button"
             onClick={() => setSheet((prev) => !prev)}
-            aria-label={sheet ? 'Close menu' : 'Open menu'}
+            aria-label={sheet ? (isMr ? 'मेनू बंद करा' : 'Close menu') : (isMr ? 'मेनू उघडा' : 'Open menu')}
             className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
           >
             <Menu size={24} />
@@ -593,24 +588,25 @@ function BookingSummaryContent() {
       </header>
 
       {/* Booking Progress Bar */}
-      <nav className="booking-progress" aria-label="Booking progress">
-        {['Bus', 'Passengers', 'Seats', 'Review', 'Payment'].map((step, index) => (
-          <span key={step} className={index <= 3 ? 'active' : ''}>
-            <b>{index + 1}</b>
-            {step}
-          </span>
-        ))}
-      </nav>
+      <BookingProgress currentStep={3} />
 
       {/* Cityscape Hero Banner with CHOOSE YOUR JOURNEY matching Availability Page */}
-      <section className="seats-hero availability-hero relative" aria-label="Booking Summary Hero">
+      <section className="seats-hero availability-hero relative" aria-label={isMr ? 'तिकीट सारांश' : 'Booking Summary Hero'}>
         <div className="seats-hero-overlay availability-hero-overlay" />
         <div className="availability-hero-copy">
-          <h1>
-            CHOOSE YOUR
-            <br />
-            <span>JOURNEY.</span>
-          </h1>
+          {isMr ? (
+            <h1>
+              तुमचा प्रवास
+              <br />
+              <span>निवडा.</span>
+            </h1>
+          ) : (
+            <h1>
+              CHOOSE YOUR
+              <br />
+              <span>JOURNEY.</span>
+            </h1>
+          )}
           <span className="sr-only">BOOKING SUMMARY.</span>
         </div>
 
@@ -619,10 +615,10 @@ function BookingSummaryContent() {
           className="absolute right-4 sm:right-6 top-6 sm:top-8 z-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-gray-950 bg-[#F8B018] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full shadow-[0_2px_12px_rgba(0,0,0,0.45)] border border-yellow-300 shrink-0 font-jakarta"
           role="timer"
           aria-live="polite"
-          aria-label={`Hold expires in ${formattedHoldTime}`}
+          aria-label={isMr ? `वेळ बाकी ${formattedHoldTime}` : `Hold expires in ${formattedHoldTime}`}
         >
           <Clock size={14} className="text-gray-950 stroke-[2.5]" />
-          <span>Hold expires in {formattedHoldTime}</span>
+          <span>{isMr ? `सीट राखून ठेवण्याची वेळ: ${formattedHoldTime}` : `Hold expires in ${formattedHoldTime}`}</span>
         </div>
       </section>
 
@@ -632,10 +628,11 @@ function BookingSummaryContent() {
         <div className="flex items-center justify-between mb-4 px-3.5 py-2 bg-white/95 backdrop-blur-xs rounded-xl border border-gray-200/90 shadow-2xs text-xs font-bold text-slate-800">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#F8B018]" />
-            <span className="tracking-wide uppercase font-mono">BOOKING SUMMARY</span>
+            <span className="tracking-wide uppercase font-mono">{isMr ? 'तिकीट तपशील तपासा' : 'BOOKING SUMMARY'}</span>
           </div>
           <span className="text-slate-600 font-medium">
-            {journey?.from || 'Ahilyanagar'} → {journey?.to || 'Pune'} · {tripDate} · {journey?.busName || 'Express Coach'}
+            {cityLabel(journey?.from || 'Ahilyanagar', lang)} → {cityLabel(journey?.to || 'Pune', lang)} ·{' '}
+            {isMr ? dateLabel(effectiveDate, 'mr') : tripDate} · {journey?.busName || (isMr ? 'उदय एक्सप्रेस' : 'Express Coach')}
           </span>
         </div>
         {/* Status Notice Banner (if triggered) */}
@@ -647,9 +644,27 @@ function BookingSummaryContent() {
               onDismiss={() => setStatusMessage(null)}
               variant={paymentState === 'failed' ? 'error' : 'warning'}
             />
-            {(statusMessage.toLowerCase().includes('declined') ||
-              statusMessage.toLowerCase().includes('failed') ||
-              paymentState === 'failed') && (
+            {(statusMessage.toLowerCase().includes('another user') ||
+              statusMessage.toLowerCase().includes('not found') ||
+              statusMessage.toLowerCase().includes('expired')) && (
+              <div className="mt-2.5 p-3 bg-amber-50 border border-amber-300 rounded-xl flex items-center justify-between gap-3">
+                <p className="text-xs text-amber-950 font-semibold">
+                  Your seat hold session changed or expired. Reselect seats to start a fresh checkout hold.
+                </p>
+                <Link
+                  href="/seats"
+                  className="px-3.5 py-2 bg-[#F8B018] hover:bg-[#E5A010] text-[#0B0F19] font-bold text-xs rounded-lg shrink-0 whitespace-nowrap"
+                >
+                  Reselect Seats
+                </Link>
+              </div>
+            )}
+            {isSandboxDevMode &&
+              (statusMessage.toLowerCase().includes('declined') ||
+                statusMessage.toLowerCase().includes('failed') ||
+                paymentState === 'failed') &&
+              !statusMessage.toLowerCase().includes('another user') &&
+              !statusMessage.toLowerCase().includes('not found') && (
               <div className="mt-2.5 p-3.5 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-400 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
                 <div className="text-xs text-amber-950 font-medium">
                   <span className="font-extrabold text-amber-900 block text-sm">Testing in Razorpay Sandbox?</span>
@@ -684,14 +699,14 @@ function BookingSummaryContent() {
           isProceeding={isProceeding}
           onExpire={handleExpire}
           onProceed={handleProceed}
-          onInstantTestPay={handleInstantTestPay}
+          onInstantTestPay={isSandboxDevMode ? handleInstantTestPay : undefined}
         >
           {/* Payment Methods Selection matching User Mockup */}
           <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-3 font-jakarta">
             <div className="flex items-center justify-between pb-1">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
                 <CreditCard size={15} className="text-amber-600" />
-                <span>CHOOSE PAYMENT METHOD</span>
+                <span>{isMr ? 'पेमेंट पद्धत निवडा' : 'CHOOSE PAYMENT METHOD'}</span>
               </h4>
             </div>
 
@@ -716,14 +731,14 @@ function BookingSummaryContent() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-bold text-slate-900 block leading-tight">
-                        Razorpay Secure
+                        {isMr ? 'सुरक्षित ऑनलाईन पेमेंट (Razorpay)' : 'Razorpay Secure'}
                       </span>
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300/80">
-                        Test Mode
+                        {isMr ? 'टेस्ट मोड' : 'Test Mode'}
                       </span>
                     </div>
                     <span className="text-xs text-slate-500 font-medium block mt-0.5">
-                      UPI / Cards / NetBanking
+                      {isMr ? 'UPI / कार्ड / नेटबँकिंग' : 'UPI / Cards / NetBanking'}
                     </span>
                   </div>
                 </div>
@@ -758,10 +773,12 @@ function BookingSummaryContent() {
                   />
                   <div>
                     <span className="text-sm font-bold text-slate-700 block leading-tight">
-                      Uday Travels Wallet
+                      {isMr ? 'उदय ट्रॅव्हल्स वॉलेट' : 'Uday Travels Wallet'}
                     </span>
                     <span className="text-xs text-slate-400 font-medium block mt-0.5">
-                      Balance: ₹{walletBalanceRupees.toFixed(2)} · Low balance
+                      {isMr
+                        ? `शिल्लक: ₹${walletBalanceRupees.toFixed(2)}`
+                        : `Balance: ₹${walletBalanceRupees.toFixed(2)} · Low balance`}
                     </span>
                   </div>
                 </div>
@@ -769,9 +786,9 @@ function BookingSummaryContent() {
                 <span className="text-[10px] font-bold text-slate-400 tracking-wider uppercase bg-slate-100 px-2 py-0.5 rounded">
                   {walletAvailablePaise > 0
                     ? isFullWalletCoverage
-                      ? '100% Wallet'
+                      ? (isMr ? '१००% वॉलेट' : '100% Wallet')
                       : `-₹${walletDeductionRupees}`
-                    : 'UNAVAILABLE'}
+                    : (isMr ? 'उपलब्ध नाही' : 'UNAVAILABLE')}
                 </span>
               </div>
             </div>
@@ -780,15 +797,15 @@ function BookingSummaryContent() {
 
         {/* Support & Help Link */}
         <div className="mt-6 text-center text-xs text-gray-500 pb-6">
-          <p className="font-semibold text-gray-700">Need help with your booking?</p>
+          <p className="font-semibold text-gray-700">{isMr ? 'तिकीट बुकिंगमध्ये मदत हवी का?' : 'Need help with your booking?'}</p>
           <p className="mt-1 flex items-center justify-center gap-1.5 flex-wrap">
-            <span>Call 24/7 Helpline:</span>
+            <span>{isMr ? '२४ तास हेल्पलाईनवर कॉल करा:' : 'Call 24/7 Helpline:'}</span>
             <a href="tel:+919890066580" className="font-bold text-amber-700 hover:underline">
               +91 98900 66580
             </a>
             <span>·</span>
             <Link href="/help" className="font-bold text-amber-700 hover:underline">
-              Help Center
+              {isMr ? 'मदत केंद्र' : 'Help Center'}
             </Link>
           </p>
         </div>
@@ -802,14 +819,14 @@ function BookingSummaryContent() {
               <CheckCircle2 size={36} className="text-emerald-600" />
             </div>
             <h3 className="text-lg font-black text-slate-900 tracking-tight">
-              Payment Confirmed!
+              {isMr ? 'पेमेंट यशस्वी झाले!' : 'Payment Confirmed!'}
             </h3>
             <p className="text-xs text-slate-600 font-medium mt-1 mb-4">
-              Your booking is confirmed. Opening your digital boarding pass...
+              {isMr ? 'तुमचे तिकीट बुक झाले आहे. तिकीट उघडत आहे...' : 'Your booking is confirmed. Opening your digital boarding pass...'}
             </p>
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
               <div className="w-3.5 h-3.5 border-2 border-amber-600 border-t-transparent rounded-full animate-spin" />
-              <span>Redirecting to ticket...</span>
+              <span>{isMr ? 'तिकिटाकडे जात आहे...' : 'Redirecting to ticket...'}</span>
             </div>
           </div>
         </div>
@@ -831,13 +848,7 @@ function BookingSummaryContent() {
 
 export default function BookingSummaryPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-[#FDFBF7] flex items-center justify-center p-4">
-          <div className="w-8 h-8 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
-        </div>
-      }
-    >
+    <Suspense fallback={<LoadingSplash message="Loading your booking summary..." />}>
       <BookingSummaryContent />
     </Suspense>
   )

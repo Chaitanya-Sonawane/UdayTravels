@@ -32,10 +32,13 @@ import {
   ChevronDown,
   Ticket,
   Copy,
+  MapPin,
+  Bus,
 } from 'lucide-react'
 import { RouteId, ROUTES } from '@/lib/config/routes'
 import { todayIST } from '@/lib/time/ist'
 import { CancellationAuditRecord } from '@/app/api/admin/cancellations/route'
+import { ThemedDatePickerModal } from '@/components/ui/ThemedDatePickerModal'
 
 // Tilted ticket empty state illustration matching the user's mockup
 function EmptyCancellationsIllustration() {
@@ -156,13 +159,29 @@ function formatDisplayDateTime(isoString: string): string {
   }
 }
 
-export function TicketCancellationsLedger() {
-  const [selectedDate, setSelectedDate] = useState<string>('ALL') // 'ALL' | todayIST() | 'THIS_MONTH'
-  const [selectedRoute, setSelectedRoute] = useState<string>('ALL')
+export function TicketCancellationsLedger({
+  initialDate,
+  initialRoute,
+}: {
+  initialDate?: string
+  initialRoute?: string
+} = {}) {
+  const [selectedDate, setSelectedDate] = useState<string>(initialDate || 'ALL') // 'ALL' | YYYY-MM-DD | 'THIS_MONTH'
+  const [selectedRoute, setSelectedRoute] = useState<string>(initialRoute || 'ALL')
   const [originFilter, setOriginFilter] = useState<'ALL' | 'WEBAPP' | 'MANUAL'>('ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PROCESSED' | 'PENDING'>('ALL')
   const [activeSubTab, setActiveSubTab] = useState<'cancellations' | 'refunds'>('cancellations')
   const [searchQuery, setSearchQuery] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [expandedTicket, setExpandedTicket] = useState<string | null>(null)
+  const [calendarOpen, setCalendarOpen] = useState(false)
+
+  useEffect(() => {
+    if (initialDate) setSelectedDate(initialDate)
+  }, [initialDate])
+  useEffect(() => {
+    if (initialRoute) setSelectedRoute(initialRoute)
+  }, [initialRoute])
 
   // Data state
   const [loading, setLoading] = useState(false)
@@ -220,7 +239,7 @@ export function TicketCancellationsLedger() {
     fetchCancellations()
   }, [fetchCancellations])
 
-  // Filter cancellations locally for "THIS_MONTH" and search query
+  // Filter cancellations locally for "THIS_MONTH", status, and search query
   const filteredCancellations = useMemo(() => {
     return cancellations.filter((c) => {
       // Month filter
@@ -231,6 +250,9 @@ export function TicketCancellationsLedger() {
         if (!matchesMonth) return false
       }
 
+      if (statusFilter === 'PROCESSED' && c.refundStatus !== 'PROCESSED') return false
+      if (statusFilter === 'PENDING' && c.refundStatus !== 'PENDING') return false
+
       // Search query
       if (!searchQuery.trim()) return true
       const q = searchQuery.toLowerCase().trim()
@@ -240,25 +262,45 @@ export function TicketCancellationsLedger() {
         c.ticketNo.toLowerCase().includes(q) ||
         c.seatNo.toLowerCase().includes(q) ||
         c.cancellationReason.toLowerCase().includes(q) ||
-        c.routeName.toLowerCase().includes(q)
+        c.routeName.toLowerCase().includes(q) ||
+        (c.pickupStop || '').toLowerCase().includes(q) ||
+        (c.dropStop || '').toLowerCase().includes(q)
       )
     })
-  }, [cancellations, selectedDate, searchQuery])
+  }, [cancellations, selectedDate, statusFilter, searchQuery])
 
   // Derived refunds list
   const refundsList = useMemo(() => {
     return filteredCancellations.filter((c) => c.netRefundAmount > 0)
   }, [filteredCancellations])
 
-  // KPI computations matching screenshot
+  // Detailed KPI & Route Breakdown computations
   const computedTotalCancelled = filteredCancellations.length
+  const computedSeatsCancelled = filteredCancellations.reduce(
+    (acc, c) => acc + (c.seatCount || 1),
+    0
+  )
   const computedRefunded = filteredCancellations.reduce((acc, c) => acc + c.netRefundAmount, 0)
+  const computedFeesRetained = filteredCancellations.reduce(
+    (acc, c) => acc + (c.cancellationFee || 0),
+    0
+  )
   const computedPendingRefund = filteredCancellations
     .filter((c) => c.refundStatus === 'PENDING')
     .reduce((acc, c) => acc + c.netRefundAmount, 0)
   const computedCompletedRefund = filteredCancellations
     .filter((c) => c.refundStatus === 'PROCESSED' || !c.refundStatus)
     .reduce((acc, c) => acc + c.netRefundAmount, 0)
+  const computedWalletRefund = filteredCancellations.reduce(
+    (acc, c) => acc + (c.walletRefundAmount || 0),
+    0
+  )
+  const computedRazorpayRefund = filteredCancellations.reduce(
+    (acc, c) => acc + (c.sourceRefundAmount || 0),
+    0
+  )
+  const computedAhmCancellations = filteredCancellations.filter((c) => c.routeId === 'AHM_PUN')
+  const computedPunCancellations = filteredCancellations.filter((c) => c.routeId === 'PUN_AHM')
 
   // Copy helper
   const handleCopy = (text: string) => {
@@ -451,6 +493,21 @@ export function TicketCancellationsLedger() {
               >
                 This Month
               </button>
+              <button
+                type="button"
+                onClick={() => setCalendarOpen(true)}
+                className={`px-2.5 py-1.5 rounded-full text-xs flex items-center gap-1 transition-all cursor-pointer ${
+                  selectedDate !== 'ALL' && selectedDate !== todayIST() && selectedDate !== 'THIS_MONTH'
+                    ? 'bg-[#0B0F19] text-[#F8B018] font-bold shadow-xs'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+                title="Pick specific travel date"
+              >
+                <Calendar size={12} />
+                {selectedDate !== 'ALL' && selectedDate !== todayIST() && selectedDate !== 'THIS_MONTH' && (
+                  <span>{selectedDate}</span>
+                )}
+              </button>
             </div>
 
             {/* Route Dropdown Pill matching Screenshot */}
@@ -547,6 +604,54 @@ export function TicketCancellationsLedger() {
           </div>
         </div>
 
+        {/* Detailed Route & Refund Channel Breakdown Bar */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
+          <div className="p-3.5 rounded-2xl bg-amber-50/60 border border-amber-200/80 flex items-center justify-between gap-2">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-900 block">
+                Ahilyanagar → Pune
+              </span>
+              <span className="text-xs font-bold text-gray-900">
+                {computedAhmCancellations.length} Tickets · {computedAhmCancellations.reduce((s, c) => s + (c.seatCount || 1), 0)} Seats
+              </span>
+            </div>
+            <span className="text-sm font-mono font-black text-amber-950">
+              ₹{computedAhmCancellations.reduce((s, c) => s + c.netRefundAmount, 0).toLocaleString('en-IN')}
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200/80 flex items-center justify-between gap-2">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-blue-900 block">
+                Pune → Ahilyanagar
+              </span>
+              <span className="text-xs font-bold text-gray-900">
+                {computedPunCancellations.length} Tickets · {computedPunCancellations.reduce((s, c) => s + (c.seatCount || 1), 0)} Seats
+              </span>
+            </div>
+            <span className="text-sm font-mono font-black text-blue-950">
+              ₹{computedPunCancellations.reduce((s, c) => s + c.netRefundAmount, 0).toLocaleString('en-IN')}
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+            <div className="space-y-0.5">
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 block">
+                Channel Split · {computedSeatsCancelled} Seats Cancelled
+              </span>
+              <span className="text-gray-800 font-semibold block">
+                Wallet ₹{computedWalletRefund.toLocaleString('en-IN')} · Razorpay ₹{computedRazorpayRefund.toLocaleString('en-IN')}
+              </span>
+            </div>
+            <div className="text-right">
+              <span className="text-[10px] text-gray-500 block font-bold">Fees Kept</span>
+              <span className="font-mono font-black text-gray-900">
+                ₹{computedFeesRetained.toLocaleString('en-IN')}
+              </span>
+            </div>
+          </div>
+        </div>
+
         {/* 3. Segmented Tabs matching Screenshot + Operational Controls */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-6">
           {/* Left Tabs matching Screenshot */}
@@ -616,6 +721,18 @@ export function TicketCancellationsLedger() {
                 Manual Desk
               </button>
             </div>
+
+            {/* Status Filter */}
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as any)}
+              className="px-2.5 py-1.5 text-xs rounded-xl border border-gray-200 bg-gray-50 font-bold text-gray-800"
+              aria-label="Filter refund status"
+            >
+              <option value="ALL">All Status</option>
+              <option value="PROCESSED">Refunded</option>
+              <option value="PENDING">Pending</option>
+            </select>
 
             {/* Quick Search */}
             <div className="relative">
@@ -698,124 +815,296 @@ export function TicketCancellationsLedger() {
                       const isManual = c.cancellationOrigin === 'MANUAL_ADMIN_OVERRIDE'
                       const rawSeats = c.seatNo || 'A1'
                       const seatsDisplay = rawSeats.startsWith('Seat') ? rawSeats : `Seats ${rawSeats}`
+                      const isExpanded = expandedTicket === `${c.ticketNo}_${idx}`
 
                       return (
-                        <tr
-                          key={`${c.ticketNo}_${idx}`}
-                          className="hover:bg-gray-50/60 transition-colors"
-                        >
-                          {/* Sr */}
-                          <td className="py-4.5 px-4 font-bold text-gray-900 text-sm align-middle">
-                            {idx + 1}
-                          </td>
+                        <React.Fragment key={`${c.ticketNo}_${idx}`}>
+                          <tr className="hover:bg-gray-50/70 transition-colors">
+                            {/* Sr */}
+                            <td className="py-4 px-4 font-bold text-gray-900 text-sm align-middle">
+                              {idx + 1}
+                            </td>
 
-                          {/* Ticket No with Copy */}
-                          <td className="py-4.5 px-4 align-middle">
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-sm text-gray-900 tracking-tight">
-                                {c.ticketNo}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleCopy(c.ticketNo)}
-                                className="text-gray-400 hover:text-gray-700 p-1 rounded-md transition-colors"
-                                title="Copy Ticket No"
-                              >
-                                {copiedId === c.ticketNo ? (
-                                  <Check size={14} className="text-emerald-600" />
-                                ) : (
-                                  <Copy size={14} />
+                            {/* Ticket No with Copy & Travel Info */}
+                            <td className="py-4 px-4 align-middle">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-bold text-sm text-gray-900 tracking-tight font-mono">
+                                  {c.ticketNo}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopy(c.ticketNo)}
+                                  className="text-gray-400 hover:text-gray-700 p-1 rounded-md transition-colors cursor-pointer"
+                                  title="Copy Ticket No"
+                                >
+                                  {copiedId === c.ticketNo ? (
+                                    <Check size={14} className="text-emerald-600" />
+                                  ) : (
+                                    <Copy size={14} />
+                                  )}
+                                </button>
+                              </div>
+                              <div className="text-[11px] text-gray-500 mt-0.5 font-mono">
+                                {c.travelDate} · {c.departureTime} · {c.busNumber || 'MH 16'}
+                              </div>
+                              {c.isPartialCancellation && (
+                                <span className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                                  Partial Seat Cancel
+                                </span>
+                              )}
+                            </td>
+
+                            {/* Booking & Route Details */}
+                            <td className="py-4 px-4 align-middle">
+                              <div className="font-bold text-sm text-gray-900">
+                                {c.passengerName}
+                                {c.passengerMobile ? (
+                                  <span className="ml-2 text-xs font-mono font-semibold text-gray-500">
+                                    {c.passengerMobile}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="text-xs text-gray-600 font-semibold mt-0.5">
+                                {seatsDisplay} &bull; {c.routeName}
+                              </div>
+                              {(c.pickupStop || c.dropStop) && (
+                                <div className="text-[11px] text-gray-400 mt-0.5">
+                                  {c.pickupStop} → {c.dropStop}
+                                </div>
+                              )}
+                            </td>
+
+                            {/* Origin & Reason */}
+                            <td className="py-4 px-4 align-middle">
+                              {isManual ? (
+                                <div>
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF9C3] text-gray-900 border border-[#FDE047] text-xs font-semibold shadow-2xs">
+                                    <ShieldAlert size={12} className="text-amber-800" />
+                                    <span>Manual Desk</span>
+                                  </span>
+                                  <span className="text-[11px] text-gray-500 block mt-1 max-w-[190px] truncate" title={c.cancellationReason}>
+                                    {c.cancellationReason}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div>
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] text-xs font-semibold shadow-2xs">
+                                    <Globe size={12} className="text-blue-700" />
+                                    <span>Web Self-Service</span>
+                                  </span>
+                                  <span className="text-[11px] text-gray-500 block mt-1 max-w-[190px] truncate" title={c.cancellationReason}>
+                                    {c.cancellationReason}
+                                  </span>
+                                </div>
+                              )}
+                            </td>
+
+                            {/* Amount & Refund Split */}
+                            <td className="py-4 px-4 align-middle">
+                              <div className="font-extrabold text-base text-gray-900">
+                                ₹{c.netRefundAmount.toLocaleString('en-IN')}
+                              </div>
+                              <div className="text-[11px] text-gray-500 font-normal mt-0.5">
+                                Fare: ₹{c.farePaid} · Fee: ₹{c.cancellationFee}
+                              </div>
+                            </td>
+
+                            {/* Refund Destination */}
+                            <td className="py-4 px-4 align-middle">
+                              <div className="flex flex-col gap-1 items-start">
+                                {c.walletRefundAmount > 0 && (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[11px] font-semibold">
+                                    <Wallet size={11} className="text-emerald-700" />
+                                    <span>Wallet ₹{c.walletRefundAmount}</span>
+                                  </span>
                                 )}
-                              </button>
-                            </div>
-                          </td>
-
-                          {/* Booking Details */}
-                          <td className="py-4.5 px-4 align-middle">
-                            <div className="font-bold text-sm text-gray-900">
-                              {c.passengerName}
-                            </div>
-                            <div className="text-xs text-gray-500 font-medium mt-0.5">
-                              {seatsDisplay} &bull; {c.routeName}
-                            </div>
-                          </td>
-
-                          {/* Origin Badge */}
-                          <td className="py-4.5 px-4 align-middle">
-                            {isManual ? (
-                              <div>
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF9C3] text-gray-900 border border-[#FDE047] text-xs font-semibold shadow-2xs">
-                                  <ShieldAlert size={12} className="text-amber-800" />
-                                  <span>Manual Desk Override</span>
-                                </span>
-                                <span className="text-[11px] text-gray-400 font-normal block mt-1">
-                                  Desk Admin Cancel
-                                </span>
+                                {c.sourceRefundAmount > 0 && (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FAF5FF] border border-[#D8B4FE] text-[#7E22CE] text-[11px] font-semibold">
+                                    <Zap size={11} className="text-purple-600" />
+                                    <span>Razorpay ₹{c.sourceRefundAmount}</span>
+                                  </span>
+                                )}
+                                {c.counterCashAmount > 0 && (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FEF9C3] border border-[#FDE047] text-gray-900 text-[11px] font-semibold">
+                                    <Banknote size={11} className="text-gray-700" />
+                                    <span>Cash ₹{c.counterCashAmount}</span>
+                                  </span>
+                                )}
+                                {!c.walletRefundAmount && !c.sourceRefundAmount && !c.counterCashAmount && (
+                                  <span className="text-xs text-gray-500 font-semibold">
+                                    {c.refundDestination}
+                                  </span>
+                                )}
                               </div>
-                            ) : (
-                              <div>
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE] text-xs font-semibold shadow-2xs">
-                                  <Globe size={12} className="text-blue-700" />
-                                  <span>Web App Self-Service</span>
-                                </span>
-                                <span className="text-[11px] text-gray-400 font-normal block mt-1">
-                                  Online Customer Cancel
-                                </span>
+                            </td>
+
+                            {/* Date & Time */}
+                            <td className="py-4 px-4 align-middle">
+                              <div className="text-xs sm:text-sm font-medium text-gray-800">
+                                {formatDisplayDateTime(c.cancelledAt)}
                               </div>
-                            )}
-                          </td>
+                              {c.relativeTime && (
+                                <div className="flex items-center gap-1 text-xs text-gray-400 mt-0.5 font-normal">
+                                  <Clock size={12} className="text-gray-400" />
+                                  <span>{c.relativeTime}</span>
+                                </div>
+                              )}
+                            </td>
 
-                          {/* Amount & Refund */}
-                          <td className="py-4.5 px-4 align-middle">
-                            <div className="font-extrabold text-base text-gray-900">
-                              ₹{c.netRefundAmount.toLocaleString('en-IN')}
-                            </div>
-                            <div className="text-[11px] text-gray-400 font-normal mt-0.5">
-                              Fare: ₹{c.farePaid} • Fee: ₹{c.cancellationFee}
-                            </div>
-                          </td>
+                            {/* Status & Expand Details */}
+                            <td className="py-4 px-4 align-middle">
+                              <div className="flex items-center gap-2">
+                                {c.refundStatus === 'PENDING' ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-xs font-semibold">
+                                    <Clock size={12} />
+                                    <span>Pending</span>
+                                  </span>
+                                ) : c.refundStatus === 'FAILED' ? (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-300 text-rose-700 text-xs font-semibold">
+                                    <AlertTriangle size={12} />
+                                    <span>Failed</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ECFDF5] border border-[#6EE7B7] text-[#059669] text-xs font-semibold">
+                                    <CheckCircle2 size={12} className="text-[#10B981]" />
+                                    <span>Refunded</span>
+                                  </span>
+                                )}
 
-                          {/* Refund Destination */}
-                          <td className="py-4.5 px-4 align-middle">
-                            {c.refundDestination === 'Razorpay Source Refund' ? (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF5FF] border border-[#D8B4FE] text-[#7E22CE] text-xs font-semibold">
-                                <Zap size={12} className="text-purple-600" />
-                                <span>Razorpay Refund</span>
-                              </span>
-                            ) : c.refundDestination === 'Counter Cash Return' ? (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FEF9C3] border border-[#FDE047] text-gray-900 text-xs font-semibold">
-                                <Wallet size={12} className="text-gray-700" />
-                                <span>Counter Cash</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-xs font-semibold">
-                                <Wallet size={12} className="text-emerald-700" />
-                                <span>User Wallet</span>
-                              </span>
-                            )}
-                          </td>
-
-                          {/* Date & Time */}
-                          <td className="py-4.5 px-4 align-middle">
-                            <div className="text-xs sm:text-sm font-medium text-gray-800">
-                              {formatDisplayDateTime(c.cancelledAt)}
-                            </div>
-                            {c.relativeTime && (
-                              <div className="flex items-center gap-1 text-xs text-gray-400 mt-0.5 font-normal">
-                                <Clock size={12} className="text-gray-400" />
-                                <span>{c.relativeTime}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setExpandedTicket(isExpanded ? null : `${c.ticketNo}_${idx}`)
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold cursor-pointer transition-colors"
+                                >
+                                  {isExpanded ? 'Hide' : 'Details'}
+                                </button>
                               </div>
-                            )}
-                          </td>
+                            </td>
+                          </tr>
 
-                          {/* Status */}
-                          <td className="py-4.5 px-4 align-middle">
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] border border-[#6EE7B7] text-[#059669] text-xs font-semibold">
-                              <CheckCircle2 size={13} className="text-[#10B981]" />
-                              <span>Refunded</span>
-                            </span>
-                          </td>
-                        </tr>
+                          {/* Expanded Detailed Audit Panel */}
+                          {isExpanded && (
+                            <tr className="bg-slate-50/90">
+                              <td colSpan={8} className="px-5 py-4 border-t border-gray-200/80">
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                                  {/* Column 1: Cancelled Passengers */}
+                                  <div className="bg-white p-3.5 rounded-xl border border-gray-200 space-y-2">
+                                    <div className="text-[11px] font-black uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
+                                      <Users size={13} className="text-[#D97706]" />
+                                      <span>Cancelled Passengers ({c.seatCount})</span>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                      {(c.passengersDetail || []).map((pd, pIdx) => (
+                                        <div
+                                          key={`${pd.seat}_${pIdx}`}
+                                          className="flex items-center justify-between py-1 border-b border-gray-100 last:border-0"
+                                        >
+                                          <span className="font-bold text-gray-900">
+                                            {pd.name}{' '}
+                                            <span className="text-gray-500 font-normal">
+                                              ({pd.gender === 'female' ? 'F' : 'M'}, {pd.age || '—'}y)
+                                            </span>
+                                          </span>
+                                          <span className="font-mono font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200">
+                                            Seat {pd.seat}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                    {c.passengerMobile && (
+                                      <div className="pt-1 text-gray-600 font-mono">
+                                        Contact: <strong className="text-gray-900">{c.passengerMobile}</strong>
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Column 2: Route & Bus Journey Details */}
+                                  <div className="bg-white p-3.5 rounded-xl border border-gray-200 space-y-2">
+                                    <div className="text-[11px] font-black uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
+                                      <Bus size={13} className="text-blue-600" />
+                                      <span>Route &amp; Journey Info</span>
+                                    </div>
+                                    <div className="space-y-1 text-gray-700">
+                                      <div>
+                                        <span className="text-gray-500">Route:</span>{' '}
+                                        <strong className="text-gray-900">{c.routeName}</strong>
+                                      </div>
+                                      <div>
+                                        <span className="text-gray-500">Stops:</span>{' '}
+                                        <strong className="text-gray-900">
+                                          {c.pickupStop} → {c.dropStop}
+                                        </strong>
+                                      </div>
+                                      <div>
+                                        <span className="text-gray-500">Departure:</span>{' '}
+                                        <strong className="text-gray-900 font-mono">
+                                          {c.travelDate} · {c.departureTime} · {c.busNumber}
+                                        </strong>
+                                      </div>
+                                      <div>
+                                        <span className="text-gray-500">Reason:</span>{' '}
+                                        <strong className="text-gray-900">{c.cancellationReason}</strong>
+                                      </div>
+                                      <div>
+                                        <span className="text-gray-500">Inventory:</span>{' '}
+                                        <strong className="text-emerald-700">
+                                          {c.inventoryReleased ? 'Seats released back to bus' : 'Pending'}
+                                        </strong>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Column 3: Financial & Gateway Trace */}
+                                  <div className="bg-white p-3.5 rounded-xl border border-gray-200 space-y-2">
+                                    <div className="text-[11px] font-black uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
+                                      <Receipt size={13} className="text-emerald-600" />
+                                      <span>Financial &amp; Gateway Trace</span>
+                                    </div>
+                                    <div className="space-y-1 text-gray-700">
+                                      <div>
+                                        Original Paid: <strong className="font-mono text-gray-900">₹{c.farePaid}</strong> · Fee:{' '}
+                                        <strong className="font-mono text-gray-900">₹{c.cancellationFee}</strong> · Net Refund:{' '}
+                                        <strong className="font-mono text-emerald-700">₹{c.netRefundAmount}</strong>
+                                      </div>
+                                      <div>
+                                        Payment Mode: <strong>{c.paymentMethod}</strong> · Booked:{' '}
+                                        <span>{c.bookedAtFormatted || '—'}</span>
+                                      </div>
+                                      {c.bookingId && (
+                                        <div className="font-mono text-[11px] text-gray-500 truncate">
+                                          Booking ID: {c.bookingId}
+                                        </div>
+                                      )}
+                                      {c.razorpayPaymentId && (
+                                        <div className="font-mono text-[11px] text-gray-500 truncate">
+                                          Razorpay Pay ID: {c.razorpayPaymentId}
+                                        </div>
+                                      )}
+                                      {c.razorpayRefundId && (
+                                        <div className="font-mono text-[11px] text-purple-700 truncate">
+                                          Razorpay Refund ID: {c.razorpayRefundId}
+                                        </div>
+                                      )}
+                                      <div className="pt-1">
+                                        <a
+                                          href={`/ticket/${encodeURIComponent(c.ticketNo)}`}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          className="inline-flex items-center gap-1 text-blue-700 font-bold hover:underline"
+                                        >
+                                          <span>Open Full Ticket View</span>
+                                          <ExternalLink size={11} />
+                                        </a>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       )
                     })}
                   </tbody>
@@ -1017,6 +1306,17 @@ export function TicketCancellationsLedger() {
           </div>
         </div>
       )}
+
+      <ThemedDatePickerModal
+        isOpen={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        selectedDate={selectedDate === 'ALL' || selectedDate === 'THIS_MONTH' ? todayIST() : selectedDate}
+        onSelectDate={(d) => {
+          setSelectedDate(d)
+          setCalendarOpen(false)
+        }}
+        title="Filter Cancellations by Travel Date"
+      />
     </div>
   )
 }

@@ -229,7 +229,7 @@ describe('Seed Live Google Cloud Firebase with 20 Real Accounts', () => {
     console.table(summary)
     } catch (err: any) {
       if (err.message?.includes('PERMISSION_DENIED') || err.message?.includes('Cloud Firestore API') || err.code === 7) {
-        console.warn('\n[Notice: Cloud Firestore API is disabled in project united18-a884d. Dev mock database is active.]\n')
+        console.warn(`\n[Notice: Cloud Firestore API is disabled in project ${serviceAccount.project_id}. Dev mock database is active.]\n`)
         return
       }
       throw err

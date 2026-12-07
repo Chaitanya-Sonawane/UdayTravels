@@ -15,9 +15,14 @@ import {
   evaluateDriverAccessWindow,
 } from '@/lib/driver/driver-token'
 import { POST as generateDriverLinkHandler } from '@/app/api/admin/driver-link/route'
-import { GET as driverManifestGetHandler } from '@/app/api/driver/manifest/route'
+import {
+  GET as driverManifestGetHandler,
+  PATCH as driverManifestPatchHandler,
+} from '@/app/api/driver/manifest/route'
+import { GET as routePassengersGetHandler } from '@/app/api/admin/route-passengers/route'
+import { POST as manualBookingHandler } from '@/app/api/admin/manual-booking/route'
+import { SeatsRepository } from '@/lib/data/seats.repo'
 import DriverPortalRestrictedPage from '@/app/driver/page'
-import AdminPage from '@/app/admin/page'
 
 describe('Admin-Only Driver Webapp Link & 1-Hour Unlock Window', () => {
   it('signs and verifies admin driver tokens and rejects tampered tokens', () => {
@@ -112,13 +117,16 @@ describe('Admin-Only Driver Webapp Link & 1-Hour Unlock Window', () => {
     expect(Array.isArray(previewJson.manifest.passengers)).toBe(true)
   })
 
-  it('keeps Driver Portal hidden from public nav drawers and exposed inside Admin Panel', () => {
+  it('keeps Driver Portal hidden from public nav drawers while preserving admin backend driver-link API', () => {
     const restrictedHtml = renderToString(<DriverPortalRestrictedPage />)
     expect(restrictedHtml).toContain('Admin Dispatch Link Required')
     expect(restrictedHtml).toContain('1 hour before departure')
 
-    const adminHtml = renderToString(<AdminPage />)
-    expect(adminHtml).toContain('Driver Webapp Link')
+    const driverLinkApi = fs.readFileSync(
+      path.join(process.cwd(), 'app/api/admin/driver-link/route.ts'),
+      'utf-8'
+    )
+    expect(driverLinkApi).toContain('withApiGateway')
 
     const navDrawerSrc = fs.readFileSync(
       path.join(process.cwd(), 'components/navigation/NavDrawer.tsx'),
@@ -127,5 +135,125 @@ describe('Admin-Only Driver Webapp Link & 1-Hour Unlock Window', () => {
     const homeSrc = fs.readFileSync(path.join(process.cwd(), 'app/page.tsx'), 'utf-8')
     expect(navDrawerSrc).not.toContain('/driver')
     expect(homeSrc).not.toContain('/driver')
+  })
+
+  it('syncs grouped passengers, boarded state, and driver/admin cancel (Coming vs Not Coming) in real time', async () => {
+    const travelDate = '2026-12-28'
+    const tripId = 'AHM_PUN_0630'
+
+    // 1. Book a group of 2 co-passengers together on one ticket
+    const bookRes = await manualBookingHandler(
+      new Request('http://localhost:3000/api/admin/manual-booking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          routeId: 'AHM_PUN',
+          travelDate,
+          tripId,
+          busNumber: 'MH 16 DP 4951',
+          isFamily: true,
+          pickup: { name: 'Office', pickupTime: '06:30' },
+          drop: { name: 'Wakadewadi' },
+          passengers: [
+            { seat: 'A1', name: 'Suresh Kale', age: 34, gender: 'male' },
+            { seat: 'A2', name: 'Sunita Kale', age: 30, gender: 'female' },
+          ],
+          contactMobile: '9890011122',
+          paymentMethod: 'CASH',
+          farePerSeat: 200,
+        }),
+      })
+    )
+    expect(bookRes.status).toBe(200)
+    const bookJson = await bookRes.json()
+    const ticketNo = bookJson.ticketNo
+
+    // 2. Generate admin preview token for Driver portal
+    const linkRes = await generateDriverLinkHandler(
+      new Request('http://localhost:3000/api/admin/driver-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tripId,
+          routeId: 'AHM_PUN',
+          date: travelDate,
+          departureTime: '06:30',
+          busNumber: 'MH 16 DP 4951',
+        }),
+      })
+    )
+    const linkJson = await linkRes.json()
+    const driverToken = linkJson.previewToken
+
+    // 3. Driver marks seat A1 Boarded and cancels seat A2 (Not Coming)
+    const boardRes = await driverManifestPatchHandler(
+      new Request('http://localhost:3000/api/driver/manifest', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: driverToken,
+          action: 'BOARDING',
+          seatNo: 'A1',
+          ticketNo,
+          boarded: true,
+        }),
+      })
+    )
+    expect(boardRes.status).toBe(200)
+
+    const cancelRes = await driverManifestPatchHandler(
+      new Request('http://localhost:3000/api/driver/manifest', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: driverToken,
+          action: 'CANCEL_PASSENGER',
+          seatNo: 'A2',
+          ticketNo,
+        }),
+      })
+    )
+    expect(cancelRes.status).toBe(200)
+
+    // 4. Both Driver manifest AND Admin route-passengers reflect A1 (COMING + boarded, Group) and A2 (NOT_COMING)
+    const driverGet = await driverManifestGetHandler(
+      new Request(`http://localhost:3000/api/driver/manifest?token=${driverToken}`)
+    )
+    const driverJson = await driverGet.json()
+    expect(driverJson.manifest.totalBooked).toBe(1)
+    expect(driverJson.manifest.boardedCount).toBe(1)
+    expect(driverJson.manifest.cancelledCount).toBe(1)
+    const dA1 = driverJson.manifest.passengers.find((p: any) => p.seatNo === 'A1')
+    const dA2 = driverJson.manifest.passengers.find((p: any) => p.seatNo === 'A2')
+    expect(dA1.srNo).toBe(1)
+    expect(dA1.isGroupBooking).toBe(true)
+    expect(dA1.boarded).toBe(true)
+    expect(dA1.status).toBe('COMING')
+    expect(dA2.status).toBe('NOT_COMING')
+
+    const adminGet = await routePassengersGetHandler(
+      new Request(`http://localhost:3000/api/admin/route-passengers?route=AHM_PUN&date=${travelDate}`)
+    )
+    const adminJson = await adminGet.json()
+    const aA1 = adminJson.passengers.find((p: any) => p.seatNo === 'A1')
+    const aA2 = adminJson.passengers.find((p: any) => p.seatNo === 'A2')
+    expect(aA1.isGroupBooking).toBe(true)
+    expect(aA1.boarded).toBe(true)
+    expect(aA1.status).toBe('COMING')
+    expect(aA2.status).toBe('NOT_COMING')
+
+    // 5. Verify seat A2 is released back to AVAILABLE
+    const busSeats = await SeatsRepository.getBusSeats(tripId, travelDate)
+    expect(busSeats.seats['A2']?.state).toBe('AVAILABLE')
+
+    // 6. Verify Driver Panel TSX source contains upside Pickup Point counts & 1-tap Boarded / Not Boarded controls
+    const driverPageSrc = fs.readFileSync(
+      path.join(process.cwd(), 'app/driver/[token]/page.tsx'),
+      'utf-8'
+    )
+    expect(driverPageSrc).toContain('Pickup Points · Passenger Count')
+    expect(driverPageSrc).toContain('Boarded')
+    expect(driverPageSrc).toContain('Not Boarded')
+    expect(driverPageSrc).toContain('tel:')
   })
 })

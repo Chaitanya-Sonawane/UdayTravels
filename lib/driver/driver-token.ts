@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { RouteId } from '@/lib/config/routes'
 import { departureInstant, toISTIsoString } from '@/lib/time/ist'
 import { formatTime12h } from '@/lib/time/cancellation-format'
+import { resolveServerSecret } from '@/lib/server/env'
 
 export interface DriverDispatchPayload {
   tripId: string
@@ -34,7 +35,11 @@ const DRIVER_UNLOCK_LEAD_MS = 60 * 60 * 1000 // 1 hour before trip departure
 const DRIVER_LINK_POST_TRIP_MS = 12 * 60 * 60 * 1000 // stays valid for 12h after departure
 
 function getSigningKey(): string {
-  const secret = process.env.ADMIN_SECRET_KEY || 'uday_admin_secret_2026'
+  const secret = resolveServerSecret({
+    envVars: ['DRIVER_SECRET', 'ADMIN_SECRET_KEY'],
+    devFallback: 'uday_admin_secret_2026',
+    purpose: 'Driver dispatch token signing',
+  })
   return createHmac('sha256', secret).update('uday-driver-dispatch-v1').digest('hex')
 }
 

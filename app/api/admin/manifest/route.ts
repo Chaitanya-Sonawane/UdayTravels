@@ -1,6 +1,7 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { withApiGateway } from '@/lib/server/gateway'
 import {
   buildTripManifest,
   updateTripBoarding,
@@ -9,32 +10,39 @@ import {
 
 export type { ManifestPassenger }
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url)
-  const tripId = searchParams.get('tripId')
-  const date = searchParams.get('date') || new Date().toISOString().slice(0, 10)
+export const GET = withApiGateway(
+  {
+    name: 'admin.manifest.get',
+    auth: 'ADMIN',
+    rateLimit: { bucket: 'admin_manifest_get', max: 60, windowMs: 60_000, keyBy: 'ip+actor' },
+  },
+  async ({ req }) => {
+    const { searchParams } = new URL(req.url)
+    const tripId = searchParams.get('tripId')
+    const date = searchParams.get('date') || new Date().toISOString().slice(0, 10)
 
-  if (!tripId) {
-    return NextResponse.json(
-      { error: { code: 'INVALID_INPUT', message: 'tripId is required' } },
-      { status: 400 }
-    )
-  }
+    if (!tripId) {
+      return NextResponse.json(
+        { error: { code: 'INVALID_INPUT', message: 'tripId is required' } },
+        { status: 400 }
+      )
+    }
 
-  try {
-    const manifest = await buildTripManifest(tripId, date)
-    return NextResponse.json({
-      success: true,
-      ...manifest,
-    })
-  } catch (err: any) {
-    console.error('[Manifest API] Error:', err)
-    return NextResponse.json(
-      { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to fetch manifest' } },
-      { status: 500 }
-    )
+    try {
+      const manifest = await buildTripManifest(tripId, date)
+      return NextResponse.json({
+        success: true,
+        ...manifest,
+      })
+    } catch (err: any) {
+      console.error('[Manifest API] Error:', err)
+      return NextResponse.json(
+        { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to fetch manifest' } },
+        { status: 500 }
+      )
+    }
   }
-}
+)
 
 const UpdateBoardingSchema = z.object({
   tripId: z.string().min(1),
@@ -45,54 +53,40 @@ const UpdateBoardingSchema = z.object({
   boarded: z.boolean(),
 })
 
-export async function PATCH(req: Request) {
-  let body: unknown
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json(
-      { error: { code: 'INVALID_INPUT', message: 'Malformed JSON payload' } },
-      { status: 400 }
-    )
+export const PATCH = withApiGateway(
+  {
+    name: 'admin.manifest.patch',
+    auth: 'ADMIN',
+    rateLimit: { bucket: 'admin_manifest_patch', max: 60, windowMs: 60_000, keyBy: 'ip+actor' },
+    bodySchema: UpdateBoardingSchema,
+    auditAction: 'ADMIN_MANIFEST_BOARDING_UPDATE',
+  },
+  async ({ ctx }) => {
+    const { tripId, date, travelDate, seatNo, ticketNo, boarded } = ctx.body
+    const resolvedDate = date || travelDate || new Date().toISOString().slice(0, 10)
+
+    try {
+      const result = await updateTripBoarding({
+        tripId,
+        date: resolvedDate,
+        seatNo,
+        ticketNo,
+        boarded,
+      })
+
+      return NextResponse.json({
+        success: true,
+        ...result,
+        message: boarded
+          ? `Passenger on Seat ${seatNo} marked as Boarded.`
+          : `Passenger on Seat ${seatNo} reverted to Pending.`,
+      })
+    } catch (err: any) {
+      console.error('[Update Boarding API] Error:', err)
+      return NextResponse.json(
+        { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to update boarding status' } },
+        { status: 500 }
+      )
+    }
   }
-
-  const parseResult = UpdateBoardingSchema.safeParse(body)
-  if (!parseResult.success) {
-    return NextResponse.json(
-      {
-        error: {
-          code: 'INVALID_INPUT',
-          message: parseResult.error.issues.map((i) => i.message).join(', '),
-        },
-      },
-      { status: 400 }
-    )
-  }
-
-  const { tripId, date, travelDate, seatNo, ticketNo, boarded } = parseResult.data
-  const resolvedDate = date || travelDate || new Date().toISOString().slice(0, 10)
-
-  try {
-    const result = await updateTripBoarding({
-      tripId,
-      date: resolvedDate,
-      seatNo,
-      ticketNo,
-      boarded,
-    })
-
-    return NextResponse.json({
-      success: true,
-      ...result,
-      message: boarded
-        ? `Passenger on Seat ${seatNo} marked as Boarded.`
-        : `Passenger on Seat ${seatNo} reverted to Pending.`,
-    })
-  } catch (err: any) {
-    console.error('[Update Boarding API] Error:', err)
-    return NextResponse.json(
-      { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to update boarding status' } },
-      { status: 500 }
-    )
-  }
-}
+)

@@ -23,8 +23,7 @@ export class BusesRepository {
         return DEFAULT_BUSES
       }
       return snap.docs.map((doc) => doc.data() as BusDocument)
-    } catch (err) {
-      console.warn('[BusesRepository] getBuses failed or timed out, falling back to defaults:', err)
+    } catch {
       return DEFAULT_BUSES
     }
   }
@@ -48,8 +47,7 @@ export class BusesRepository {
         return null
       }
       return doc.data() as BusDocument
-    } catch (err) {
-      console.warn('[BusesRepository] getBusById failed or timed out, falling back to defaults:', err)
+    } catch {
       return DEFAULT_BUSES.find((b) => b.id === busId || b.busNumber === busId) || null
     }
   }
@@ -74,8 +72,8 @@ export class BusesRepository {
         if (!doc.exists) {
           await this.saveBus(bus)
         }
-      } catch (err) {
-        console.warn(`[BusesRepository] could not seed bus ${bus.id}:`, err)
+      } catch {
+        // Offline fallback handled cleanly by getBuses/getBusById
       }
     }
   }

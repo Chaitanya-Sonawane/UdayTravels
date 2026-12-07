@@ -2,6 +2,7 @@
 
 import React from 'react'
 import Link from 'next/link'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export interface EmptyBookingsStateProps {
   title?: string
@@ -17,13 +18,17 @@ export interface EmptyBookingsStateProps {
  * has no previous, upcoming, completed, or cancelled trips.
  */
 export function EmptyBookingsState({
-  title = 'You have no upcoming trips.',
-  subtitle = 'Plan your next journey today!',
+  title,
+  subtitle,
   ctaHref = '/availability',
-  ctaLabel = 'Book now',
+  ctaLabel,
   extraAction,
   className = '',
 }: EmptyBookingsStateProps) {
+  const { isMr } = useUserLanguage()
+  const displayTitle = title ?? (isMr ? 'तुमचे कोणतेही पुढील प्रवास नाहीत.' : 'You have no upcoming trips.')
+  const displaySubtitle = subtitle ?? (isMr ? 'आजच तुमचे नवीन तिकीट बुक करा!' : 'Plan your next journey today!')
+  const displayCta = ctaLabel ?? (isMr ? 'तिकीट बुक करा' : 'Book now')
   return (
     <div
       className={`bg-white rounded-3xl border border-amber-100/90 p-9 sm:p-14 text-center space-y-4 shadow-xs ${className}`}
@@ -58,8 +63,8 @@ export function EmptyBookingsState({
       </svg>
 
       <div className="space-y-1.5">
-        <h3 className="text-lg sm:text-xl font-extrabold text-gray-950 m-0">{title}</h3>
-        <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto m-0">{subtitle}</p>
+        <h3 className="text-lg sm:text-xl font-extrabold text-gray-950 m-0">{displayTitle}</h3>
+        <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto m-0">{displaySubtitle}</p>
       </div>
 
       <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
@@ -68,7 +73,7 @@ export function EmptyBookingsState({
           href={ctaHref}
           className="inline-flex items-center justify-center px-8 h-11 rounded-full bg-[#F8B018] hover:bg-[#e5a212] text-gray-950 font-extrabold text-sm shadow-xs transition-all"
         >
-          {ctaLabel}
+          {displayCta}
         </Link>
       </div>
     </div>

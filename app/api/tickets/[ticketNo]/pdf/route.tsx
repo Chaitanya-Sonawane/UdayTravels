@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
-import { Document, Page, Text, View, StyleSheet, Image, renderToBuffer } from '@react-pdf/renderer'
+import { withApiGateway } from '@/lib/server/gateway'
+import { canAccessTicket } from '@/lib/server/ticket-access'
+import { isProductionRuntime } from '@/lib/server/env'
+import { Document, Page, Text, View, StyleSheet, Image, Svg, Circle, Path, renderToBuffer } from '@react-pdf/renderer'
 import QRCode from 'qrcode'
 import { TicketsRepository } from '@/lib/data/tickets.repo'
 import { getTicket } from '@/lib/mock-tickets'
@@ -8,372 +11,364 @@ import type { Ticket as MockTicket } from '@/lib/mock-tickets'
 
 const styles = StyleSheet.create({
   page: {
-    paddingTop: 28,
-    paddingBottom: 28,
+    paddingTop: 22,
+    paddingBottom: 22,
     paddingHorizontal: 32,
     fontFamily: 'Helvetica',
     fontSize: 9,
     color: '#111827',
+    backgroundColor: '#EFEFEF',
+    alignItems: 'center',
+  },
+  ticketCard: {
+    width: 390,
     backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  logoBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    backgroundColor: '#B87000',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  logoText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontFamily: 'Helvetica-Bold',
-  },
-  brandTitle: {
-    fontSize: 12,
-    fontFamily: 'Helvetica-Bold',
-    color: '#111827',
-    letterSpacing: 1.5,
-  },
-  brandSubtitle: {
-    fontSize: 7,
-    fontFamily: 'Helvetica-Bold',
-    color: '#6B7280',
-    letterSpacing: 1.2,
-    marginTop: 3,
-  },
-  headerRight: {
-    alignItems: 'flex-end',
-  },
-  statusBadge: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  statusBadgeCancelled: {
-    backgroundColor: '#FEF2F2',
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  statusText: {
-    fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#059669',
-    letterSpacing: 1.2,
-  },
-  statusTextCancelled: {
-    fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#DC2626',
-    letterSpacing: 1.2,
-  },
-  ticketNumberLabel: {
-    fontSize: 6.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#6B7280',
-    letterSpacing: 1.2,
-    marginTop: 5,
-    textAlign: 'right',
-  },
-  ticketNumberValue: {
-    fontSize: 15,
-    fontFamily: 'Helvetica-Bold',
-    color: '#B87000',
-    letterSpacing: 1.5,
-    marginTop: 1,
-    textAlign: 'right',
-  },
-  heroCard: {
-    backgroundColor: '#11151F',
-    borderRadius: 10,
-    paddingTop: 16,
-    paddingBottom: 14,
-    paddingHorizontal: 18,
-    marginTop: 14,
-  },
-  heroTag: {
-    fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#F8B018',
-    letterSpacing: 1.5,
-  },
-  routeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 6,
-  },
-  routeCity: {
-    fontSize: 20,
-    fontFamily: 'Helvetica-Bold',
-    color: '#FFFFFF',
-  },
-  routeArrow: {
-    fontSize: 20,
-    fontFamily: 'Helvetica-Bold',
-    color: '#F8B018',
-  },
-  heroTripInfo: {
-    fontSize: 8.5,
-    color: '#9CA3AF',
-    marginTop: 4,
-  },
-  heroDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#232B3E',
-    marginVertical: 12,
-  },
-  heroBottomRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  heroMetaGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  heroMetaLabel: {
-    fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#6B7280',
-    letterSpacing: 1,
-  },
-  heroMetaValue: {
-    fontSize: 8.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#FFFFFF',
-  },
-  heroMetaBookedValue: {
-    fontSize: 8.5,
-    color: '#D1D5DB',
-  },
-  card: {
     borderWidth: 1,
     borderColor: '#E5E7EB',
-    borderRadius: 8,
-    padding: 12,
-    paddingHorizontal: 16,
-    marginTop: 12,
-    backgroundColor: '#FFFFFF',
   },
-  cardTitle: {
-    fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#4B5563',
-    letterSpacing: 1.2,
-  },
-  planGrid: {
+  topBar: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 10,
+    alignItems: 'center',
   },
-  planColLeft: {
-    alignItems: 'flex-start',
-  },
-  planColRight: {
-    alignItems: 'flex-end',
-  },
-  planPointLabel: {
-    fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#B87000',
-    letterSpacing: 1,
-  },
-  planPointName: {
+  brandTitle: {
     fontSize: 11,
     fontFamily: 'Helvetica-Bold',
     color: '#111827',
-    marginTop: 3,
+    letterSpacing: 0.8,
   },
-  planPointTime: {
-    fontSize: 14,
-    fontFamily: 'Helvetica-Bold',
-    color: '#111827',
-    marginTop: 3,
-  },
-  planPointSubtext: {
-    fontSize: 7.5,
-    color: '#6B7280',
-    marginTop: 3,
-  },
-  tableHeader: {
+  statusRow: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 8,
-    paddingBottom: 6,
+    justifyContent: 'space-between',
+  },
+  statusRowLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statusDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: '#111827',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  statusDotCancelled: {
+    borderColor: '#DC2626',
+  },
+  statusCheck: {
+    fontSize: 7.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#111827',
+  },
+  statusCheckCancelled: {
+    fontSize: 7.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#DC2626',
+  },
+  statusTitle: {
+    fontSize: 13.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#111827',
+  },
+  statusTitleCancelled: {
+    fontSize: 13.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#DC2626',
+  },
+  cancelledPill: {
+    backgroundColor: '#FEE2E2',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+  },
+  cancelledPillText: {
+    fontSize: 7,
+    fontFamily: 'Helvetica-Bold',
+    color: '#B91C1C',
+  },
+  pnrBanner: {
+    backgroundColor: '#F8B018',
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+  },
+  pnrBannerCancelled: {
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+  },
+  pnrLabel: {
+    fontSize: 7.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#FFFBEB',
+    letterSpacing: 1.1,
+  },
+  pnrValue: {
+    fontSize: 19,
+    fontFamily: 'Helvetica-Bold',
+    color: '#FFFFFF',
+    letterSpacing: 1,
+    marginTop: 3,
+  },
+  routeSection: {
+    paddingHorizontal: 20,
+    paddingVertical: 15,
+    backgroundColor: '#FFFFFF',
+  },
+  routeHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  routeTitle: {
+    fontSize: 15.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#0F172A',
+  },
+  busTypePill: {
+    borderWidth: 1,
+    borderColor: '#9CA3AF',
+    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  busTypePillText: {
+    fontSize: 8,
+    fontFamily: 'Helvetica-Bold',
+    color: '#374151',
+  },
+  tripMeta: {
+    fontSize: 8.5,
+    color: '#6B7280',
+    marginTop: 5,
+  },
+  busBox: {
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignSelf: 'flex-start',
+  },
+  busBoxValue: {
+    fontSize: 9.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#111827',
+    letterSpacing: 0.6,
+  },
+  busBoxLabel: {
+    fontSize: 6.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#6B7280',
+    letterSpacing: 0.8,
+    marginTop: 2,
+  },
+  pointsBand: {
+    backgroundColor: '#F3F4F6',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    borderBottomColor: '#E5E7EB',
+    flexDirection: 'row',
   },
-  tableHeaderColSeat: {
-    width: '18%',
+  pointColLeft: {
+    width: '50%',
+    paddingHorizontal: 20,
+    paddingVertical: 13,
+    borderRightWidth: 1,
+    borderRightColor: '#E5E7EB',
   },
-  tableHeaderColPassenger: {
-    width: '46%',
+  pointColRight: {
+    width: '50%',
+    paddingHorizontal: 20,
+    paddingVertical: 13,
   },
-  tableHeaderColAge: {
-    width: '18%',
-    textAlign: 'right',
+  pointLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  tableHeaderColGender: {
-    width: '18%',
-    textAlign: 'right',
+  dotGreen: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#16A34A',
+    marginRight: 5,
   },
-  tableHeaderText: {
+  dotAmber: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#F59E0B',
+    marginRight: 5,
+  },
+  pointLabelText: {
     fontSize: 7.5,
     fontFamily: 'Helvetica-Bold',
     color: '#6B7280',
     letterSpacing: 0.8,
   },
-  passengerRow: {
+  pointName: {
+    fontSize: 10.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#111827',
+    marginTop: 4,
+  },
+  pointTime: {
+    fontSize: 18,
+    fontFamily: 'Helvetica-Bold',
+    color: '#0F172A',
+    marginTop: 3,
+  },
+  reportPill: {
+    marginTop: 7,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    alignSelf: 'flex-start',
+  },
+  reportPillText: {
+    fontSize: 7.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#78350F',
+  },
+  passengersSection: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  passengersHeading: {
+    fontSize: 8,
+    fontFamily: 'Helvetica-Bold',
+    color: '#374151',
+    letterSpacing: 0.8,
+    marginBottom: 8,
+  },
+  passengerCard: {
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 7,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
+    justifyContent: 'space-between',
   },
-  seatBadge: {
-    backgroundColor: '#FFFBEB',
-    borderWidth: 1.5,
-    borderColor: '#F59E0B',
-    borderRadius: 6,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    alignSelf: 'flex-start',
-    minWidth: 44,
+  passengerLeft: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    maxWidth: '75%',
   },
-  seatBadgeText: {
-    fontSize: 16,
+  seatBox: {
+    width: 34,
+    borderWidth: 1,
+    borderColor: '#9CA3AF',
+    borderRadius: 6,
+    paddingVertical: 3,
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  seatBoxLabel: {
+    fontSize: 6,
     fontFamily: 'Helvetica-Bold',
-    color: '#92400E',
+    color: '#6B7280',
   },
-  passengerName: {
+  seatBoxValue: {
+    fontSize: 10,
+    fontFamily: 'Helvetica-Bold',
+    color: '#111827',
+    marginTop: 1,
+  },
+  passengerNameText: {
     fontSize: 10,
     fontFamily: 'Helvetica-Bold',
     color: '#111827',
   },
-  passengerSubtitle: {
-    fontSize: 7.5,
+  passengerAgeText: {
+    fontSize: 8.5,
     color: '#6B7280',
-    marginTop: 2,
   },
-  passengerAge: {
-    fontSize: 9.5,
+  genderPill: {
+    backgroundColor: '#F3F4F6',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  genderPillText: {
+    fontSize: 8,
+    fontFamily: 'Helvetica-Bold',
     color: '#374151',
-    textAlign: 'right',
   },
-  passengerGender: {
-    fontSize: 9.5,
-    color: '#374151',
-    textAlign: 'right',
-    textTransform: 'capitalize',
-  },
-  fareItemRow: {
+  fareSection: {
+    marginHorizontal: 20,
+    borderTopWidth: 1,
+    borderTopStyle: 'dashed',
+    borderTopColor: '#D1D5DB',
+    paddingVertical: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
   },
-  fareItemLabel: {
-    fontSize: 8.5,
+  fareLeft: {
+    fontSize: 9.5,
     color: '#4B5563',
   },
-  fareItemValue: {
-    fontSize: 9,
-    fontFamily: 'Helvetica-Bold',
-    color: '#111827',
-  },
-  fareTotalRow: {
+  fareRight: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
   },
-  fareTotalLabel: {
-    fontSize: 10.5,
+  fareTotal: {
+    fontSize: 15,
     fontFamily: 'Helvetica-Bold',
-    color: '#111827',
+    color: '#0F172A',
+    marginRight: 7,
   },
-  fareTotalValue: {
-    fontSize: 16,
-    fontFamily: 'Helvetica-Bold',
-    color: '#B87000',
-  },
-  bottomSplit: {
-    flexDirection: 'row',
-    marginTop: 12,
-    alignItems: 'stretch',
-  },
-  qrCard: {
-    width: 105,
+  paidPill: {
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 8,
-    padding: 8,
+    borderColor: '#9CA3AF',
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+  },
+  paidPillText: {
+    fontSize: 7.5,
+    fontFamily: 'Helvetica-Bold',
+    color: '#374151',
+  },
+  qrSection: {
+    paddingTop: 6,
+    paddingBottom: 18,
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
   },
   qrImage: {
-    width: 85,
-    height: 85,
+    width: 96,
+    height: 96,
   },
   qrLabel: {
-    fontSize: 6.5,
+    fontSize: 8,
     fontFamily: 'Helvetica-Bold',
-    color: '#6B7280',
+    color: '#374151',
     letterSpacing: 1,
     marginTop: 6,
-    textAlign: 'center',
-  },
-  policyCard: {
-    flex: 1,
-    marginLeft: 10,
-    backgroundColor: '#FEF9C3',
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-    borderRadius: 8,
-    padding: 10,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-  },
-  policyTitle: {
-    fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
-    color: '#92400E',
-    letterSpacing: 1,
-    marginBottom: 4,
-  },
-  policyBody: {
-    fontSize: 7.5,
-    lineHeight: 1.35,
-    color: '#78350F',
   },
   footer: {
+    width: 390,
+    marginTop: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  footerLeft: {
-    flexDirection: 'row',
     alignItems: 'center',
   },
   footerText: {
@@ -387,26 +382,28 @@ const styles = StyleSheet.create({
   },
 })
 
-function formatTime(timeStr?: string): string {
-  if (!timeStr) return ''
-  const trimmed = timeStr.trim()
-  if (/am|pm/i.test(trimmed)) return trimmed.toUpperCase()
-  const [hStr, mStr] = trimmed.split(':')
-  const h = parseInt(hStr || '0', 10)
-  const m = parseInt(mStr || '0', 10)
-  const period = h >= 12 ? 'PM' : 'AM'
-  const displayH = h % 12 === 0 ? 12 : h % 12
-  return `${String(displayH).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`
+function addMinutesHhMm(timeStr: string, minutesToAdd: number): string {
+  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i)
+  if (!match) return timeStr
+  let h = parseInt(match[1] || '0', 10)
+  const m = parseInt(match[2] || '0', 10)
+  const mer = match[3]?.toUpperCase()
+  if (mer === 'PM' && h < 12) h += 12
+  if (mer === 'AM' && h === 12) h = 0
+  const total = (((h * 60 + m + minutesToAdd) % (24 * 60)) + 24 * 60) % (24 * 60)
+  const nh = Math.floor(total / 60)
+  const nm = total % 60
+  return `${String(nh).padStart(2, '0')}:${String(nm).padStart(2, '0')}`
 }
 
 function formatTravelDate(dateStr?: string): string {
   if (!dateStr) return ''
   try {
     const d = new Date(`${dateStr.slice(0, 10)}T00:00:00`)
-    return d.toLocaleDateString('en-GB', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
+    return d.toLocaleDateString('en-IN', {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
       year: 'numeric',
     })
   } catch {
@@ -414,22 +411,12 @@ function formatTravelDate(dateStr?: string): string {
   }
 }
 
-function formatBookedAt(dateStr?: string): string {
-  if (!dateStr) return ''
-  try {
-    const d = new Date(dateStr)
-    const day = d.getDate()
-    const month = d.toLocaleDateString('en-GB', { month: 'short' })
-    const year = d.getFullYear()
-    let hours = d.getHours()
-    const minutes = String(d.getMinutes()).padStart(2, '0')
-    const ampm = hours >= 12 ? 'pm' : 'am'
-    hours = hours % 12 || 12
-    const hoursStr = String(hours).padStart(2, '0')
-    return `${day} ${month} ${year}, ${hoursStr}:${minutes} ${ampm}`
-  } catch {
-    return dateStr
-  }
+function formatGenderBadge(gender?: string): string {
+  const g = String(gender || '').trim().toLowerCase()
+  if (g === 'female' || g === 'f') return 'F Female'
+  if (g === 'male' || g === 'm') return 'M Male'
+  if (!g) return 'Passenger'
+  return `${g.charAt(0).toUpperCase()} ${g.charAt(0).toUpperCase()}${g.slice(1)}`
 }
 
 interface NormalizedTicket {
@@ -454,7 +441,6 @@ interface NormalizedTicket {
     seats: number
     total: number
   }
-  bookedAt: string
   qrToken: string
 }
 
@@ -479,17 +465,17 @@ function normalizeTicketData(ticketDoc: TicketDoc | MockTicket | any): Normalize
       from: ticketDoc.route?.from || 'Ahilyanagar',
       to: ticketDoc.route?.to || 'Pune',
     },
-    travelDate: ticketDoc.travelDate || '2026-03-22',
-    busName: ticketDoc.busName && !ticketDoc.busName.includes('Uday Express') ? ticketDoc.busName : 'Uday Bus',
+    travelDate: ticketDoc.travelDate || '2026-11-25',
+    busName: ticketDoc.busName || 'Uday Express',
     busNumber: ticketDoc.busNumber || 'MH 16 DP 4951',
-    seatLayout: ticketDoc.seatLayout || '3+2 Seater',
+    seatLayout: ticketDoc.busType || ticketDoc.seatLayout || '3+2 Seater',
     pickup: {
-      name: ticketDoc.pickup?.name || 'Nepti Naka Chowk',
-      time: ticketDoc.pickup?.time || '06:50',
+      name: ticketDoc.pickup?.name || 'Ekvira Chowk',
+      time: ticketDoc.pickup?.time || '06:30',
     },
     drop: {
-      name: ticketDoc.drop?.name || 'Wakadewadi',
-      time: ticketDoc.drop?.time || '09:15',
+      name: ticketDoc.drop?.name || 'Four Points',
+      time: ticketDoc.drop?.time || '09:30',
     },
     passengers:
       ticketDoc.passengers && ticketDoc.passengers.length > 0
@@ -514,207 +500,236 @@ function normalizeTicketData(ticketDoc: TicketDoc | MockTicket | any): Normalize
       seats: ticketDoc.fare?.seats || ticketDoc.passengers?.length || 1,
       total: totalRupees,
     },
-    bookedAt: ticketDoc.bookedAt || ticketDoc.payment?.paidAt || '2026-03-21T15:42:00',
     qrToken: ticketDoc.qrToken || ticketDoc.ticketNo,
   }
 }
 
-export async function GET(
-  _: Request,
-  context: { params: Promise<{ ticketNo: string }> }
-) {
-  const { ticketNo } = await context.params
-  if (!ticketNo) {
-    return NextResponse.json({ error: 'Ticket number is required' }, { status: 400 })
-  }
+export const GET = withApiGateway<unknown, unknown, { ticketNo: string }>(
+  {
+    name: 'tickets.pdf',
+    auth: 'PUBLIC_SCOPED',
+    rateLimit: { bucket: 'tickets_pdf', max: 20, windowMs: 5 * 60_000, keyBy: 'ip' },
+  },
+  async ({ req, ctx }) => {
+    const { ticketNo } = ctx.params
+    if (!ticketNo) {
+      return NextResponse.json({ error: 'Ticket number is required' }, { status: 400 })
+    }
 
-  let rawTicket: any = null
-  try {
-    rawTicket = await TicketsRepository.getTicket(ticketNo)
-  } catch (err) {
-    console.warn(`[Ticket PDF] TicketsRepository lookup failed for ${ticketNo}:`, err)
-  }
+    let rawTicket: any = null
+    let isMockFixture = false
+    try {
+      rawTicket = await TicketsRepository.getTicket(ticketNo)
+    } catch (err) {
+      console.warn(`[Ticket PDF] TicketsRepository lookup failed for ${ticketNo}:`, err)
+    }
 
-  if (!rawTicket) {
-    rawTicket = getTicket(ticketNo)
-  }
+    if (!rawTicket && !isProductionRuntime()) {
+      const mock = getTicket(ticketNo)
+      if (mock) {
+        rawTicket = mock
+        isMockFixture = true
+      }
+    }
 
-  if (!rawTicket) {
-    return NextResponse.json({ error: 'Ticket not found' }, { status: 404 })
-  }
+    if (!rawTicket) {
+      return NextResponse.json({ error: 'Ticket not found' }, { status: 404 })
+    }
 
-  const ticket = normalizeTicketData(rawTicket)
+    const access = await canAccessTicket(req, rawTicket, { allowDevMockFixture: isMockFixture })
+    if (!access.allowed) {
+      return NextResponse.json(
+        { error: 'Unauthorized: sign in or verify booking mobile/token to download PDF' },
+        { status: 403 }
+      )
+    }
 
-  // Generate QR code data URL
-  const qrDataUrl = await QRCode.toDataURL(ticket.qrToken, {
-    margin: 1,
-    width: 250,
-    color: {
-      dark: '#111827',
-      light: '#FFFFFF',
-    },
-  })
+    const ticket = normalizeTicketData(rawTicket)
+    const isCancelled = ticket.status === 'CANCELLED'
+    const pickupHhMm = addMinutesHhMm(ticket.pickup.time, 0)
+    const dropHhMm = addMinutesHhMm(ticket.drop.time, 0)
+    const reportByHhMm = addMinutesHhMm(pickupHhMm, -15)
 
-  const pdf = await renderToBuffer(
-    <Document title={`Uday Travels - ${ticket.ticketNo}`}>
-      <Page size="A4" style={styles.page}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.brandRow}>
-            <View style={styles.logoBox}>
-              <Text style={styles.logoText}>UT</Text>
-            </View>
-            <View>
+    const qrDataUrl = await QRCode.toDataURL(ticket.qrToken, {
+      margin: 1,
+      width: 250,
+      color: {
+        dark: '#111827',
+        light: '#FFFFFF',
+      },
+    })
+
+    const pdf = await renderToBuffer(
+      <Document title={`Uday Travels - ${ticket.ticketNo}`}>
+        <Page size="A4" style={styles.page}>
+          <View style={styles.ticketCard}>
+            {/* Top Bar */}
+            <View style={styles.topBar}>
               <Text style={styles.brandTitle}>UDAY TRAVELS</Text>
-              <Text style={styles.brandSubtitle}>YOUR JOURNEY, MADE BETTER</Text>
+              {isCancelled && (
+                <View style={styles.cancelledPill}>
+                  <Text style={styles.cancelledPillText}>CANCELLED</Text>
+                </View>
+              )}
             </View>
-          </View>
-          <View style={styles.headerRight}>
-            <View style={ticket.status === 'CANCELLED' ? styles.statusBadgeCancelled : styles.statusBadge}>
-              <Text style={ticket.status === 'CANCELLED' ? styles.statusTextCancelled : styles.statusText}>
-                {ticket.status}
-              </Text>
-            </View>
-            <Text style={styles.ticketNumberLabel}>TICKET NUMBER</Text>
-            <Text style={styles.ticketNumberValue}>{ticket.ticketNo}</Text>
-          </View>
-        </View>
 
-        {/* Dark Hero Card */}
-        <View style={styles.heroCard}>
-          <Text style={styles.heroTag}>E-TICKET  /  {ticket.seatLayout.toUpperCase()}</Text>
-          <View style={styles.routeRow}>
-            <Text style={styles.routeCity}>{ticket.route.from} </Text>
-            <Text style={styles.routeArrow}>&gt; </Text>
-            <Text style={styles.routeCity}>{ticket.route.to}</Text>
-          </View>
-          <Text style={styles.heroTripInfo}>
-            {formatTravelDate(ticket.travelDate)}  ·  {ticket.busName}
-          </Text>
-          <View style={styles.heroDivider} />
-          <View style={styles.heroBottomRow}>
-            <View style={styles.heroMetaGroup}>
-              <Text style={styles.heroMetaLabel}>BUS NUMBER  </Text>
-              <Text style={styles.heroMetaValue}>{ticket.busNumber}</Text>
+            {/* Status */}
+            <View style={styles.statusRow}>
+              <View style={styles.statusRowLeft}>
+                <Svg width="15" height="15" viewBox="0 0 24 24" style={{ marginRight: 7 }}>
+                  <Circle
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke={isCancelled ? '#DC2626' : '#111827'}
+                    strokeWidth="2"
+                    fill="none"
+                  />
+                  {isCancelled ? (
+                    <Path
+                      d="M15 9l-6 6M9 9l6 6"
+                      stroke="#DC2626"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  ) : (
+                    <Path
+                      d="M8.5 12.5l2.5 2.5 5-5"
+                      stroke="#111827"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
+                  )}
+                </Svg>
+                <Text style={isCancelled ? styles.statusTitleCancelled : styles.statusTitle}>
+                  {isCancelled ? 'Booking cancelled' : 'Booking confirmed'}
+                </Text>
+              </View>
             </View>
-            <View style={styles.heroMetaGroup}>
-              <Text style={styles.heroMetaLabel}>BOOKED  </Text>
-              <Text style={styles.heroMetaBookedValue}>{formatBookedAt(ticket.bookedAt)}</Text>
-            </View>
-          </View>
-        </View>
 
-        {/* Boarding Plan Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>YOUR BOARDING PLAN</Text>
-          <View style={styles.planGrid}>
-            <View style={styles.planColLeft}>
-              <Text style={styles.planPointLabel}>PICKUP POINT</Text>
-              <Text style={styles.planPointName}>{ticket.pickup.name}</Text>
-              <Text style={styles.planPointTime}>{formatTime(ticket.pickup.time)}</Text>
-              <Text style={styles.planPointSubtext}>Please arrive 15 minutes early</Text>
+            {/* Amber PNR Banner */}
+            <View style={isCancelled ? styles.pnrBannerCancelled : styles.pnrBanner}>
+              <Text style={styles.pnrLabel}>TICKET NO. (PNR)</Text>
+              <Text style={styles.pnrValue}>{ticket.ticketNo}</Text>
             </View>
-            <View style={styles.planColRight}>
-              <Text style={styles.planPointLabel}>DROP POINT</Text>
-              <Text style={styles.planPointName}>{ticket.drop.name}</Text>
-              <Text style={styles.planPointTime}>{formatTime(ticket.drop.time)}</Text>
-              <Text style={styles.planPointSubtext}>Estimated arrival time</Text>
-            </View>
-          </View>
-        </View>
 
-        {/* Passengers Card (with Big Font Highlighted Seat Number) */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>PASSENGERS  ·  {ticket.passengers.length}</Text>
-          <View style={styles.tableHeader}>
-            <View style={styles.tableHeaderColSeat}>
-              <Text style={styles.tableHeaderText}>SEAT</Text>
-            </View>
-            <View style={styles.tableHeaderColPassenger}>
-              <Text style={styles.tableHeaderText}>PASSENGER</Text>
-            </View>
-            <View style={styles.tableHeaderColAge}>
-              <Text style={styles.tableHeaderText}>AGE</Text>
-            </View>
-            <View style={styles.tableHeaderColGender}>
-              <Text style={styles.tableHeaderText}>GENDER</Text>
-            </View>
-          </View>
-          {ticket.passengers.map((p, idx) => (
-            <View style={styles.passengerRow} key={p.seat || idx}>
-              <View style={styles.tableHeaderColSeat}>
-                <View style={styles.seatBadge}>
-                  <Text style={styles.seatBadgeText}>{p.seat}</Text>
+            {/* Route & Bus Meta */}
+            <View style={styles.routeSection}>
+              <View style={styles.routeHeaderRow}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={styles.routeTitle}>{ticket.route.from}</Text>
+                  <Svg width="14" height="14" viewBox="0 0 24 24" style={{ marginHorizontal: 5 }}>
+                    <Path
+                      d="M5 12h14M13 6l6 6-6 6"
+                      stroke="#0F172A"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      fill="none"
+                    />
+                  </Svg>
+                  <Text style={styles.routeTitle}>{ticket.route.to}</Text>
+                </View>
+                <View style={styles.busTypePill}>
+                  <Text style={styles.busTypePillText}>{ticket.seatLayout}</Text>
                 </View>
               </View>
-              <View style={[styles.tableHeaderColPassenger, { paddingLeft: 6 }]}>
-                <Text style={styles.passengerName}>
-                  {p.title ? `${p.title} ` : ''}
-                  {p.name}
-                </Text>
-                <Text style={styles.passengerSubtitle}>
-                  {idx === 0 ? 'Ticket holder' : 'Co-passenger'}
-                </Text>
-              </View>
-              <View style={styles.tableHeaderColAge}>
-                <Text style={styles.passengerAge}>{p.age} yrs</Text>
-              </View>
-              <View style={styles.tableHeaderColGender}>
-                <Text style={styles.passengerGender}>{p.gender}</Text>
+              <Text style={styles.tripMeta}>
+                {formatTravelDate(ticket.travelDate)}  ·  {ticket.busName}
+              </Text>
+              <View style={styles.busBox}>
+                <Text style={styles.busBoxValue}>{ticket.busNumber}</Text>
+                <Text style={styles.busBoxLabel}>BUS NUMBER</Text>
               </View>
             </View>
-          ))}
-        </View>
 
-        {/* Fare Summary Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>FARE SUMMARY</Text>
-          <View style={styles.fareItemRow}>
-            <Text style={styles.fareItemLabel}>
-              Seat fare  ·  {ticket.fare.seats} × Rs {ticket.fare.perSeat}
+            {/* Pickup & Drop Points Band */}
+            <View style={styles.pointsBand}>
+              <View style={styles.pointColLeft}>
+                <View style={styles.pointLabelRow}>
+                  <View style={styles.dotGreen} />
+                  <Text style={styles.pointLabelText}>PICKUP POINT</Text>
+                </View>
+                <Text style={styles.pointName}>{ticket.pickup.name}</Text>
+                <Text style={styles.pointTime}>{pickupHhMm}</Text>
+                <View style={styles.reportPill}>
+                  <Text style={styles.reportPillText}>Be at the stop by {reportByHhMm}</Text>
+                </View>
+              </View>
+
+              <View style={styles.pointColRight}>
+                <View style={styles.pointLabelRow}>
+                  <View style={styles.dotAmber} />
+                  <Text style={styles.pointLabelText}>DROP POINT</Text>
+                </View>
+                <Text style={styles.pointName}>{ticket.drop.name}</Text>
+                <Text style={styles.pointTime}>{dropHhMm}</Text>
+              </View>
+            </View>
+
+            {/* Passenger Details */}
+            <View style={styles.passengersSection}>
+              <Text style={styles.passengersHeading}>
+                PASSENGER DETAILS ({ticket.passengers.length})
+              </Text>
+              {ticket.passengers.map((p, idx) => (
+                <View style={styles.passengerCard} key={p.seat || idx}>
+                  <View style={styles.passengerLeft}>
+                    <View style={styles.seatBox}>
+                      <Text style={styles.seatBoxLabel}>SEAT</Text>
+                      <Text style={styles.seatBoxValue}>{p.seat}</Text>
+                    </View>
+                    <Text style={styles.passengerNameText}>
+                      {p.title ? `${p.title} ` : ''}
+                      {p.name}{' '}
+                      <Text style={styles.passengerAgeText}>({p.age} yrs)</Text>
+                    </Text>
+                  </View>
+                  <View style={styles.genderPill}>
+                    <Text style={styles.genderPillText}>{formatGenderBadge(p.gender)}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            {/* Fare Summary Row */}
+            <View style={styles.fareSection}>
+              <Text style={styles.fareLeft}>
+                Fare ({ticket.fare.seats} {ticket.fare.seats === 1 ? 'seat' : 'seats'} × Rs {ticket.fare.perSeat})
+              </Text>
+              <View style={styles.fareRight}>
+                <Text style={styles.fareTotal}>Rs {ticket.fare.total}</Text>
+                <View style={styles.paidPill}>
+                  <Text style={styles.paidPillText}>{isCancelled ? 'CANCELLED' : 'PAID'}</Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Bottom QR Code */}
+            <View style={styles.qrSection}>
+              <Image src={qrDataUrl} style={styles.qrImage} />
+              <Text style={styles.qrLabel}>SCAN FOR BOARDING</Text>
+            </View>
+          </View>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>
+              Help: <Text style={styles.footerPhone}>+91 98900 66580</Text> · care@udaytravel.in
             </Text>
-            <Text style={styles.fareItemValue}>
-              Rs {ticket.fare.perSeat * ticket.fare.seats}
-            </Text>
+            <Text style={styles.footerText}>Uday Travels · Travel with confidence</Text>
           </View>
-          <View style={styles.fareTotalRow}>
-            <Text style={styles.fareTotalLabel}>Total fare</Text>
-            <Text style={styles.fareTotalValue}>Rs  {ticket.fare.total}</Text>
-          </View>
-        </View>
+        </Page>
+      </Document>
+    )
 
-        {/* Bottom Split: QR Code & Cancellation Policy */}
-        <View style={styles.bottomSplit}>
-          <View style={styles.qrCard}>
-            <Image src={qrDataUrl} style={styles.qrImage} />
-            <Text style={styles.qrLabel}>SCAN AT BOARDING</Text>
-          </View>
-          <View style={styles.policyCard}>
-            <Text style={styles.policyTitle}>CANCELLATION POLICY</Text>
-            <Text style={styles.policyBody}>
-              Ahilyanagar to Pune trips cannot be cancelled after 8:00 PM on the day before travel. Pune to Ahilyanagar trips cannot be cancelled on the travel day. Contact support if you need help with your booking.
-            </Text>
-          </View>
-        </View>
-
-        {/* Footer */}
-        <View style={styles.footer}>
-          <View style={styles.footerLeft}>
-            <Text style={styles.footerText}>Need help? </Text>
-            <Text style={styles.footerPhone}>+91 98900 66580</Text>
-            <Text style={styles.footerText}>  ·  care@udaytravel.in</Text>
-          </View>
-          <Text style={styles.footerText}>Uday Travels  ·  Travel with confidence</Text>
-        </View>
-      </Page>
-    </Document>
-  )
-
-  return new NextResponse(pdf as BodyInit, {
-    headers: {
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename=UdayTravels-${ticket.ticketNo}.pdf`,
-      'Cache-Control': 'private, no-store',
-    },
-  })
-}
+    return new NextResponse(pdf as BodyInit, {
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename=UdayTravels-${ticket.ticketNo}.pdf`,
+        'Cache-Control': 'private, no-store',
+      },
+    })
+  }
+)

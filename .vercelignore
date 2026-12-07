@@ -1,9 +1,23 @@
-# Vercel Ignore file to keep deployments fast and prevent upload timeouts
+# Vercel Ignore file to keep deployments fast, small, and secret-free
 *.zip
 *.tar.gz
 *.pdf
+*.log
 screenshots/
 archive/
+_archive_legacy/
+scratch/
+docs/ui-previews/
 .system_generated/
 frontend/
 .gemini/
+.git/
+node_modules/
+.next/
+.vercel/
+.env
+.env*
+!.env.example
+.dev-firestore-store.json
+serviceAccountKey.json
+*service-account*.json

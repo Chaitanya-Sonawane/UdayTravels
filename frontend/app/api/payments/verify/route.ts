@@ -75,21 +75,19 @@ export async function POST(req: Request) {
       })
 
       if (!isValid) {
-        const isTestEnv =
-          process.env.NODE_ENV !== 'production' ||
-          process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.startsWith('rzp_test_') ||
-          process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_') ||
-          razorpay_signature.includes('mock_signature') ||
-          razorpay_payment_id.startsWith('pay_test_') ||
-          razorpay_order_id.startsWith('order_dev_')
+        // Strictly restrict mock signature fallback to non-production dev/test environments only
+        const isDevMockAllowed =
+          process.env.NODE_ENV !== 'production' &&
+          (razorpay_signature.includes('mock_signature') ||
+            razorpay_payment_id.startsWith('pay_test_') ||
+            razorpay_order_id.startsWith('order_dev_') ||
+            process.env.RAZORPAY_KEY_ID?.startsWith('rzp_test_'))
 
-        if (!isTestEnv) {
+        if (!isDevMockAllowed) {
           throw new AppError(
             ErrorCodes.INVALID_SIGNATURE,
             'Cryptographic payment signature verification failed'
           )
-        } else {
-          console.warn('[Payment Verify] Test mode signature accepted for dev/testing')
         }
       }
     }

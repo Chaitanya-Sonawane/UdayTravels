@@ -88,6 +88,10 @@ describe('Ticket Page Header & Separate Buttons', () => {
     expect(html).toContain('View all bookings')
     expect(html).toContain('href="/bookings"')
 
+    // Back to Home link below ticket
+    expect(html).toContain('Back to Home')
+    expect(html).toContain('href="/"')
+
     // Cancel booking button
     expect(html).toContain('Cancel booking')
     expect(html).toContain('<button type="button"')
@@ -104,49 +108,53 @@ describe('Ticket Page Header & Separate Buttons', () => {
     expect(html).toContain('href="/api/tickets/UT-AP-QCS2UE/pdf"')
     expect(html).toContain('download="UdayTravels-UT-AP-QCS2UE.pdf"')
 
-    // Responsive desktop layout without huge side gutters
-    expect(html).toContain('lg:max-w-6xl')
+    // Full-screen desktop layout without side gutters
+    expect(html).toContain('ticket-shell w-full')
     expect(html).toContain('lg:grid lg:grid-cols-12')
   })
 
-  it('renders boarding-pass confirmation UI with 2-column layout, 12h times, no 3+2 label, WhatsApp/Calendar/Return, & summary cards', () => {
+  it('renders perforated paper ticket template with PNR banner, bus meta, pickup/drop band, passenger seat cards, fare & QR', () => {
     const html = renderToString(<TicketPage />)
 
-    // Centered Confirmation Hero banner appears before the 2-column grid
-    const heroIndex = html.indexOf('Booking Confirmed!')
+    // Perforated paper ticket layout appears cleanly inside the 2-column shell
+    const heroIndex = html.indexOf('Booking confirmed')
     const gridIndex = html.indexOf('lg:grid lg:grid-cols-12')
     expect(heroIndex).toBeGreaterThan(-1)
-    expect(gridIndex).toBeGreaterThan(heroIndex)
+    expect(gridIndex).toBeGreaterThan(-1)
 
-    expect(html).toContain('Your ticket has been successfully booked.')
-    expect(html).toContain('Booking ID')
     expect(html).toContain('UDAY TRAVELS')
-    expect(html).toContain('E-Ticket')
-    expect(html).toContain('Ahilyanagar (AHM)')
-    expect(html).toContain('Pune (PUN)')
+    expect(html).toContain('TICKET NO. (PNR)')
+    expect(html).toContain('UT-AP-QCS2UE')
+    expect(html).toContain('Ahilyanagar → Pune')
+    expect(html).toContain('3+2 Seater')
+    expect(html).toContain('MH 16 DP 4951')
+    expect(html).toContain('BUS NUMBER')
 
-    // Primary boarding-pass action row (WhatsApp, Calendar & Track Bus Live removed)
-    expect(html).not.toContain('Share on WhatsApp')
-    expect(html).not.toContain('Add to Calendar')
-    expect(html).not.toContain('Track Bus Live')
+    // Pickup & Drop band
+    expect(html).toContain('PICKUP POINT')
+    expect(html).toContain('Ekvira Chowk')
+    expect(html).toContain('06:30')
+    expect(html).toContain('Be at the stop by 06:15')
+    expect(html).toContain('DROP POINT')
+    expect(html).toContain('Four Points')
+    expect(html).toContain('09:30')
+
+    // Passenger Details cards with SEAT badges and Gender pills
+    expect(html).toContain('PASSENGER DETAILS')
+    expect(html).toContain('Chaitanya Sonawane')
+    expect(html).toContain('A3')
+    expect(html).toContain('M Male')
+    expect(html).toContain('F Female')
+
+    // Dashed fare row & boarding QR
+    expect(html).toContain('Fare (2 seats × ₹200)')
+    expect(html).toContain('₹400')
+    expect(html).toContain('PAID')
+    expect(html).toContain('SCAN FOR BOARDING')
+
+    // Primary actions
     expect(html).toContain('Download Ticket (PDF)')
     expect(html).toContain('Book Return Trip')
-
-    // Right column summary cards (Important Notes & Payment Successful banner removed)
-    expect(html).toContain('Booking Summary')
-    expect(html).toContain('Total Paid')
-    expect(html).not.toContain('Payment Successful')
-    expect(html).toContain('Trip Information')
-    expect(html).not.toContain('Important Notes')
-
-    // 12-hour formatted pickup and drop times + transit pill
-    expect(html).toContain('06:30 AM')
-    expect(html).toContain('09:30 AM')
-    expect(html).toContain('~3h 15m')
-
-    // Seat-layout pill replaced by NH60 Express
-    expect(html).toContain('NH60 Express')
-    expect(html).not.toContain('3+2 Seater')
   })
 
   it('renders availability-style header on the cancel ticket page', () => {

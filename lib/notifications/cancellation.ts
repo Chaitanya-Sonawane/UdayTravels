@@ -10,6 +10,8 @@ export interface CancellationNotificationPayload {
   dateWithDay: string
   departureTime: string
   busNumber: string
+  cancellationFee: string
+  cancellationFeePaise: number
   refundAmount: string
   refundAmountPaise: number
   walletCredit: string
@@ -25,7 +27,7 @@ export interface CancellationNotificationPayload {
  */
 export function buildCancellationNotification(
   ticket: TicketDoc,
-  customRefund?: { sourceRefundPaise?: number; walletRefundPaise?: number }
+  customRefund?: { cancellationFeePaise?: number; sourceRefundPaise?: number; walletRefundPaise?: number }
 ): CancellationNotificationPayload {
   const dateWithDay = formatDateWithDay(ticket.travelDate)
   const departureRaw = ticket.pickup?.pickupTime || ticket.pickup?.time || '06:00'
@@ -35,12 +37,19 @@ export function buildCancellationNotification(
   const totalPaise = ticket.fare?.totalPaise || 20000
   const split = compute2575Refund(totalPaise)
 
-  const refundAmountPaise = customRefund?.sourceRefundPaise !== undefined ? customRefund.sourceRefundPaise : split.sourceRefundPaise
-  const walletCreditPaise = customRefund?.walletRefundPaise !== undefined ? customRefund.walletRefundPaise : split.walletCreditPaise
+  const cancellationFeePaise =
+    customRefund?.cancellationFeePaise !== undefined
+      ? customRefund.cancellationFeePaise
+      : split.cancellationFeePaise
+  const refundAmountPaise =
+    customRefund?.sourceRefundPaise !== undefined ? customRefund.sourceRefundPaise : split.sourceRefundPaise
+  const walletCreditPaise =
+    customRefund?.walletRefundPaise !== undefined ? customRefund.walletRefundPaise : split.walletCreditPaise
+  const cancellationFee = `₹${(cancellationFeePaise / 100).toFixed(2)}`
   const refundAmount = `₹${(refundAmountPaise / 100).toFixed(2)}`
   const walletCredit = `₹${(walletCreditPaise / 100).toFixed(2)}`
 
-  const smsText = `Uday Travels: Ticket ${ticket.ticketNo} for ${dateWithDay} at ${departureTime} (Bus ${busNumber}) has been cancelled. Refund: ${refundAmount} to your payment source, ${walletCredit} credited to your Uday Travels wallet. Support: +91 98900 66580`
+  const smsText = `Uday Travels: Ticket ${ticket.ticketNo} for ${dateWithDay} at ${departureTime} (Bus ${busNumber}) has been cancelled. ${walletCredit} (75%) credited to your Uday Travels wallet; ${cancellationFee} (25% cancellation charge) is non-refundable. Support: +91 98900 66580`
 
   const emailSubject = `Booking Cancelled: Ticket ${ticket.ticketNo} - Uday Travels`
   const emailBody = `Dear Passenger,
@@ -56,7 +65,7 @@ Your booking has been cancelled as requested. Here is your cancellation summary:
 
 Refund Breakdown:
 - Amount Paid: ₹${(totalPaise / 100).toFixed(2)}
-- 25% Refund to Source: ${refundAmount}
+- 25% Cancellation Charge (Non-Refundable): ${cancellationFee}
 - 75% Credited to Wallet: ${walletCredit}
 
 If you have any questions, please contact Uday Travels customer support at care@udaytravel.in or call +91 98900 66580.
@@ -69,6 +78,8 @@ Uday Travels Team`
     dateWithDay,
     departureTime,
     busNumber,
+    cancellationFee,
+    cancellationFeePaise,
     refundAmount,
     refundAmountPaise,
     walletCredit,

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { verifyWebhookSignature } from '@/lib/payments/signature'
+import { withApiGateway } from '@/lib/server/gateway'
 import { WebhookEventsRepository } from '@/lib/data/webhook-events.repo'
 import { confirmBooking } from '@/lib/payments/confirm'
 import { OrdersRepository } from '@/lib/data/orders.repo'
@@ -8,39 +8,25 @@ import { getAdminDb } from '@/lib/firebase/admin'
 
 export const runtime = 'nodejs'
 
-export async function POST(req: Request) {
-  const signature = req.headers.get('x-razorpay-signature')
-  if (!signature) {
-    return NextResponse.json(
-      { error: { code: 'INVALID_SIGNATURE', message: 'Missing x-razorpay-signature header' } },
-      { status: 400 }
-    )
-  }
+export const POST = withApiGateway(
+  {
+    name: 'payments.webhook',
+    auth: 'WEBHOOK',
+    rateLimit: { bucket: 'rzp_webhook', max: 300, windowMs: 60_000, keyBy: 'ip' },
+    auditAction: 'RAZORPAY_WEBHOOK_RECEIVED',
+  },
+  async ({ ctx }) => {
+    const rawBody = ctx.rawBody ?? ''
 
-  const rawBody = await req.text()
-
-  // 1. Cryptographic HMAC-SHA256 signature verification
-  const isValid = verifyWebhookSignature({ rawBody, signature })
-  if (!isValid) {
-    const isMock =
-      process.env.NODE_ENV !== 'production' && signature.includes('mock_webhook_signature')
-    if (!isMock) {
+    let eventPayload: any
+    try {
+      eventPayload = JSON.parse(rawBody)
+    } catch {
       return NextResponse.json(
-        { error: { code: 'INVALID_SIGNATURE', message: 'Webhook signature verification failed' } },
+        { error: { code: 'INVALID_WEBHOOK', message: 'Malformed JSON payload' } },
         { status: 400 }
       )
     }
-  }
-
-  let eventPayload: any
-  try {
-    eventPayload = JSON.parse(rawBody)
-  } catch {
-    return NextResponse.json(
-      { error: { code: 'INVALID_WEBHOOK', message: 'Malformed JSON payload' } },
-      { status: 400 }
-    )
-  }
 
   const eventType = eventPayload.event || 'unknown'
   const eventId =
@@ -131,4 +117,4 @@ export async function POST(req: Request) {
     // Return 200 to Razorpay to prevent repeated webhook retry storms for business logic conflicts
     return NextResponse.json({ received: true, error: String(err) }, { status: 200 })
   }
-}
+})

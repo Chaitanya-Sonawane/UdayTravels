@@ -6,6 +6,7 @@ import { TripTimeline } from './TripTimeline'
 import { PassengerList, Passenger } from './PassengerList'
 import { formatCurrency } from '@/lib/formatCurrency'
 import { Lock, AlertTriangle, Zap } from 'lucide-react'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export type BookingSummaryProps = {
   holdSeconds: number
@@ -53,6 +54,7 @@ export function BookingSummary({
   onProceed,
   onInstantTestPay,
 }: BookingSummaryProps) {
+  const { isMr } = useUserLanguage()
   const [timeLeft, setTimeLeft] = useState(holdSeconds)
   const expiredRef = useRef(holdSeconds <= 0)
   const onExpireRef = useRef(onExpire)
@@ -117,7 +119,15 @@ export function BookingSummary({
         <div className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-300 rounded-xl text-rose-800 text-xs font-semibold animate-pulse shadow-xs">
           <AlertTriangle size={16} className="text-rose-600 flex-shrink-0" />
           <span>
-            Hurry! Your seat hold expires in <strong>{formattedTime}</strong>. Please complete payment to avoid seat release.
+            {isMr ? (
+              <>
+                लवकर करा! तुमची सीट राखीव ठेवण्याची वेळ <strong>{formattedTime}</strong> मध्ये संपेल. सीट सुटू नये म्हणून कृपया पेमेंट पूर्ण करा.
+              </>
+            ) : (
+              <>
+                Hurry! Your seat hold expires in <strong>{formattedTime}</strong>. Please complete payment to avoid seat release.
+              </>
+            )}
           </span>
         </div>
       )}
@@ -127,7 +137,9 @@ export function BookingSummary({
         <div className="flex items-center gap-2 p-3.5 bg-amber-50 border border-amber-300 rounded-xl text-amber-950 text-xs font-semibold shadow-xs">
           <AlertTriangle size={16} className="text-amber-600 flex-shrink-0" />
           <span>
-            Seat hold session has expired. Seats may no longer be reserved. Please re-pick seats.
+            {isMr
+              ? 'सीट राखीव ठेवण्याची वेळ संपली आहे. कृपया पुन्हा सीट निवडा.'
+              : 'Seat hold session has expired. Seats may no longer be reserved. Please re-pick seats.'}
           </span>
         </div>
       )}
@@ -173,10 +185,10 @@ export function BookingSummary({
                 <span>
                   {proceedButtonText ||
                     (isExpired
-                      ? 'Session Expired'
+                      ? (isMr ? 'वेळ संपली आहे' : 'Session Expired')
                       : isProceeding
-                      ? 'Opening Secure Payment...'
-                      : `Proceed to Pay ${formatCurrency(payableTotal)}`)}
+                      ? (isMr ? 'सुरक्षित पेमेंट उघडत आहे...' : 'Opening Secure Payment...')
+                      : (isMr ? `पेमेंट करा ${formatCurrency(payableTotal)}` : `Proceed to Pay ${formatCurrency(payableTotal)}`))}
                 </span>
               </button>
 
@@ -188,7 +200,7 @@ export function BookingSummary({
                   className="w-full py-3.5 px-4 rounded-xl bg-slate-900 hover:bg-black active:scale-[0.98] transition-all text-amber-400 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer border border-amber-400/40 shadow-xs"
                 >
                   <Zap size={16} className="text-amber-400 fill-amber-400 shrink-0" />
-                  <span>⚡ 1-Click Instant Test Booking (Demo / Sandbox)</span>
+                  <span>{isMr ? '⚡ १-क्लिक टेस्ट बुकिंग (डेमो पेमेंट)' : '⚡ 1-Click Instant Test Booking (Demo / Sandbox)'}</span>
                 </button>
               )}
 

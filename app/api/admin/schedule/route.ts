@@ -1,10 +1,12 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { withApiGateway } from '@/lib/server/gateway'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { firestoreMeter } from '@/lib/firebase/meter'
 import { DEFAULT_BUSES, BusesRepository } from '@/lib/data/buses.repo'
 import { TripsRepository } from '@/lib/data/trips.repo'
+import { RouteDefaultsRepository } from '@/lib/data/route-defaults.repo'
 import { getBusTemplate, getTemplateForBus, BUS_TEMPLATES, BusTemplateId } from '@/lib/domain/seats/bus-templates'
 import { RouteId, ROUTES } from '@/lib/config/routes'
 import { BASE_FARE_INR } from '@/lib/config/rules'
@@ -53,8 +55,14 @@ function cleanBusName(name?: string): string {
  * GET /api/admin/schedule?route=AHM_PUN&date=2026-11-20
  * Returns available fleet buses and existing scheduled trips for this route/date
  */
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url)
+export const GET = withApiGateway(
+  {
+    name: 'admin.schedule.get',
+    auth: 'ADMIN',
+    rateLimit: { bucket: 'admin_schedule_get', max: 60, windowMs: 60_000, keyBy: 'ip+actor' },
+  },
+  async ({ req }) => {
+    const { searchParams } = new URL(req.url)
   const routeId = searchParams.get('route') || 'AHM_PUN'
   const date = searchParams.get('date') || new Date().toISOString().slice(0, 10)
 
@@ -67,6 +75,7 @@ export async function GET(req: Request) {
     const snap = await db.collection('availability').doc(docId).get()
     const availabilityData = snap.exists ? (snap.data() as AvailabilityDoc) : null
 
+    await RouteDefaultsRepository.getDefaults()
     const defaultTrips = TripsRepository.generateDefaultTrips(date, routeId)
     const defaultMap = new Map(defaultTrips.map((d) => [d.tripId, d]))
     const disabledSet = new Set(availabilityData?.disabledTripIds || [])
@@ -130,8 +139,8 @@ export async function GET(req: Request) {
           })
         }
       })
-    } catch (err) {
-      console.warn('[Admin Schedule GET] Merge TripsRepository notice:', err)
+    } catch {
+      // Fallback gracefully to availability/default schedule
     }
 
     // Enrich trips with authoritative live seat_public booking data
@@ -176,14 +185,21 @@ export async function GET(req: Request) {
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * POST /api/admin/schedule
  * Creates a route schedule for the day with assigned bus and seat pattern configuration
  */
-export async function POST(req: Request) {
-  try {
+export const POST = withApiGateway(
+  {
+    name: 'admin.schedule.create',
+    auth: 'ADMIN',
+    rateLimit: { bucket: 'admin_schedule_mut', max: 30, windowMs: 5 * 60_000, keyBy: 'ip+actor' },
+    auditAction: 'ADMIN_SCHEDULE_CREATED',
+  },
+  async ({ req }) => {
+    try {
     const body = await req.json()
     const parsed = CreateScheduleSchema.safeParse(body)
 
@@ -367,14 +383,21 @@ export async function POST(req: Request) {
       { status: 500 }
     )
   }
-}
+})
 
 /**
  * DELETE /api/admin/schedule?route=AHM_PUN&date=2026-11-20&tripId=...
  * Deletes or cancels a bus departure from the daily route schedule
  */
-export async function DELETE(req: Request) {
-  const { searchParams } = new URL(req.url)
+export const DELETE = withApiGateway(
+  {
+    name: 'admin.schedule.delete',
+    auth: 'ADMIN',
+    rateLimit: { bucket: 'admin_schedule_mut', max: 30, windowMs: 5 * 60_000, keyBy: 'ip+actor' },
+    auditAction: 'ADMIN_SCHEDULE_DELETED',
+  },
+  async ({ req }) => {
+    const { searchParams } = new URL(req.url)
   const routeId = searchParams.get('route')
   const date = searchParams.get('date')
   const tripId = searchParams.get('tripId')
@@ -426,4 +449,4 @@ export async function DELETE(req: Request) {
       { status: 500 }
     )
   }
-}
+})

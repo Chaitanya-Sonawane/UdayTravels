@@ -1,9 +1,12 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { withApiGateway } from '@/lib/server/gateway'
 import { UsersRepository } from '@/lib/data/users.repo'
 import { WalletsRepository } from '@/lib/data/wallets.repo'
 import { hashPassword, createLocalSessionToken } from '@/lib/auth/password'
+import { getAdminAuth } from '@/lib/firebase/admin'
+import { sanitizeUserProfile } from '@/lib/server/rate-limit'
 import { GenderEnum } from '@/lib/schema/account'
 
 const RegisterSchema = z.object({
@@ -12,11 +15,19 @@ const RegisterSchema = z.object({
   age: z.coerce.number().int().min(1).max(120),
   gender: GenderEnum,
   email: z.string().trim().email().optional().or(z.literal('')),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(128),
 })
 
-export async function POST(req: Request) {
-  let body: unknown
+export const POST = withApiGateway(
+  {
+    name: 'auth.register',
+    auth: 'PUBLIC_WRITE',
+    rateLimit: { bucket: 'auth_register', max: 10, windowMs: 15 * 60_000, keyBy: 'ip' },
+    maxBodyBytes: 32 * 1024,
+    auditAction: 'USER_REGISTER',
+  },
+  async ({ req }) => {
+    let body: unknown
   try {
     body = await req.json()
   } catch {
@@ -74,16 +85,45 @@ export async function POST(req: Request) {
     // 4. Ensure wallet exists
     try {
       await WalletsRepository.getWallet(uid)
-    } catch (wErr) {
-      console.warn('[Register API] Non-fatal wallet initialization warning:', wErr)
+    } catch {
+      // Non-fatal wallet initialization
     }
 
-    // 5. Generate secure session token
-    const token = createLocalSessionToken(uid, { email: emailToUse, mobile })
+    // 4b. Sync account to Firebase Auth & issue customToken when live auth is enabled
+    let customToken: string | undefined
+    const isOfflineMode =
+      Boolean(process.env.VITEST) ||
+      process.env.FIREBASE_OFFLINE === 'true' ||
+      process.env.USE_DEV_DB === 'true'
+    if (!isOfflineMode) {
+      try {
+        const adminAuth = getAdminAuth()
+        try {
+          await adminAuth.createUser({
+            uid,
+            email: emailToUse,
+            password,
+            displayName: name,
+          })
+        } catch (createErr: any) {
+          if (createErr?.code !== 'auth/uid-already-exists' && createErr?.code !== 'auth/email-already-exists') {
+            throw createErr
+          }
+        }
+        customToken = await adminAuth.createCustomToken(uid)
+      } catch {
+        // Non-fatal: Firestore passwordHash & HMAC session token still work cleanly
+      }
+    }
 
-    return NextResponse.json({
+    // 5. Generate secure HMAC session token & sanitize profile output
+    const token = createLocalSessionToken(uid, { email: emailToUse, mobile })
+    const safeProfile = sanitizeUserProfile(createdProfile as any)
+
+    const response = NextResponse.json({
       success: true,
       token,
+      ...(customToken ? { customToken } : {}),
       user: {
         uid,
         email: emailToUse,
@@ -91,19 +131,29 @@ export async function POST(req: Request) {
         displayName: name,
         isAnonymous: false,
       },
-      profile: createdProfile,
+      profile: safeProfile,
       message: 'Account created successfully',
     })
+
+    response.cookies.set('uday_session', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 24 * 3600,
+    })
+
+    return response
   } catch (err: any) {
-    console.error('[Register API] Error:', err)
+    console.error('[Register API] Error:', err?.message || err)
     return NextResponse.json(
       {
         error: {
           code: 'INTERNAL_ERROR',
-          message: err.message || 'Failed to complete registration',
+          message: 'Failed to complete registration',
         },
       },
       { status: 500 }
     )
   }
-}
+})

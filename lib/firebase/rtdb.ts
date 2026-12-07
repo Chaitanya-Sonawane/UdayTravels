@@ -136,8 +136,8 @@ export async function holdSeatInRtdb(params: {
       const val = typeof snap.val === 'function' ? snap.val() : snap
       return { success: true, seat: val as RtdbSeatState }
     }
-  } catch (err) {
-    console.warn('[RTDB holdSeat] Server transaction failed, trying client SDK:', err)
+  } catch {
+    // Fallback cleanly to Client RTDB
   }
 
   // 2. Fallback to Client RTDB (browser context)
@@ -249,11 +249,19 @@ export async function bookSeatsInRtdb(params: {
   ticketNo: string
   ticketId?: string
   bookingId?: string
+  seatGenders?: Record<string, 'Male' | 'Female'>
 }): Promise<boolean> {
-  const { tripId, seatIds, userId, ticketNo, bookingId } = params
+  const { tripId, seatIds, userId, ticketNo, bookingId, seatGenders } = params
   await Promise.all(
     seatIds.map((seatId) =>
-      bookSeatInRtdb({ tripId, seatId, userId, ticketNo, bookingId })
+      bookSeatInRtdb({
+        tripId,
+        seatId,
+        userId,
+        ticketNo,
+        bookingId,
+        gender: seatGenders?.[seatId],
+      })
     )
   )
   return true
@@ -342,8 +350,8 @@ export async function cancelSeatsInRtdb(params: {
       await withTimeout(adminDb.ref().update(updates))
       return true
     }
-  } catch (err) {
-    console.warn('[cancelSeatsInRtdb] Admin error:', err)
+  } catch {
+    // Fallback cleanly to Client RTDB
   }
 
   try {

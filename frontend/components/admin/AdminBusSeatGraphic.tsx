@@ -22,12 +22,11 @@ export function AdminBusSeatGraphic({
   isSelected,
   isOccupied,
   isBlocked,
-  width = 36,
-  height = 42,
+  width = 38,
+  height = 38,
   className = '',
   showSeatNumber = true,
 }: AdminBusSeatGraphicProps) {
-  // Determine effective status
   const effectiveSelected = Boolean(isSelected || status === 'selected')
   const effectiveBlocked = Boolean(isBlocked || status === 'blocked')
   const isFemale =
@@ -44,240 +43,157 @@ export function AdminBusSeatGraphic({
       status === 'ladies'
   )
 
-  // 1. Selected Seat: Golden Yellow (#F8B018) matching frontend
+  let bodyFill = '#FFFFFF'
+  let bodyStroke = '#5A6474'
+  let bolsterFill: string | null = null
+  let bolsterStroke = '#5A6474'
+  let armFill = '#FFFFFF'
+  let armStroke = '#5A6474'
+  let textFill = '#1E293B'
+  let subLabel = ''
+  let subFill = '#475569'
+  let extraClass = ''
+
   if (effectiveSelected) {
-    return (
-      <svg
-        width={width}
-        height={height}
-        viewBox="0 0 36 42"
-        fill="none"
-        className={`transition-all duration-150 filter drop-shadow-[0_3px_8px_rgba(248,176,24,0.4)] ${className}`}
-        aria-hidden="true"
-      >
-        {/* Headrest & Backrest */}
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-          fill="#F8B018"
-          stroke="#0B0F19"
-          strokeWidth="1.8"
-        />
-        {/* Cushion divider line */}
-        <line x1="7" y1="29" x2="29" y2="29" stroke="#B45309" strokeWidth="1.8" />
-        {/* Left Armrest */}
-        <rect x="2" y="14" width="5.5" height="24" rx="2" fill="#F8B018" stroke="#0B0F19" strokeWidth="1.8" />
-        {/* Right Armrest */}
-        <rect x="28.5" y="14" width="5.5" height="24" rx="2" fill="#F8B018" stroke="#0B0F19" strokeWidth="1.8" />
-        {/* Seat Number Stamp */}
-        {showSeatNumber && (
-          <text
-            x="18"
-            y="16"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="9"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#0B0F19"
-          >
-            {seatId}
-          </text>
-        )}
-        {/* Selected Checkmark or Dot on lower cushion */}
-        <circle cx="18" cy="34.5" r="2.5" fill="#0B0F19" />
-      </svg>
-    )
+    bodyFill = '#F8B018'
+    bodyStroke = '#0B0F19'
+    bolsterStroke = '#B45309'
+    armFill = '#F8B018'
+    armStroke = '#0B0F19'
+    textFill = '#0B0F19'
+    extraClass = 'filter drop-shadow-[0_3px_8px_rgba(248,176,24,0.4)]'
+  } else if (effectiveOccupied && isFemale) {
+    bodyFill = '#FCE7F3'
+    bodyStroke = '#5A6474'
+    bolsterFill = '#E879F9'
+    bolsterStroke = '#A855F7'
+    armFill = '#E879F9'
+    armStroke = '#A855F7'
+    textFill = '#831843'
+    subLabel = 'F'
+    subFill = '#FFFFFF'
+  } else if (effectiveOccupied) {
+    bodyFill = '#D8DAE0'
+    bodyStroke = '#5A6474'
+    bolsterStroke = '#5A6474'
+    armFill = '#D8DAE0'
+    armStroke = '#5A6474'
+    textFill = '#1E293B'
+    if (isMale) {
+      subLabel = 'M'
+      subFill = '#475569'
+    }
+  } else if (effectiveBlocked) {
+    bodyFill = '#FEF3C7'
+    bodyStroke = '#D97706'
+    bolsterStroke = '#D97706'
+    armFill = '#FEF3C7'
+    armStroke = '#D97706'
+    textFill = '#92400E'
+    subLabel = '✕'
+    subFill = '#B45309'
+    extraClass = 'opacity-55'
   }
 
-  // 2. Booked by Female / Ladies Reserved matching frontend (#FCE7F3 + #E879F9 + #A855F7)
-  if (effectiveOccupied && isFemale) {
-    return (
-      <svg
-        width={width}
-        height={height}
-        viewBox="0 0 36 42"
-        fill="none"
-        className={`transition-all duration-150 ${className}`}
-        aria-hidden="true"
-      >
-        {/* Backrest: Soft pink */}
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V29H7V4Z"
-          fill="#FCE7F3"
-          stroke="#5A6474"
-          strokeWidth="1.6"
-        />
-        {/* Front Band / Cushion: Vibrant Pink/Purple */}
-        <rect x="7" y="29" width="22" height="11" rx="1" fill="#E879F9" stroke="#A855F7" strokeWidth="1.6" />
-        {/* Left Armrest */}
-        <rect x="2" y="14" width="5.5" height="25" rx="2" fill="#E879F9" stroke="#A855F7" strokeWidth="1.6" />
-        {/* Right Armrest */}
-        <rect x="28.5" y="14" width="5.5" height="25" rx="2" fill="#E879F9" stroke="#A855F7" strokeWidth="1.6" />
-        {/* Seat Number Stamp */}
-        {showSeatNumber && (
-          <text
-            x="18"
-            y="16"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="9"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#831843"
-          >
-            {seatId}
-          </text>
-        )}
-        {/* Female Tag Symbol */}
-        <text
-          x="18"
-          y="34.5"
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize="7.5"
-          fontFamily="ui-monospace, monospace"
-          fontWeight="900"
-          fill="#FFFFFF"
-        >
-          F
-        </text>
-      </svg>
-    )
-  }
-
-  // 3. Booked Seat: Slate grey upholstery matching frontend (#D8DAE0 + #5A6474)
-  if (effectiveOccupied) {
-    return (
-      <svg
-        width={width}
-        height={height}
-        viewBox="0 0 36 42"
-        fill="none"
-        className={`transition-all duration-150 ${className}`}
-        aria-hidden="true"
-      >
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-          fill="#D8DAE0"
-          stroke="#5A6474"
-          strokeWidth="1.6"
-        />
-        <line x1="7" y1="29" x2="29" y2="29" stroke="#5A6474" strokeWidth="1.6" />
-        <rect x="2" y="14" width="5.5" height="24" rx="2" fill="#D8DAE0" stroke="#5A6474" strokeWidth="1.6" />
-        <rect x="28.5" y="14" width="5.5" height="24" rx="2" fill="#D8DAE0" stroke="#5A6474" strokeWidth="1.6" />
-        {showSeatNumber && (
-          <text
-            x="18"
-            y="16"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="9"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#1E293B"
-          >
-            {seatId}
-          </text>
-        )}
-        {isMale && (
-          <text
-            x="18"
-            y="34.5"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="7.5"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#475569"
-          >
-            M
-          </text>
-        )}
-      </svg>
-    )
-  }
-
-  // 4. Blocked / Out of Service
-  if (effectiveBlocked) {
-    return (
-      <svg
-        width={width}
-        height={height}
-        viewBox="0 0 36 42"
-        fill="none"
-        className={`transition-all duration-150 opacity-55 ${className}`}
-        aria-hidden="true"
-      >
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-          fill="#FEF3C7"
-          stroke="#D97706"
-          strokeWidth="1.6"
-        />
-        <line x1="7" y1="29" x2="29" y2="29" stroke="#D97706" strokeWidth="1.6" />
-        <rect x="2" y="14" width="5.5" height="24" rx="2" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.6" />
-        <rect x="28.5" y="14" width="5.5" height="24" rx="2" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.6" />
-        {showSeatNumber && (
-          <text
-            x="18"
-            y="16"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="9"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#92400E"
-          >
-            {seatId}
-          </text>
-        )}
-        <text
-          x="18"
-          y="34.5"
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize="7"
-          fontFamily="ui-monospace, monospace"
-          fontWeight="900"
-          fill="#B45309"
-        >
-          ✕
-        </text>
-      </svg>
-    )
-  }
-
-  // 5. Available Seat: Pristine Clean White with Sleek Slate Outline matching frontend
   return (
     <svg
       width={width}
       height={height}
-      viewBox="0 0 36 42"
+      viewBox="0 0 42 42"
       fill="none"
-      className={`transition-all duration-150 ${className}`}
+      className={`transition-all duration-150 ${extraClass} ${className}`.trim()}
       aria-hidden="true"
     >
-      <path
-        d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-        fill="#FFFFFF"
-        stroke="#5A6474"
-        strokeWidth="1.6"
-      />
-      <line x1="7" y1="29" x2="29" y2="29" stroke="#5A6474" strokeWidth="1.6" />
-      <rect x="2" y="14" width="5.5" height="24" rx="2" fill="#FFFFFF" stroke="#5A6474" strokeWidth="1.6" />
-      <rect x="28.5" y="14" width="5.5" height="24" rx="2" fill="#FFFFFF" stroke="#5A6474" strokeWidth="1.6" />
+      <g className="flow-seat-chassis">
+        {bolsterFill ? (
+          <>
+            <path
+              d="M10 5C10 3.89543 10.8954 3 12 3H30C31.1046 3 32 3.89543 32 5V29H10V5Z"
+              fill={bodyFill}
+              stroke={bodyStroke}
+              strokeWidth="1.6"
+            />
+            <rect
+              x="10"
+              y="29"
+              width="22"
+              height="10"
+              rx="1"
+              fill={bolsterFill}
+              stroke={bolsterStroke}
+              strokeWidth="1.6"
+            />
+          </>
+        ) : (
+          <>
+            <path
+              d="M10 5C10 3.89543 10.8954 3 12 3H30C31.1046 3 32 3.89543 32 5V37C32 38.1046 31.1046 39 30 39H12C10.8954 39 10 38.1046 10 37V5Z"
+              fill={bodyFill}
+              stroke={bodyStroke}
+              strokeWidth={effectiveSelected ? '1.8' : '1.6'}
+            />
+            <line
+              x1="10"
+              y1="29"
+              x2="32"
+              y2="29"
+              stroke={bolsterStroke}
+              strokeWidth={effectiveSelected ? '1.8' : '1.6'}
+            />
+          </>
+        )}
+        <rect
+          x="5"
+          y="14"
+          width="5.5"
+          height="24"
+          rx="2"
+          fill={armFill}
+          stroke={armStroke}
+          strokeWidth={effectiveSelected ? '1.8' : '1.6'}
+        />
+        <rect
+          x="31.5"
+          y="14"
+          width="5.5"
+          height="24"
+          rx="2"
+          fill={armFill}
+          stroke={armStroke}
+          strokeWidth={effectiveSelected ? '1.8' : '1.6'}
+        />
+        {effectiveSelected && <circle cx="21" cy="34.5" r="2.5" fill="#0B0F19" />}
+      </g>
+
       {showSeatNumber && (
         <text
-          x="18"
-          y="16"
+          x="21"
+          y="17"
           textAnchor="middle"
           dominantBaseline="central"
-          fontSize="9"
+          fontSize="9.5"
           fontFamily="ui-monospace, monospace"
           fontWeight="900"
-          fill="#1E293B"
+          fill={textFill}
+          className="flow-seat-label"
         >
           {seatId}
+        </text>
+      )}
+
+      {subLabel && (
+        <text
+          x="21"
+          y="34.5"
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={subLabel === '✕' ? '7' : '7.5'}
+          fontFamily="ui-monospace, monospace"
+          fontWeight="900"
+          fill={subFill}
+          className="flow-seat-subbadge"
+        >
+          {subLabel}
         </text>
       )}
     </svg>

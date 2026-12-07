@@ -1,13 +1,12 @@
 'use client'
 
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState, useCallback, useMemo } from 'react'
 import { useParams } from 'next/navigation'
 import {
   BusFront,
   Calendar,
   CheckCircle2,
   Clock,
-  Loader2,
   Lock,
   MapPin,
   Phone,
@@ -15,9 +14,15 @@ import {
   Search,
   ShieldAlert,
   Users,
+  XCircle,
 } from 'lucide-react'
 import { formatTime12h, formatDateWithDay } from '@/lib/time/cancellation-format'
-import type { DriverTripStage, ManifestPassenger, PickupStopSummary } from '@/lib/driver/manifest-service'
+import type {
+  DriverTripStage,
+  ManifestPassenger,
+  PickupStopSummary,
+} from '@/lib/driver/manifest-service'
+import { LoadingSplash } from '@/components/ui/LoadingSplash'
 
 interface DriverTripInfo {
   tripId: string
@@ -49,13 +54,21 @@ interface DriverManifestData {
   totalBooked: number
   boardedCount: number
   pendingBoarding: number
+  cancelledCount?: number
+  groupCount?: number
   boardingPercentage: number
   tripStage: DriverTripStage
   pickupStops: PickupStopSummary[]
   passengers: ManifestPassenger[]
 }
 
-export function DriverPortalClient({ token }: { token: string }) {
+export function DriverPortalClient({
+  token,
+  embedded = false,
+}: {
+  token: string
+  embedded?: boolean
+}) {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [unauthorized, setUnauthorized] = useState(false)
@@ -64,19 +77,20 @@ export function DriverPortalClient({ token }: { token: string }) {
   const [windowInfo, setWindowInfo] = useState<DriverWindowInfo | null>(null)
   const [manifest, setManifest] = useState<DriverManifestData | null>(null)
   const [errorMsg, setErrorMsg] = useState('')
+  const [actionNotice, setActionNotice] = useState<string | null>(null)
 
-  // UI filters on driver main page
   const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'BOARDED'>('ALL')
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'NOT_BOARDED' | 'BOARDED'>('ALL')
   const [selectedStop, setSelectedStop] = useState<string>('ALL')
-  const [togglingSeat, setTogglingSeat] = useState<string | null>(null)
+  const [savingSeat, setSavingSeat] = useState<string | null>(null)
   const [updatingStage, setUpdatingStage] = useState(false)
+  const [showCancelled, setShowCancelled] = useState(false)
 
   const loadDriverManifest = useCallback(
     async (background = false) => {
       if (!background) setLoading(true)
       else setRefreshing(true)
-      setErrorMsg('')
+      if (!background) setErrorMsg('')
 
       try {
         const res = await fetch(`/api/driver/manifest?token=${encodeURIComponent(token)}`, {
@@ -123,34 +137,83 @@ export function DriverPortalClient({ token }: { token: string }) {
 
   useEffect(() => {
     loadDriverManifest(false)
-    const timer = setInterval(() => loadDriverManifest(true), 12000)
+    const timer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        loadDriverManifest(true)
+      }
+    }, 4000)
     return () => clearInterval(timer)
   }, [loadDriverManifest])
 
-  const handleToggleBoarding = async (pax: ManifestPassenger) => {
-    if (togglingSeat) return
-    setTogglingSeat(pax.seatNo)
-    const nextBoarded = !pax.boarded
+  const handleSetBoarding = async (pax: ManifestPassenger, targetBoarded: boolean) => {
+    if (pax.status === 'NOT_COMING') return
+    if (pax.boarded === targetBoarded) return
+
+    const previousManifest = manifest
+    setSavingSeat(pax.seatNo)
+    setErrorMsg('')
+    setActionNotice(null)
+
+    // Optimistic update so mobile taps feel instantaneous and reliable even on weak networks
+    setManifest((prev) => {
+      if (!prev) return prev
+      const updatedPax = prev.passengers.map((p) =>
+        p.ticketNo === pax.ticketNo && p.seatNo === pax.seatNo
+          ? { ...p, boarded: targetBoarded }
+          : p
+      )
+      const coming = updatedPax.filter((p) => p.status !== 'NOT_COMING')
+      const boardedCount = coming.filter((p) => p.boarded).length
+      const pendingBoarding = Math.max(0, coming.length - boardedCount)
+      const boardingPercentage =
+        coming.length > 0 ? Math.round((boardedCount / coming.length) * 100) : 0
+
+      const updatedStops = prev.pickupStops.map((st) => {
+        const atStop = coming.filter((p) => p.pickupStop === st.stopName)
+        const bCount = atStop.filter((p) => p.boarded).length
+        return {
+          ...st,
+          total: atStop.length,
+          boarded: bCount,
+          pending: Math.max(0, atStop.length - bCount),
+        }
+      })
+
+      return {
+        ...prev,
+        boardedCount,
+        pendingBoarding,
+        boardingPercentage,
+        pickupStops: updatedStops,
+        passengers: updatedPax,
+      }
+    })
+
     try {
       const res = await fetch('/api/driver/manifest', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           token,
+          action: 'BOARDING',
           seatNo: pax.seatNo,
           ticketNo: pax.ticketNo,
-          boarded: nextBoarded,
+          boarded: targetBoarded,
         }),
       })
       const data = await res.json()
       if (!res.ok || !data.success) {
         throw new Error(data.error?.message || 'Could not update boarding status')
       }
+      setActionNotice(
+        `${pax.name} (${pax.seatNo}) → ${targetBoarded ? 'Boarded ✓' : 'Not Boarded'}`
+      )
       await loadDriverManifest(true)
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Could not update passenger status.')
+      if (previousManifest) setManifest(previousManifest)
+      setErrorMsg(err?.message || 'Network error saving boarding status. Please tap again.')
     } finally {
-      setTogglingSeat(null)
+      setSavingSeat(null)
     }
   }
 
@@ -179,17 +242,39 @@ export function DriverPortalClient({ token }: { token: string }) {
     return `${h}h ${m}m`
   }
 
+  const allPassengers = manifest?.passengers || []
+  const comingPassengers = useMemo(
+    () => allPassengers.filter((p) => p.status !== 'NOT_COMING'),
+    [allPassengers]
+  )
+  const cancelledPassengers = useMemo(
+    () => allPassengers.filter((p) => p.status === 'NOT_COMING'),
+    [allPassengers]
+  )
+
+  const filteredPassengers = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim()
+    return comingPassengers.filter((p) => {
+      if (statusFilter === 'NOT_BOARDED' && p.boarded) return false
+      if (statusFilter === 'BOARDED' && !p.boarded) return false
+      if (selectedStop !== 'ALL' && p.pickupStop !== selectedStop) return false
+      if (q) {
+        const hay = `${p.name} ${p.mobile} ${p.seatNo} ${p.pickupStop} ${p.ticketNo}`.toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [comingPassengers, statusFilter, selectedStop, searchQuery])
+
   if (loading) {
-    return (
-      <main className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 font-jakarta">
-        <div className="bg-white border border-amber-100 rounded-3xl p-8 text-center shadow-xs space-y-3">
-          <Loader2 size={28} className="animate-spin text-[#F8B018] mx-auto" />
-          <p className="text-xs font-bold uppercase tracking-widest text-gray-600 m-0">
-            Verifying Driver Dispatch Access...
-          </p>
+    if (embedded) {
+      return (
+        <div className="py-12 text-center text-xs font-bold text-gray-500">
+          Loading Driver Boarding Sheet...
         </div>
-      </main>
-    )
+      )
+    }
+    return <LoadingSplash message="Verifying Driver Access..." />
   }
 
   if (unauthorized) {
@@ -201,7 +286,7 @@ export function DriverPortalClient({ token }: { token: string }) {
           </div>
           <h1 className="text-lg font-black text-gray-950 m-0">Invalid Driver Access Link</h1>
           <p className="text-xs sm:text-sm text-gray-600 m-0">
-            This driver portal link is invalid or unauthorized. Please request a fresh dispatch link from the Uday Travels Admin Panel.
+            This driver portal link is invalid or unauthorized. Please ask Admin Dispatch for a fresh driver link.
           </p>
         </div>
       </main>
@@ -239,7 +324,7 @@ export function DriverPortalClient({ token }: { token: string }) {
                 Opens in {formatCountdown(windowInfo.minutesUntilOpen)}
               </div>
               <p className="text-[11px] text-amber-900/80 m-0">
-                Passenger list and boarding controls are released 1 hour before departure.
+                Passenger list and boarding sheet release 1 hour before departure.
               </p>
             </div>
           ) : (
@@ -261,137 +346,139 @@ export function DriverPortalClient({ token }: { token: string }) {
     )
   }
 
-  const passengers = manifest?.passengers || []
-  const filteredPassengers = passengers.filter((p) => {
-    if (statusFilter === 'PENDING' && p.boarded) return false
-    if (statusFilter === 'BOARDED' && !p.boarded) return false
-    if (selectedStop !== 'ALL' && p.pickupStop !== selectedStop) return false
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim()
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.seatNo.toLowerCase().includes(q) ||
-        p.ticketNo.toLowerCase().includes(q) ||
-        p.mobile.includes(q) ||
-        p.pickupStop.toLowerCase().includes(q)
-      )
-    }
-    return true
-  })
-
   return (
-    <main className="min-h-screen bg-[#F8FAFC] text-gray-950 pb-16 font-jakarta">
-      {/* Top Driver Portal Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-xs px-4 py-3 sm:px-6">
-        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span
-              className="w-9 h-9 rounded-xl bg-[#F8B018] flex items-center justify-center font-black text-xs shrink-0"
-              style={{ backgroundColor: '#F8B018', color: '#0B0F19' }}
-            >
-              UT
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-black text-sm text-gray-950 truncate">
-                  DRIVER PORTAL
-                </span>
-                {tripInfo?.adminPreview && (
-                  <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                    Admin Preview
+    <main
+      className={
+        embedded
+          ? 'w-full text-gray-950 font-jakarta'
+          : 'min-h-screen bg-[#F5F7FA] text-gray-950 pb-16 font-jakarta'
+      }
+    >
+      {/* Compact Sticky Mobile Driver Bar */}
+      {!embedded && (
+        <header className="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-xs px-3.5 py-2.5 sm:px-6">
+          <div className="max-w-3xl mx-auto flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="w-9 h-9 rounded-xl bg-[#F8B018] flex items-center justify-center font-black text-xs shrink-0"
+                style={{ backgroundColor: '#F8B018', color: '#0B0F19' }}
+              >
+                UT
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-black text-sm text-gray-950 truncate">
+                    DRIVER PANEL
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-extrabold text-emerald-700">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Live
+                  </span>
+                  {tripInfo?.adminPreview && (
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                      Preview
+                    </span>
+                  )}
+                </div>
+                {tripInfo && (
+                  <span className="text-[11px] font-mono font-bold text-gray-600 block truncate">
+                    {tripInfo.origin} → {tripInfo.destination} · {formatTime12h(tripInfo.departureTime, tripInfo.travelDate)}
                   </span>
                 )}
               </div>
-              {tripInfo && (
-                <span className="text-[11px] font-mono font-bold text-gray-500 block truncate">
-                  {tripInfo.busNumber} · {formatTime12h(tripInfo.departureTime, tripInfo.travelDate)}
-                </span>
-              )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => loadDriverManifest(true)}
+              disabled={refreshing}
+              className="h-9 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
+              <span>Sync</span>
+            </button>
           </div>
+        </header>
+      )}
 
-          <button
-            type="button"
-            onClick={() => loadDriverManifest(true)}
-            disabled={refreshing}
-            className="h-9 px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} />
-            <span>Sync</span>
-          </button>
-        </div>
-      </header>
-
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+      <div
+        className={
+          embedded
+            ? 'w-full space-y-4'
+            : 'max-w-3xl mx-auto px-3.5 sm:px-6 py-4 space-y-4'
+        }
+      >
         {errorMsg && (
-          <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+          <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold">
             {errorMsg}
           </div>
         )}
 
-        {/* Driver Main Page Trip Hero & Stage Controls */}
+        {actionNotice && (
+          <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-extrabold flex items-center justify-between gap-2">
+            <span>{actionNotice}</span>
+            <button
+              type="button"
+              onClick={() => setActionNotice(null)}
+              className="text-emerald-700 underline cursor-pointer"
+            >
+              OK
+            </button>
+          </div>
+        )}
+
+        {/* Trip Header + 3 Core Counters */}
         {tripInfo && manifest && (
-          <section className="bg-white border border-gray-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-4">
-              <div className="space-y-1">
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                  <BusFront size={12} /> Active Trip Sheet
-                </span>
-                <h1 className="text-xl sm:text-2xl font-black text-gray-950 m-0">
-                  {tripInfo.origin} &rarr; {tripInfo.destination}
-                </h1>
-                <p className="text-xs text-gray-600 m-0 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                  <span className="inline-flex items-center gap-1">
-                    <Calendar size={12} className="text-[#D97706]" />
+          <section className="bg-white border border-gray-200 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <BusFront size={15} className="text-[#D97706]" />
+                  <strong className="font-mono text-sm sm:text-base font-black text-gray-950">
+                    {manifest.busNumber}
+                  </strong>
+                  <span className="text-xs font-bold text-gray-500 flex items-center gap-1">
+                    <Calendar size={11} />
                     {formatDateWithDay(tripInfo.travelDate)}
                   </span>
-                  <span>&bull;</span>
-                  <span className="font-mono font-bold text-gray-900">
-                    {formatTime12h(tripInfo.departureTime, tripInfo.travelDate)}
-                  </span>
-                  <span>&bull;</span>
-                  <span className="font-mono font-bold text-gray-900">{manifest.busNumber}</span>
-                  {tripInfo.driverName && (
-                    <>
-                      <span>&bull;</span>
-                      <span>Driver: {tripInfo.driverName}</span>
-                    </>
-                  )}
-                </p>
+                </div>
               </div>
 
-              {/* 1-Tap Trip Stage Selector */}
-              <div className="flex items-center gap-1.5 bg-gray-100 p-1 rounded-2xl shrink-0">
+              <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl">
                 {(
                   [
                     { id: 'BOARDING', label: 'Boarding' },
                     { id: 'DEPARTED', label: 'On Trip' },
                     { id: 'COMPLETED', label: 'Done' },
                   ] as const
-                ).map((stage) => {
-                  const active = manifest.tripStage === stage.id
-                  return (
-                    <button
-                      key={stage.id}
-                      type="button"
-                      disabled={updatingStage}
-                      onClick={() => handleStageChange(stage.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                        active
-                          ? 'bg-[#F8B018] text-gray-950 shadow-xs'
-                          : 'text-gray-600 hover:text-gray-950'
-                      }`}
-                    >
-                      {stage.label}
-                    </button>
-                  )
-                })}
+                ).map((stage) => (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    disabled={updatingStage}
+                    onClick={() => handleStageChange(stage.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer transition-all ${
+                      manifest.tripStage === stage.id
+                        ? 'bg-[#F8B018] text-gray-950 shadow-2xs'
+                        : 'text-gray-600 hover:text-gray-950'
+                    }`}
+                  >
+                    {stage.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* KPI Strip */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 p-3.5 text-center">
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="rounded-xl bg-gray-50 border border-gray-200 p-3 text-center">
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                  Total Pax
+                </span>
+                <strong className="text-xl sm:text-2xl font-black text-gray-950 font-mono">
+                  {comingPassengers.length}
+                </strong>
+              </div>
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-center">
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-700">
                   Boarded
                 </span>
@@ -399,195 +486,256 @@ export function DriverPortalClient({ token }: { token: string }) {
                   {manifest.boardedCount}
                 </strong>
               </div>
-              <div className="rounded-2xl bg-amber-50/80 border border-amber-200/80 p-3.5 text-center">
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-center">
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-800">
-                  Pending
+                  Not Boarded
                 </span>
                 <strong className="text-xl sm:text-2xl font-black text-amber-950 font-mono">
                   {manifest.pendingBoarding}
                 </strong>
               </div>
-              <div className="rounded-2xl bg-gray-50 border border-gray-200 p-3.5 text-center">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                  Total Booked
-                </span>
-                <strong className="text-xl sm:text-2xl font-black text-gray-950 font-mono">
-                  {manifest.totalBooked}
-                </strong>
-              </div>
-            </div>
-
-            <div className="w-full h-2.5 rounded-full bg-gray-100 overflow-hidden">
-              <div
-                className="h-full bg-emerald-500 transition-all duration-300"
-                style={{ width: `${manifest.boardingPercentage}%` }}
-              />
             </div>
           </section>
         )}
 
-        {/* Pickup Stops Quick Filter */}
-        {manifest && manifest.pickupStops.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-gray-500 m-0 px-1">
-              Boarding Points Queue
-            </h2>
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+        {/* UPSIDE PICKUP POINTS COUNT COLUMN / GRID */}
+        {manifest && (
+          <section
+            aria-label="Pickup Point Passenger Counts"
+            className="bg-white border border-gray-200 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-xs space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MapPin size={15} className="text-[#D97706]" />
+                <h2 className="text-xs sm:text-sm font-black uppercase tracking-wide text-gray-950 m-0">
+                  Pickup Points · Passenger Count
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setSelectedStop('ALL')}
-                className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border cursor-pointer transition-all ${
+                className={`px-3 py-1 rounded-full text-xs font-extrabold border cursor-pointer transition-colors ${
                   selectedStop === 'ALL'
-                    ? 'bg-gray-900 border-gray-900 text-white'
-                    : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
+                    ? 'bg-gray-950 border-gray-950 text-white'
+                    : 'bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100'
                 }`}
               >
-                All Stops ({passengers.length})
+                All ({comingPassengers.length})
               </button>
-              {manifest.pickupStops.map((st) => {
-                const active = selectedStop === st.stopName
-                return (
-                  <button
-                    key={st.stopName}
-                    type="button"
-                    onClick={() => setSelectedStop(st.stopName)}
-                    className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border cursor-pointer transition-all inline-flex items-center gap-1.5 ${
-                      active
-                        ? 'bg-[#F8B018] border-[#F59E0B] text-gray-950'
-                        : 'bg-white border-gray-200 text-gray-700 hover:bg-amber-50'
-                    }`}
-                  >
-                    <MapPin size={12} className="shrink-0" />
-                    <span>{st.stopName}</span>
-                    <span className="font-mono text-[11px] opacity-80">
-                      ({st.pending} left / {st.total})
-                    </span>
-                  </button>
-                )
-              })}
             </div>
+
+            {manifest.pickupStops.length === 0 ? (
+              <p className="text-xs font-semibold text-gray-500 m-0">
+                No pickup point bookings on this bus yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {manifest.pickupStops.map((st) => {
+                  const active = selectedStop === st.stopName
+                  return (
+                    <button
+                      key={st.stopName}
+                      type="button"
+                      onClick={() =>
+                        setSelectedStop((prev) => (prev === st.stopName ? 'ALL' : st.stopName))
+                      }
+                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                        active
+                          ? 'bg-amber-50 border-2 border-[#F8B018] shadow-xs'
+                          : 'bg-gray-50/70 border-gray-200 hover:border-amber-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <strong className="text-xs sm:text-sm font-black text-gray-950 truncate">
+                          {st.stopName}
+                        </strong>
+                        <span className="px-2 py-0.5 rounded-full bg-[#F8B018] text-gray-950 font-mono text-xs font-black shrink-0">
+                          {st.total}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] font-bold mt-1.5">
+                        <span className="text-gray-500">
+                          {formatTime12h(st.pickupTime, tripInfo?.travelDate)}
+                        </span>
+                        <span className="text-emerald-700">
+                          {st.boarded} ✓ · <span className="text-amber-800">{st.pending} left</span>
+                        </span>
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </section>
         )}
 
-        {/* Search & Status Filters */}
-        <div className="flex flex-col sm:flex-row gap-3">
+        {/* Quick Search & Filter Tabs */}
+        <div className="flex flex-col sm:flex-row gap-2.5">
           <div className="flex-1 flex items-center gap-2 bg-white border border-gray-200 rounded-2xl px-3.5 h-11 shadow-2xs">
             <Search size={16} className="text-gray-400 shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search seat, passenger, stop, or PNR..."
-              className="w-full bg-transparent border-0 outline-none text-xs sm:text-sm font-medium text-gray-900"
+              placeholder="Search name, mobile number, seat, or stop..."
+              className="w-full bg-transparent border-0 outline-none text-xs sm:text-sm font-semibold text-gray-900"
             />
           </div>
 
-          <div className="flex items-center gap-1.5">
-            {(['ALL', 'PENDING', 'BOARDED'] as const).map((st) => (
+          <div className="grid grid-cols-3 gap-1.5">
+            {(
+              [
+                { id: 'ALL', label: 'All' },
+                { id: 'NOT_BOARDED', label: 'Not Boarded' },
+                { id: 'BOARDED', label: 'Boarded' },
+              ] as const
+            ).map((tab) => (
               <button
-                key={st}
+                key={tab.id}
                 type="button"
-                onClick={() => setStatusFilter(st)}
-                className={`px-4 h-11 rounded-2xl text-xs font-extrabold border cursor-pointer transition-all ${
-                  statusFilter === st
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3 h-11 rounded-2xl text-xs font-extrabold border cursor-pointer transition-all ${
+                  statusFilter === tab.id
                     ? 'bg-[#F8B018] border-[#F59E0B] text-gray-950'
                     : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
                 }`}
               >
-                {st === 'ALL' ? 'All' : st === 'PENDING' ? 'Pending' : 'Boarded'}
+                {tab.label}
               </button>
             ))}
           </div>
         </div>
 
-        {/* Driver Main Page Passenger List */}
+        {/* Mobile-First Systematic List: Sr No · Name · Phone · Clickable Boarded / Not Boarded */}
         {filteredPassengers.length === 0 ? (
-          <div className="bg-white border border-gray-200 rounded-3xl p-10 text-center space-y-2 shadow-xs">
-            <Users size={30} className="mx-auto text-gray-300" />
-            <h3 className="text-sm sm:text-base font-extrabold text-gray-900 m-0">
+          <div className="bg-white border border-gray-200 rounded-2xl p-8 text-center space-y-2 shadow-xs">
+            <Users size={28} className="mx-auto text-gray-300" />
+            <h3 className="text-sm font-extrabold text-gray-900 m-0">
               No Passengers in Current View
             </h3>
             <p className="text-xs text-gray-500 m-0">
-              {passengers.length === 0
-                ? 'No confirmed seat bookings recorded for this trip yet.'
-                : 'Clear filters or switch boarding stops above to view passengers.'}
+              {comingPassengers.length === 0
+                ? 'No confirmed bookings recorded for this departure yet.'
+                : 'Clear search or pickup point filter above to view all passengers.'}
             </p>
           </div>
         ) : (
-          <div className="flex flex-col gap-3.5">
-            {filteredPassengers.map((pax) => {
-              const busy = togglingSeat === pax.seatNo
+          <div className="space-y-2.5">
+            {filteredPassengers.map((pax, idx) => {
+              const busy = savingSeat === pax.seatNo
               return (
                 <article
                   key={`${pax.ticketNo}_${pax.seatNo}`}
                   data-testid={`driver-pax-${pax.seatNo}`}
-                  className={`rounded-2xl border bg-white p-4 sm:p-5 shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                    pax.boarded ? 'border-emerald-200 bg-emerald-50/20' : 'border-gray-200'
+                  className={`rounded-2xl border bg-white p-3.5 sm:p-4 shadow-xs transition-all space-y-3 ${
+                    pax.boarded
+                      ? 'border-emerald-300 bg-emerald-50/25'
+                      : 'border-gray-200'
                   }`}
                 >
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <div className="w-11 h-11 rounded-2xl bg-[#FEF3C7] border border-amber-300 text-amber-950 font-black font-mono text-sm flex items-center justify-center shrink-0">
-                      {pax.seatNo}
+                  {/* Top Info Row: Sr No, Name, Phone, Pickup Point */}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span className="w-7 h-7 rounded-lg bg-gray-900 text-white font-mono font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                        {pax.srNo || idx + 1}
+                      </span>
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <strong className="text-sm sm:text-base font-black text-gray-950">
+                            {pax.name}
+                          </strong>
+                          <span className="px-2 py-0.5 rounded-md bg-amber-100 border border-amber-300 text-amber-950 font-mono text-xs font-black">
+                            {pax.seatNo}
+                          </span>
+                          {pax.isGroupBooking && (
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-800 text-[10px] font-extrabold">
+                              Group ({pax.ticketTotalSeats})
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                          <span className="font-bold text-gray-700 inline-flex items-center gap-1">
+                            <MapPin size={12} className="text-[#D97706]" />
+                            {pax.pickupStop} ({formatTime12h(pax.pickupTime, tripInfo?.travelDate)})
+                          </span>
+                        </div>
+                      </div>
                     </div>
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <strong className="text-sm sm:text-base font-extrabold text-gray-950 truncate">
-                          {pax.name}
-                        </strong>
-                        <span className="text-[11px] font-semibold text-gray-500">
-                          {pax.age}y · {pax.gender === 'female' ? 'Female' : 'Male'}
-                        </span>
-                      </div>
 
-                      <div className="text-xs text-gray-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="font-bold text-emerald-700 inline-flex items-center gap-1">
-                          <MapPin size={11} />
-                          {pax.pickupStop} ({formatTime12h(pax.pickupTime, tripInfo?.travelDate)})
-                        </span>
-                        <span className="text-gray-300">&rarr;</span>
-                        <span>{pax.dropStop}</span>
-                      </div>
-
-                      <div className="text-[11px] font-mono text-gray-400">
-                        PNR: {pax.ticketNo}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
                     {pax.mobile && (
                       <a
                         href={`tel:${pax.mobile}`}
-                        className="h-10 px-3.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-xs inline-flex items-center gap-1.5"
+                        className="px-2.5 py-1.5 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-800 font-mono font-bold text-xs inline-flex items-center gap-1.5 shrink-0"
                       >
-                        <Phone size={13} />
-                        <span>Call</span>
+                        <Phone size={12} />
+                        <span>{pax.mobile}</span>
                       </a>
                     )}
+                  </div>
+
+                  {/* Mobile-Friendly 1-Tap Boarded / Not Boarded Buttons */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleSetBoarding(pax, true)}
+                      className={`min-h-[44px] rounded-xl font-black text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
+                        pax.boarded
+                          ? 'bg-emerald-600 text-white shadow-xs ring-2 ring-emerald-300'
+                          : 'bg-white border border-gray-300 text-gray-800 hover:bg-emerald-50 hover:border-emerald-300'
+                      }`}
+                    >
+                      <CheckCircle2 size={15} />
+                      <span>Boarded</span>
+                    </button>
 
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => handleToggleBoarding(pax)}
-                      className={`h-10 px-4 rounded-xl font-extrabold text-xs inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
-                        pax.boarded
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
-                          : 'bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 shadow-xs'
+                      onClick={() => handleSetBoarding(pax, false)}
+                      className={`min-h-[44px] rounded-xl font-black text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-60 ${
+                        !pax.boarded
+                          ? 'bg-rose-600 text-white shadow-xs ring-2 ring-rose-300'
+                          : 'bg-white border border-gray-300 text-gray-700 hover:bg-rose-50 hover:border-rose-300'
                       }`}
                     >
-                      {busy ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : pax.boarded ? (
-                        <CheckCircle2 size={14} />
-                      ) : (
-                        <Clock size={14} />
-                      )}
-                      <span>{pax.boarded ? 'Boarded ✓' : 'Mark Boarded'}</span>
+                      <XCircle size={15} />
+                      <span>Not Boarded</span>
                     </button>
                   </div>
                 </article>
               )
             })}
+          </div>
+        )}
+
+        {/* Cancelled / Not Coming Summary Drawer at bottom (keeps main checklist clean) */}
+        {cancelledPassengers.length > 0 && (
+          <div className="rounded-2xl bg-white border border-rose-200 p-4 space-y-2.5">
+            <button
+              type="button"
+              onClick={() => setShowCancelled((v) => !v)}
+              className="w-full flex items-center justify-between text-xs font-extrabold text-rose-800 cursor-pointer"
+            >
+              <span>Cancelled / Not Coming ({cancelledPassengers.length})</span>
+              <span className="underline">{showCancelled ? 'Hide' : 'View'}</span>
+            </button>
+            {showCancelled && (
+              <div className="space-y-1.5 pt-2 border-t border-rose-100">
+                {cancelledPassengers.map((cp) => (
+                  <div
+                    key={`cancelled_${cp.ticketNo}_${cp.seatNo}`}
+                    className="flex items-center justify-between text-xs text-rose-900 bg-rose-50/50 px-3 py-2 rounded-xl"
+                  >
+                    <span className="font-bold">
+                      {cp.seatNo} · {cp.name} ({cp.pickupStop})
+                    </span>
+                    <span className="font-mono text-[11px]">{cp.mobile}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -1,4 +1,6 @@
 import { AppError, ErrorCodes } from '../errors/app-error'
+import { isProductionRuntime, resolveServerSecret } from '../server/env'
+import { validatePaise } from '../money'
 
 export function isRazorpayTestMode(): boolean {
   const key_id =
@@ -20,8 +22,14 @@ function getRazorpayAuth(): { key_id: string; key_secret: string; authHeader: st
     process.env.RAZORPAY_KEY_ID ||
     process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
     'rzp_test_U00WmPMLownfgs'
-  const key_secret =
-    process.env.RAZORPAY_KEY_SECRET || 'N160Ry7FB4ByB1k0kvp4trEE'
+  if (isProductionRuntime() && (!key_id || !key_id.startsWith('rzp_'))) {
+    throw new AppError(ErrorCodes.INTERNAL_ERROR, 'Invalid Razorpay key ID configuration')
+  }
+  const key_secret = resolveServerSecret({
+    envVars: ['RAZORPAY_KEY_SECRET'],
+    devFallback: 'N160Ry7FB4ByB1k0kvp4trEE',
+    purpose: 'Razorpay API authentication',
+  })
 
   const authHeader = `Basic ${Buffer.from(`${key_id}:${key_secret}`).toString('base64')}`
   return { key_id, key_secret, authHeader }
@@ -36,6 +44,7 @@ export async function createRazorpayOrder(params: {
   receipt: string
   notes?: Record<string, string>
 }): Promise<RazorpayOrderResult> {
+  validatePaise(params.amountPaise, 'Razorpay order amountPaise', { positive: true })
   const { authHeader } = getRazorpayAuth()
 
   try {
@@ -78,7 +87,7 @@ export async function createRazorpayOrder(params: {
     }
   } catch (err: unknown) {
     if (err instanceof AppError) throw err
-    if (process.env.NODE_ENV !== 'production') {
+    if (!isProductionRuntime()) {
       if (process.env.DEBUG_RAZORPAY === '1') {
         console.warn('[Razorpay Order Fallback]: Offline/dev mode fallback order created due to network/DNS restriction')
       }
@@ -110,9 +119,10 @@ export async function captureRazorpayPayment(
   paymentId: string,
   amountPaise: number
 ): Promise<RazorpayPaymentDetails> {
+  validatePaise(amountPaise, 'Capture amountPaise', { positive: true })
   const { authHeader } = getRazorpayAuth()
   try {
-    const res = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}/capture`, {
+    const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}/capture`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -130,13 +140,27 @@ export async function captureRazorpayPayment(
         order_id: payment.order_id,
         amount: Number(payment.amount),
         currency: payment.currency,
-        status: 'captured',
+        status: payment.status || 'captured',
         method: payment.method,
         email: payment.email,
         contact: payment.contact,
       }
     }
-  } catch {}
+    if (isProductionRuntime()) {
+      throw new AppError(
+        ErrorCodes.PAYMENT_NOT_CAPTURED,
+        payment?.error?.description || `Razorpay capture rejected with HTTP ${res.status}`
+      )
+    }
+  } catch (err) {
+    if (err instanceof AppError) throw err
+    if (isProductionRuntime()) {
+      throw new AppError(
+        ErrorCodes.PAYMENT_NOT_CAPTURED,
+        'Razorpay payment capture failed in production'
+      )
+    }
+  }
   return {
     id: paymentId,
     order_id: `order_${paymentId}`,
@@ -155,7 +179,7 @@ export async function fetchRazorpayPayment(
   const { authHeader } = getRazorpayAuth()
 
   try {
-    const res = await fetch(`https://api.razorpay.com/v1/payments/${paymentId}`, {
+    const res = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
       method: 'GET',
       headers: {
         Authorization: authHeader,
@@ -165,7 +189,7 @@ export async function fetchRazorpayPayment(
     const payment = await res.json().catch(() => null)
 
     if (!res.ok) {
-      if (process.env.NODE_ENV !== 'production' || isRazorpayTestMode() || paymentId.startsWith('pay_test_') || paymentId.startsWith('pay_U')) {
+      if (!isProductionRuntime()) {
         return {
           id: paymentId,
           order_id: expectedOrderId || `order_dev_${paymentId}`,
@@ -189,7 +213,7 @@ export async function fetchRazorpayPayment(
       contact: payment.contact,
     }
   } catch (err: unknown) {
-    if (process.env.NODE_ENV !== 'production' || isRazorpayTestMode() || paymentId.startsWith('pay_test_') || paymentId.startsWith('pay_U')) {
+    if (!isProductionRuntime()) {
       return {
         id: paymentId,
         order_id: expectedOrderId || `order_dev_${paymentId}`,

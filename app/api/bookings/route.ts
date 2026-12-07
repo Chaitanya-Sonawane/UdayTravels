@@ -1,63 +1,75 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
-import { requireUser } from '@/lib/server/guard'
+import { withApiGateway } from '@/lib/server/gateway'
 import { TicketsRepository } from '@/lib/data/tickets.repo'
 import { OrdersRepository } from '@/lib/data/orders.repo'
 import { AppError } from '@/lib/errors/app-error'
+import { canAccessTicket } from '@/lib/server/ticket-access'
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url)
-  const ticketNo = searchParams.get('ticketNo')
-  const grp = searchParams.get('grp')
+export const GET = withApiGateway(
+  {
+    name: 'bookings.get',
+    auth: 'USER',
+    rateLimit: { bucket: 'bookings_get', max: 60, windowMs: 5 * 60_000, keyBy: 'ip+actor' },
+  },
+  async ({ req, ctx }) => {
+    const uid = ctx.uid!
+    const { searchParams } = new URL(req.url)
+    const ticketNo = searchParams.get('ticketNo')
+    const grp = searchParams.get('grp')
 
-  // If specific ticket search requested
-  if (ticketNo) {
-    const cleanTicket = ticketNo.trim().toUpperCase()
-    let ticket = await TicketsRepository.getTicket(cleanTicket)
-    if (!ticket) {
-      const searchResults = await TicketsRepository.searchTickets(cleanTicket)
-      if (searchResults.length > 0) {
-        return NextResponse.json({ tickets: searchResults }, { status: 200 })
+    // Specific ticket lookup strictly scoped to the authenticated owner (or admin)
+    if (ticketNo) {
+      const cleanTicket = ticketNo.trim().toUpperCase()
+      const ticket = await TicketsRepository.getTicket(cleanTicket)
+      if (ticket) {
+        const access = await canAccessTicket(req, ticket)
+        if (access.allowed || access.isAdmin) {
+          return NextResponse.json({ tickets: [ticket] }, { status: 200 })
+        }
+      }
+      // Scoped search only within this user's own tickets
+      const myTickets = await TicketsRepository.listUserTickets(uid)
+      const matched = myTickets.filter((t) => {
+        const noMatch = String(t.ticketNo || '').toUpperCase().includes(cleanTicket)
+        const paxMatch = Array.isArray(t.passengers)
+          ? t.passengers.some((p: any) => String(p.name || '').toUpperCase().includes(cleanTicket))
+          : false
+        return noMatch || paxMatch
+      })
+      return NextResponse.json({ tickets: matched }, { status: 200 })
+    }
+
+    // Group ID lookup strictly scoped to owning user
+    if (grp) {
+      const order = await OrdersRepository.getOrder(grp)
+      if (order?.ticketNo) {
+        const ticket = await TicketsRepository.getTicket(order.ticketNo)
+        if (ticket) {
+          const access = await canAccessTicket(req, ticket)
+          if (access.allowed) {
+            return NextResponse.json({ tickets: [ticket] }, { status: 200 })
+          }
+          return NextResponse.json({ tickets: [] }, { status: 200 })
+        }
+      }
+      const ticketByGrp = await TicketsRepository.getTicketByGrp(grp)
+      if (ticketByGrp) {
+        const access = await canAccessTicket(req, ticketByGrp)
+        if (access.allowed) {
+          return NextResponse.json({ tickets: [ticketByGrp] }, { status: 200 })
+        }
+        return NextResponse.json({ tickets: [] }, { status: 200 })
       }
       return NextResponse.json({ tickets: [] }, { status: 200 })
     }
-    return NextResponse.json({ tickets: [ticket] }, { status: 200 })
-  }
 
-  // If group ID query requested (e.g. from checkout return)
-  if (grp) {
-    const auth = await requireUser(req)
-    const order = await OrdersRepository.getOrder(grp)
-    if (order?.ticketNo) {
-      const ticket = await TicketsRepository.getTicket(order.ticketNo)
-      if (ticket) {
-        const ticketUid = ticket.uid || (ticket as any).userId
-        if (auth.success && ticketUid && ticketUid !== auth.uid && auth.uid !== 'admin') {
-          return NextResponse.json({ tickets: [] }, { status: 200 })
-        }
-        return NextResponse.json({ tickets: [ticket] }, { status: 200 })
-      }
-    }
-    const ticketByGrp = await TicketsRepository.getTicketByGrp(grp)
-    if (ticketByGrp) {
-      const ticketUid = ticketByGrp.uid || (ticketByGrp as any).userId
-      if (auth.success && ticketUid && ticketUid !== auth.uid && auth.uid !== 'admin') {
-        return NextResponse.json({ tickets: [] }, { status: 200 })
-      }
-      return NextResponse.json({ tickets: [ticketByGrp] }, { status: 200 })
+    // Default: return only this authenticated user's bookings
+    try {
+      const tickets = await TicketsRepository.listUserTickets(uid)
+      return NextResponse.json({ tickets }, { status: 200 })
+    } catch (err: unknown) {
+      return AppError.fromUnknown(err).toResponse()
     }
   }
-
-  // Otherwise, require authenticated user to list their bookings
-  const auth = await requireUser(req)
-  if (!auth.success) {
-    return auth.response
-  }
-
-  try {
-    const tickets = await TicketsRepository.listUserTickets(auth.uid)
-    return NextResponse.json({ tickets }, { status: 200 })
-  } catch (err: unknown) {
-    return AppError.fromUnknown(err).toResponse()
-  }
-}
+)

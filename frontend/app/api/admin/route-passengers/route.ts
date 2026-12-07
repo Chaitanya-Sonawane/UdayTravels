@@ -34,9 +34,43 @@ export interface RoutePassengerRecord {
   departureTime: string
   fare: number
   bookedAt: string
+  bookedAtFormatted: string
+  bookingChannel: 'COUNTER' | 'WALLET' | 'ONLINE'
+  ticketTotalSeats: number
+  ticketTotalFare: number
   boarded: boolean
   boardedAt?: string
   paymentMethod: string
+}
+
+export interface RouteTripBreakdown {
+  tripId: string
+  busNumber: string
+  departureTime: string
+  arrivalTime: string
+  totalSeats: number
+  bookedSeats: number
+  availableSeats: number
+  boardedCount: number
+  pendingCount: number
+  maleCount: number
+  femaleCount: number
+  revenueInr: number
+}
+
+function formatISTDateTime(isoString: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(new Date(isoString))
+  } catch {
+    return isoString
+  }
 }
 
 export interface StopCountBreakdown {
@@ -103,7 +137,7 @@ const CreateRoutePassengerSchema = z.object({
  */
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
-  const routeParam = searchParams.get('route') || 'AHM_PUN'
+  const routeParam = searchParams.get('route') || searchParams.get('routeId') || 'AHM_PUN'
   const dateParam = searchParams.get('date') || new Date().toISOString().slice(0, 10)
   const tripFilter = searchParams.get('tripId') || null
 
@@ -111,14 +145,20 @@ export async function GET(req: Request) {
 
   try {
     const db = getAdminDb()
-    const tickets = await TicketsRepository.listTicketsForRoute(routeParam, dateParam)
+    const [tickets, manifestSnap, scheduledTrips] = await Promise.all([
+      TicketsRepository.listTicketsForRoute(routeParam, dateParam),
+      db.collection('trip_manifest').get(),
+      TripsRepository.getTripsByDate(dateParam, routeParam as RouteId).catch(() => []),
+    ])
     const confirmedTickets = tickets.filter((t) => t.status === 'CONFIRMED')
 
-    // Read boarding status records from trip_manifest
-    const manifestSnap = await db.collection('trip_manifest').get()
+    // Scope manifest reads to this date
     const manifestMap: Record<string, any> = {}
     manifestSnap.forEach((doc) => {
       const data = doc.data()
+      const docDate = data?.travelDate || ''
+      if (docDate && docDate !== dateParam && !doc.id.endsWith(`_${dateParam}`)) return
+      if (!docDate && !doc.id.endsWith(`_${dateParam}`)) return
       if (data?.boardedSeats) {
         Object.entries(data.boardedSeats).forEach(([sId, val]: [string, any]) => {
           manifestMap[`${doc.id}_${sId}`] = val
@@ -137,6 +177,29 @@ export async function GET(req: Request) {
       const dStop = ticket.drop?.name || (isAhmPun ? 'Wakadewadi' : 'Delhigate')
       const { sequence: pSeq, time: pTime } = getStopSequence(pStop, isAhmPun)
       const dSeq = getDropSequence(dStop, isAhmPun)
+      const paymentMethodRaw = String(ticket.payment?.method || 'CASH').toUpperCase()
+      const bookingChannel: 'COUNTER' | 'WALLET' | 'ONLINE' =
+        ticket.uid === 'admin_manual_booking' ||
+        paymentMethodRaw.includes('CASH') ||
+        paymentMethodRaw.includes('COUNTER')
+          ? 'COUNTER'
+          : paymentMethodRaw === 'WALLET' ||
+            ((ticket.payment?.walletDebitPaise || 0) > 0 && !(ticket.payment?.razorpayPaise > 0))
+          ? 'WALLET'
+          : 'ONLINE'
+
+      const perSeatFare = ticket.fare?.perSeatPaise
+        ? Math.round(ticket.fare.perSeatPaise / 100)
+        : 200
+      const ticketTotalSeats = ticket.passengers.length || 1
+      const ticketTotalFare = ticket.fare?.totalPaise
+        ? Math.round(ticket.fare.totalPaise / 100)
+        : perSeatFare * ticketTotalSeats
+      const bookedAtIso = ticket.bookedAt || ticket.createdAt || new Date().toISOString()
+      const depMatch = ticket.tripId?.match(/(?:^|_)(\d{4})(?:_|$)/)?.[1]
+      const depTimeFormatted = depMatch
+        ? `${depMatch.slice(0, 2)}:${depMatch.slice(2, 4)}`
+        : '06:00'
 
       for (const p of ticket.passengers) {
         const boardedKey = `manifest_${ticket.tripId}_${ticket.travelDate}_${p.seat}`
@@ -158,11 +221,13 @@ export async function GET(req: Request) {
           tripId: ticket.tripId || `${routeParam}_0600`,
           busNumber: ticket.busNumber || 'MH 16 DP 4951',
           busName: ticket.busName && !ticket.busName.includes('Uday Express') ? ticket.busName : 'Uday Bus',
-          departureTime: ticket.tripId?.includes('_')
-            ? ticket.tripId.split('_')[2]?.replace(/(\d{2})(\d{2})/, '$1:$2') || '06:00'
-            : '06:00',
-          fare: ticket.fare?.perSeatPaise ? Math.round(ticket.fare.perSeatPaise / 100) : 200,
-          bookedAt: ticket.bookedAt || ticket.createdAt || new Date().toISOString(),
+          departureTime: depTimeFormatted,
+          fare: perSeatFare,
+          bookedAt: bookedAtIso,
+          bookedAtFormatted: formatISTDateTime(bookedAtIso),
+          bookingChannel,
+          ticketTotalSeats,
+          ticketTotalFare,
           boarded: isBoarded,
           boardedAt: boardedEntry?.boardedAt,
           paymentMethod: ticket.payment?.method || 'CASH',
@@ -208,13 +273,96 @@ export async function GET(req: Request) {
         time: item.time,
         count: stopCountMap[item.name] || 0,
       }))
-      .filter((s) => s.count > 0 || s.sequence <= 5) // Show active stops or first 5 key stops
+      .filter((s) => s.count > 0 || s.sequence <= 5)
+
+    // Compute per-trip breakdown for this route & date (across all non-filtered passengers)
+    const allConfirmedForRoute = tripFilter ? confirmedTickets : confirmedTickets
+    const defaultTrips = TripsRepository.generateDefaultTrips(dateParam, routeParam as RouteId)
+    const tripInfoMap = new Map<string, RouteTripBreakdown>()
+    for (const dt of [...defaultTrips, ...scheduledTrips]) {
+      const tId = (dt as any).tripId || (dt as any).id
+      if (!tId || (dt as any).status === 'cancelled') continue
+      const prev = tripInfoMap.get(tId)
+      const cap = Number((dt as any).totalSeats || prev?.totalSeats || 44)
+      tripInfoMap.set(tId, {
+        tripId: tId,
+        busNumber: (dt as any).busNumber || prev?.busNumber || 'MH 16 DP 4951',
+        departureTime: (dt as any).departureTime || prev?.departureTime || '06:00',
+        arrivalTime: (dt as any).arrivalTime || prev?.arrivalTime || '09:15',
+        totalSeats: cap,
+        bookedSeats: 0,
+        availableSeats: cap,
+        boardedCount: 0,
+        pendingCount: 0,
+        maleCount: 0,
+        femaleCount: 0,
+        revenueInr: 0,
+      })
+    }
+
+    for (const t of allConfirmedForRoute) {
+      const tId = t.tripId || `${routeParam}_0600`
+      if (!tripInfoMap.has(tId)) {
+        const depMatch = tId.match(/(?:^|_)(\d{4})(?:_|$)/)?.[1]
+        tripInfoMap.set(tId, {
+          tripId: tId,
+          busNumber: t.busNumber || 'MH 16 DP 4951',
+          departureTime: depMatch ? `${depMatch.slice(0, 2)}:${depMatch.slice(2, 4)}` : '06:00',
+          arrivalTime: '09:15',
+          totalSeats: 44,
+          bookedSeats: 0,
+          availableSeats: 44,
+          boardedCount: 0,
+          pendingCount: 0,
+          maleCount: 0,
+          femaleCount: 0,
+          revenueInr: 0,
+        })
+      }
+      const entry = tripInfoMap.get(tId)!
+      for (const p of t.passengers || []) {
+        entry.bookedSeats += 1
+        if (p.gender === 'female') entry.femaleCount += 1
+        else entry.maleCount += 1
+        const boardedKey = `manifest_${t.tripId}_${t.travelDate}_${p.seat}`
+        if (manifestMap[boardedKey]?.boarded) entry.boardedCount += 1
+      }
+      const ticketRev = t.fare?.totalPaise
+        ? Math.round(t.fare.totalPaise / 100)
+        : (t.passengers?.length || 1) * 200
+      entry.revenueInr += ticketRev
+      entry.pendingCount = Math.max(0, entry.bookedSeats - entry.boardedCount)
+      entry.availableSeats = Math.max(0, entry.totalSeats - entry.bookedSeats)
+    }
+
+    const tripBreakdown = Array.from(tripInfoMap.values()).sort((a, b) =>
+      a.departureTime.localeCompare(b.departureTime)
+    )
+
+    const boardedCount = passengers.filter((p) => p.boarded).length
+    const maleCount = passengers.filter((p) => p.gender === 'male').length
+    const femaleCount = passengers.filter((p) => p.gender === 'female').length
+    const totalRevenueInr = passengers.reduce((acc, p) => acc + p.fare, 0)
+    const totalCapacity = tripBreakdown.reduce((acc, t) => acc + t.totalSeats, 0)
 
     return NextResponse.json({
       success: true,
       routeId: routeParam,
       date: dateParam,
       totalPassengers: passengers.length,
+      routeSummary: {
+        routeId: routeParam,
+        routeName: ROUTES[routeParam as RouteId]?.name || (isAhmPun ? 'Ahilyanagar → Pune' : 'Pune → Ahilyanagar'),
+        totalConfirmed: passengers.length,
+        boardedCount,
+        pendingCount: Math.max(0, passengers.length - boardedCount),
+        maleCount,
+        femaleCount,
+        totalRevenueInr,
+        totalCapacity,
+        activeBuses: tripBreakdown.length,
+      },
+      tripBreakdown,
       stopBreakdown,
       passengers,
     })

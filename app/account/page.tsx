@@ -29,8 +29,11 @@ import {
   Settings,
   Armchair,
   XCircle,
+  Eye,
+  EyeOff,
 } from 'lucide-react'
 import { todayIST } from '@/lib/time/ist'
+import { LoadingSplash } from '@/components/ui/LoadingSplash'
 import {
   subscribeToAuth,
   signUpUser,
@@ -50,6 +53,8 @@ import NavDrawer from '@/components/navigation/NavDrawer'
 import { CancelBookingButton } from '@/components/ui/CancelBookingButton'
 import { EmptyBookingsState } from '@/components/bookings/EmptyBookingsState'
 import { BookingOptionsMenu } from '@/components/bookings/BookingOptionsMenu'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 function formatDisplayMobile(val: string | null | undefined): string {
   if (!val) return '—'
@@ -192,6 +197,7 @@ export function AccountPageContent({
   initialAuthMode?: 'register' | 'login'
   initialSection?: AccountSection
 } = {}) {
+  const { isMr } = useUserLanguage()
   const searchParams = useSearchParams()
   const router = useRouter()
   const redirectUrl = searchParams.get('redirect')
@@ -265,12 +271,14 @@ export function AccountPageContent({
   const [regMobile, setRegMobile] = useState('')
   const [regEmail, setRegEmail] = useState('')
   const [regPassword, setRegPassword] = useState('')
+  const [showRegPassword, setShowRegPassword] = useState(false)
   const [regIdentityConsent, setRegIdentityConsent] = useState(false)
   const [regTermsConsent, setRegTermsConsent] = useState(false)
 
   // Login form fields
   const [loginIdentifier, setLoginIdentifier] = useState('')
   const [loginPassword, setLoginPassword] = useState('')
+  const [showLoginPassword, setShowLoginPassword] = useState(false)
 
   // Add passenger modal / form
   const [showAddPassenger, setShowAddPassenger] = useState(false)
@@ -560,6 +568,24 @@ export function AccountPageContent({
       unsub()
     }
   }, [])
+
+  // Refresh wallet & bookings whenever returning to the page/tab or switching to Overview
+  useEffect(() => {
+    if (!currentUser || currentUser.isAnonymous || typeof window === 'undefined') return
+    const handleRefresh = () => {
+      if (document.visibilityState === 'hidden') return
+      fetchWallet()
+      fetchUserBookings(currentUser.uid)
+    }
+    window.addEventListener('focus', handleRefresh)
+    window.addEventListener('pageshow', handleRefresh)
+    document.addEventListener('visibilitychange', handleRefresh)
+    return () => {
+      window.removeEventListener('focus', handleRefresh)
+      window.removeEventListener('pageshow', handleRefresh)
+      document.removeEventListener('visibilitychange', handleRefresh)
+    }
+  }, [currentUser])
 
   // 2. Handle Registration
   const handleRegister = async (e: React.FormEvent) => {
@@ -921,26 +947,35 @@ export function AccountPageContent({
           </Link>
         </div>
 
-        <div className="flex items-center gap-4">
-          <nav className="hidden items-center gap-6 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
-            <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">Book a seat</Link>
-            <Link href="/about" className="hover:text-[#D97706] transition-colors">About Us</Link>
-            <Link href="/policies" className="hover:text-[#D97706] transition-colors">Policies</Link>
-            <Link href="/contact" className="hover:text-[#D97706] transition-colors">Contact Us</Link>
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
+            <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
+              {isMr ? 'सीट बुक करा' : 'Book a seat'}
+            </Link>
+            <Link href="/about" className="hover:text-[#D97706] transition-colors">
+              {isMr ? 'आमची माहिती' : 'About Us'}
+            </Link>
+            <Link href="/policies" className="hover:text-[#D97706] transition-colors">
+              {isMr ? 'नियम' : 'Policies'}
+            </Link>
+            <Link href="/contact" className="hover:text-[#D97706] transition-colors">
+              {isMr ? 'संपर्क' : 'Contact Us'}
+            </Link>
             <button
               type="button"
               onClick={() => setSheet(true)}
               className="!flex items-center gap-2 px-3.5 py-1.5 rounded-none bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-sm cursor-pointer !w-auto !h-9"
             >
               <UserRound size={14} className="stroke-[2.2]" />
-              <span>{currentUser ? (profile?.name || currentUser.displayName || 'My Account') : 'Account'}</span>
+              <span>{currentUser ? (profile?.name || currentUser.displayName || (isMr ? 'माझे खाते' : 'My Account')) : (isMr ? 'खाते' : 'Account')}</span>
               <ChevronDown size={13} className="opacity-75" />
             </button>
           </nav>
+          <LanguageToggle variant="light" compact />
           <button
             type="button"
             onClick={() => setSheet((prev) => !prev)}
-            aria-label="Open menu"
+            aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}
             className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
           >
             <Menu size={22} />
@@ -954,16 +989,38 @@ export function AccountPageContent({
         <div className="availability-hero-copy">
           <h1 suppressHydrationWarning>
             {currentUser ? (
-              <>
-                MY
-                <br />
-                <span>ACCOUNT.</span>
-              </>
+              isMr ? (
+                <>
+                  माझे
+                  <br />
+                  <span>खाते.</span>
+                </>
+              ) : (
+                <>
+                  MY
+                  <br />
+                  <span>ACCOUNT.</span>
+                </>
+              )
             ) : authMode === 'register' ? (
+              isMr ? (
+                <>
+                  नवीन खाते
+                  <br />
+                  <span>तयार करा.</span>
+                </>
+              ) : (
+                <>
+                  CREATE YOUR
+                  <br />
+                  <span>ACCOUNT.</span>
+                </>
+              )
+            ) : isMr ? (
               <>
-                CREATE YOUR
+                पुन्हा स्वागत
                 <br />
-                <span>ACCOUNT.</span>
+                <span>आहे.</span>
               </>
             ) : (
               <>
@@ -982,7 +1039,7 @@ export function AccountPageContent({
         {loadingAuth && (
           <div className="text-center py-12 bg-white rounded-2xl border border-gray-200 shadow-sm max-w-[460px] mx-auto">
             <span className="spinner inline-block !border-gray-300 !border-t-[#F8B018] w-6 h-6" />
-            <p className="text-xs text-gray-500 mt-2 font-medium">Checking session...</p>
+            <p className="text-xs text-gray-500 mt-2 font-medium">{isMr ? 'खाते तपासत आहे...' : 'Checking session...'}</p>
           </div>
         )}
 
@@ -999,11 +1056,11 @@ export function AccountPageContent({
             {/* Mobile Section Switcher Pills + Red Logout Button */}
             <div className="flex md:hidden items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
               {[
-                { id: 'overview', label: 'Account Overview', icon: UserRound },
-                { id: 'bookings', label: 'My Bookings', icon: Ticket },
-                { id: 'wallet', label: 'Wallet & Transactions', icon: Wallet },
-                { id: 'passengers', label: 'Saved Passengers', icon: Users },
-                { id: 'settings', label: 'Profile Settings', icon: Settings },
+                { id: 'overview', label: isMr ? 'खात्याची माहिती' : 'Account Overview', icon: UserRound },
+                { id: 'bookings', label: isMr ? 'माझी तिकिटे' : 'My Bookings', icon: Ticket },
+                { id: 'wallet', label: isMr ? 'वॉलेट व शिल्लक' : 'Wallet & Transactions', icon: Wallet },
+                { id: 'passengers', label: isMr ? 'जतन प्रवासी' : 'Saved Passengers', icon: Users },
+                { id: 'settings', label: isMr ? 'प्रोफाइल सेटिंग' : 'Profile Settings', icon: Settings },
               ].map((item) => {
                 const TabIcon = item.icon
                 const active = activeSection === item.id
@@ -1030,7 +1087,7 @@ export function AccountPageContent({
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer shrink-0 font-bold text-white bg-red-600 hover:bg-red-700 shadow-xs"
               >
                 <LogOut size={14} />
-                <span>Logout</span>
+                <span>{isMr ? 'लॉगआउट' : 'Logout'}</span>
               </button>
             </div>
 
@@ -1049,7 +1106,7 @@ export function AccountPageContent({
                     }`}
                   >
                     <UserRound size={17} />
-                    <span>Account Overview</span>
+                    <span>{isMr ? 'खात्याची माहिती' : 'Account Overview'}</span>
                   </button>
 
                   <button
@@ -1062,7 +1119,7 @@ export function AccountPageContent({
                     }`}
                   >
                     <Ticket size={17} />
-                    <span>My Bookings</span>
+                    <span>{isMr ? 'माझी तिकिटे' : 'My Bookings'}</span>
                   </button>
 
                   <button
@@ -1075,7 +1132,7 @@ export function AccountPageContent({
                     }`}
                   >
                     <Wallet size={17} />
-                    <span>Wallet &amp; Transactions</span>
+                    <span>{isMr ? 'वॉलेट व व्यवहार' : 'Wallet & Transactions'}</span>
                   </button>
 
                   <button
@@ -1088,7 +1145,7 @@ export function AccountPageContent({
                     }`}
                   >
                     <Users size={17} />
-                    <span>Saved Passengers</span>
+                    <span>{isMr ? 'जतन केलेले प्रवासी' : 'Saved Passengers'}</span>
                   </button>
 
                   <button
@@ -1101,7 +1158,7 @@ export function AccountPageContent({
                     }`}
                   >
                     <Settings size={17} />
-                    <span>Profile Settings</span>
+                    <span>{isMr ? 'प्रोफाइल सेटिंग' : 'Profile Settings'}</span>
                   </button>
 
                   <div className="border-t border-gray-100 my-2 pt-3">
@@ -1113,7 +1170,7 @@ export function AccountPageContent({
                       className="w-full h-11 flex items-center justify-center gap-2 px-4 rounded-xl text-sm font-bold text-white bg-red-600 hover:bg-red-700 active:scale-[0.98] shadow-md shadow-red-600/20 border border-red-700/80 transition-all cursor-pointer"
                     >
                       <LogOut size={16} />
-                      <span>Logout</span>
+                      <span>{isMr ? 'लॉगआउट करा' : 'Logout'}</span>
                     </button>
                   </div>
                 </div>
@@ -2262,7 +2319,7 @@ export function AccountPageContent({
                       : 'text-gray-500 hover:text-gray-900'
                   }`}
                 >
-                  Create Account
+                  {isMr ? 'नवीन खाते तयार करा' : 'Create Account'}
                 </button>
                 <button
                   type="button"
@@ -2273,7 +2330,7 @@ export function AccountPageContent({
                       : 'text-gray-500 hover:text-gray-900'
                   }`}
                 >
-                  Log In
+                  {isMr ? 'लॉगिन करा' : 'Log In'}
                 </button>
               </div>
 
@@ -2281,7 +2338,7 @@ export function AccountPageContent({
               {(authError || errorMessage) && (
                 <div>
                   <ThemedErrorBanner
-                    title={authError?.title || 'Notice'}
+                    title={authError?.title || (isMr ? 'सूचना' : 'Notice')}
                     message={authError?.message || errorMessage}
                     suggestion={authError?.suggestion}
                     actionLabel={authError?.action?.label}
@@ -2302,22 +2359,22 @@ export function AccountPageContent({
                     <div className="profile-card-title">
                       <div>
                         <UserRound size={18} />
-                        <h2>Passenger details</h2>
+                        <h2>{isMr ? 'प्रवाशाची माहिती' : 'Passenger details'}</h2>
                       </div>
-                      <span>* Required</span>
+                      <span>{isMr ? '* आवश्यक' : '* Required'}</span>
                     </div>
 
                     <div className="space-y-3">
                       <div>
                         <label htmlFor="regName" className="account-label">
-                          Full name <i>*</i>
+                          {isMr ? 'पूर्ण नाव' : 'Full name'} <i>*</i>
                         </label>
                         <input
                           id="regName"
                           value={regName}
                           onChange={(e) => setRegName(formatTitleCaseWhileTyping(e.target.value))}
                           onBlur={() => setRegName(formatTitleCaseClean(regName))}
-                          placeholder="As per ID proof"
+                          placeholder={isMr ? 'ओळखपत्राप्रमाणे नाव' : 'As per ID proof'}
                           required
                         />
                       </div>
@@ -2325,25 +2382,25 @@ export function AccountPageContent({
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label htmlFor="regGender" className="account-label">
-                            Gender <i>*</i>
+                            {isMr ? 'लिंग (महिला/पुरुष)' : 'Gender'} <i>*</i>
                           </label>
                           <ThemedDropdown
                             id="regGender"
                             value={regGender}
                             onChange={(val) => setRegGender(val as 'Male' | 'Female' | '')}
-                            placeholder="Select"
+                            placeholder={isMr ? 'निवडा' : 'Select'}
                             required
                             icon={null}
                             options={[
-                              { value: 'Male', label: 'Male' },
-                              { value: 'Female', label: 'Female' },
+                              { value: 'Male', label: isMr ? 'पुरुष' : 'Male' },
+                              { value: 'Female', label: isMr ? 'महिला' : 'Female' },
                             ]}
                           />
                         </div>
 
                         <div>
                           <label htmlFor="regAge" className="account-label">
-                            Age <i>*</i>
+                            {isMr ? 'वय' : 'Age'} <i>*</i>
                           </label>
                           <input
                             id="regAge"
@@ -2352,7 +2409,7 @@ export function AccountPageContent({
                             max={100}
                             value={regAge}
                             onChange={(e) => setRegAge(e.target.value)}
-                            placeholder="Age"
+                            placeholder={isMr ? 'वय' : 'Age'}
                             required
                           />
                         </div>
@@ -2360,12 +2417,13 @@ export function AccountPageContent({
 
                       <div>
                         <label htmlFor="regMobile" className="account-label">
-                          Mobile number <i>*</i>
+                          {isMr ? 'मोबाईल नंबर' : 'Mobile number'} <i>*</i>
                         </label>
                         <div className="phone-field">
                           <span>+91</span>
                           <input
                             id="regMobile"
+                            autoComplete="tel"
                             inputMode="numeric"
                             maxLength={10}
                             value={regMobile}
@@ -2378,11 +2436,13 @@ export function AccountPageContent({
 
                       <div>
                         <label htmlFor="regEmail" className="account-label">
-                          Email address <span>(Optional for ticket copy)</span>
+                          {isMr ? 'ईमेल पत्ता' : 'Email address'}{' '}
+                          <span>{isMr ? '(ऐच्छिक - तिकिटाच्या प्रतीसाठी)' : '(Optional for ticket copy)'}</span>
                         </label>
                         <input
                           id="regEmail"
                           type="email"
+                          autoComplete="email"
                           value={regEmail}
                           onChange={(e) => setRegEmail(e.target.value)}
                           placeholder="you@example.com"
@@ -2391,16 +2451,29 @@ export function AccountPageContent({
 
                       <div>
                         <label htmlFor="regPassword" className="account-label">
-                          Create Password <i>*</i>
+                          {isMr ? 'पासवर्ड तयार करा' : 'Create Password'} <i>*</i>
                         </label>
-                        <input
-                          id="regPassword"
-                          type="password"
-                          value={regPassword}
-                          onChange={(e) => setRegPassword(e.target.value)}
-                          placeholder="At least 6 characters"
-                          required
-                        />
+                        <div className="relative">
+                          <input
+                            id="regPassword"
+                            type={showRegPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            value={regPassword}
+                            onChange={(e) => setRegPassword(e.target.value)}
+                            placeholder={isMr ? 'किमान ६ अक्षरे' : 'At least 6 characters'}
+                            style={{ paddingRight: '2.75rem' }}
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowRegPassword((prev) => !prev)}
+                            aria-label={showRegPassword ? (isMr ? 'पासवर्ड लपवा' : 'Hide password') : (isMr ? 'पासवर्ड पहा' : 'Show password')}
+                            title={showRegPassword ? (isMr ? 'पासवर्ड लपवा' : 'Hide password') : (isMr ? 'पासवर्ड पहा' : 'Show password')}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 hover:bg-gray-200/70 transition-colors cursor-pointer bg-transparent border-0"
+                          >
+                            {showRegPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </section>
@@ -2414,7 +2487,7 @@ export function AccountPageContent({
                         onChange={(e) => setRegIdentityConsent(e.target.checked)}
                       />
                       <span>
-                        I confirm my gender and name are accurate as per ID proof. <b>*</b>
+                        {isMr ? 'माझे नाव आणि लिंग ओळखपत्राप्रमाणे बरोबर असल्याची खात्री करतो.' : 'I confirm my gender and name are accurate as per ID proof.'} <b>*</b>
                       </span>
                     </label>
                     <label>
@@ -2425,7 +2498,16 @@ export function AccountPageContent({
                         onChange={(e) => setRegTermsConsent(e.target.checked)}
                       />
                       <span>
-                        I accept the <a href="/policies" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="/policies" target="_blank" rel="noopener noreferrer">Cancellation Policy</a>. <b>*</b>
+                        {isMr ? (
+                          <>
+                            मला <a href="/policies" target="_blank" rel="noopener noreferrer">नियम</a> व <a href="/policies" target="_blank" rel="noopener noreferrer">तिकीट रद्द अटी</a> मान्य आहेत.
+                          </>
+                        ) : (
+                          <>
+                            I accept the <a href="/policies" target="_blank" rel="noopener noreferrer">Terms</a> and <a href="/policies" target="_blank" rel="noopener noreferrer">Cancellation Policy</a>.
+                          </>
+                        )}{' '}
+                        <b>*</b>
                       </span>
                     </label>
                   </div>
@@ -2434,22 +2516,22 @@ export function AccountPageContent({
                     <button type="submit" className="account-primary cursor-pointer" disabled={submitting}>
                       {submitting ? (
                         <>
-                          <span className="spinner" /> Creating account...
+                          <span className="spinner" /> {isMr ? 'खाते तयार होत आहे...' : 'Creating account...'}
                         </>
                       ) : (
                         <>
-                          <LockKeyhole size={17} /> Create account & Continue
+                          <LockKeyhole size={17} /> {isMr ? 'खाते तयार करा व पुढे जा' : 'Create account & Continue'}
                         </>
                       )}
                     </button>
                     <p className="text-center text-xs text-gray-500">
-                      Already have an account?{' '}
+                      {isMr ? 'आधीच खाते आहे का?' : 'Already have an account?'}{' '}
                       <button
                         type="button"
                         onClick={() => handleSwitchTab('login')}
                         className="font-bold text-[#F8B018] hover:underline cursor-pointer"
                       >
-                        Log in here
+                        {isMr ? 'येथे लॉगिन करा' : 'Log in here'}
                       </button>
                     </p>
                   </div>
@@ -2463,38 +2545,52 @@ export function AccountPageContent({
                     <div className="profile-card-title">
                       <div>
                         <LockKeyhole size={18} />
-                        <h2>Account Login</h2>
+                        <h2>{isMr ? 'खात्यात लॉगिन करा' : 'Account Login'}</h2>
                       </div>
-                      <span>Returning Traveller</span>
+                      <span>{isMr ? 'नोंदणीकृत प्रवासी' : 'Returning Traveller'}</span>
                     </div>
 
                     <div className="space-y-3">
                       <div>
                         <label htmlFor="loginIdentifier" className="account-label">
-                          Mobile Number or Email <i>*</i>
+                          {isMr ? 'मोबाईल नंबर किंवा ईमेल' : 'Mobile Number or Email'} <i>*</i>
                         </label>
                         <input
                           id="loginIdentifier"
                           type="text"
+                          autoComplete="username"
                           value={loginIdentifier}
                           onChange={(e) => setLoginIdentifier(e.target.value)}
-                          placeholder="98XXXXXXXX or email"
+                          placeholder={isMr ? '९८XXXXXXXX किंवा ईमेल' : '98XXXXXXXX or email'}
                           required
                         />
                       </div>
 
                       <div>
                         <label htmlFor="loginPassword" className="account-label">
-                          Password <i>*</i>
+                          {isMr ? 'पासवर्ड' : 'Password'} <i>*</i>
                         </label>
-                        <input
-                          id="loginPassword"
-                          type="password"
-                          value={loginPassword}
-                          onChange={(e) => setLoginPassword(e.target.value)}
-                          placeholder="Enter your password"
-                          required
-                        />
+                        <div className="relative">
+                          <input
+                            id="loginPassword"
+                            type={showLoginPassword ? 'text' : 'password'}
+                            autoComplete="current-password"
+                            value={loginPassword}
+                            onChange={(e) => setLoginPassword(e.target.value)}
+                            placeholder={isMr ? 'तुमचा पासवर्ड लिहा' : 'Enter your password'}
+                            style={{ paddingRight: '2.75rem' }}
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowLoginPassword((prev) => !prev)}
+                            aria-label={showLoginPassword ? (isMr ? 'पासवर्ड लपवा' : 'Hide password') : (isMr ? 'पासवर्ड पहा' : 'Show password')}
+                            title={showLoginPassword ? (isMr ? 'पासवर्ड लपवा' : 'Hide password') : (isMr ? 'पासवर्ड पहा' : 'Show password')}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-900 hover:bg-gray-200/70 transition-colors cursor-pointer bg-transparent border-0"
+                          >
+                            {showLoginPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </section>
@@ -2503,22 +2599,22 @@ export function AccountPageContent({
                     <button type="submit" className="account-primary cursor-pointer" disabled={submitting}>
                       {submitting ? (
                         <>
-                          <span className="spinner" /> Signing in...
+                          <span className="spinner" /> {isMr ? 'लॉगिन होत आहे...' : 'Signing in...'}
                         </>
                       ) : (
                         <>
-                          <LockKeyhole size={17} /> Log in to My Account
+                          <LockKeyhole size={17} /> {isMr ? 'माझ्या खात्यात लॉगिन करा' : 'Log in to My Account'}
                         </>
                       )}
                     </button>
                     <p className="text-center text-xs text-gray-500">
-                      Don&apos;t have an account yet?{' '}
+                      {isMr ? 'अजून खाते नाही का?' : "Don't have an account yet?"}{' '}
                       <button
                         type="button"
                         onClick={() => handleSwitchTab('register')}
                         className="font-bold text-[#F8B018] hover:underline cursor-pointer"
                       >
-                        Create account here
+                        {isMr ? 'येथे नवीन खाते तयार करा' : 'Create account here'}
                       </button>
                     </p>
                   </div>
@@ -2597,23 +2693,7 @@ export function AccountPageContent({
 
 export default function AccountPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="account-page flex items-center justify-center min-h-[60vh] font-jakarta animate-in fade-in duration-300">
-          <div className="text-center">
-            <div className="relative w-14 h-14 flex items-center justify-center mx-auto mb-3">
-              <div className="absolute inset-0 rounded-2xl bg-[#F8B018]/15 animate-ping" />
-              <div className="w-12 h-12 rounded-2xl bg-white border border-amber-200 shadow-sm flex items-center justify-center relative z-10">
-                <div className="w-6 h-6 rounded-full border-2 border-amber-100 border-t-[#F8B018] animate-spin" />
-              </div>
-            </div>
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-700 font-mono">
-              Loading...
-            </p>
-          </div>
-        </main>
-      }
-    >
+    <Suspense fallback={<LoadingSplash message="Loading your account..." />}>
       <AccountPageContent />
     </Suspense>
   )

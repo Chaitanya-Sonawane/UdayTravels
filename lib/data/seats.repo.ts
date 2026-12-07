@@ -146,21 +146,26 @@ export class SeatsRepository {
 
     const now = Date.now()
     if (snap.exists) {
-      const data = snap.data() as SeatPublicDoc
-      // Clean expired holds in return payload
-      const cleanedHeld: Record<string, { gender: Gender; expiresAt: number }> = {}
-      for (const [s, h] of Object.entries(data.held || {})) {
-        if (h && typeof h === 'object' && typeof h.expiresAt === 'number' && h.expiresAt > now) {
-          cleanedHeld[s] = h
+      const data = snap.data() as SeatPublicDoc & Record<string, any>
+      const hasDottedLegacyKeys = Object.keys(data).some(
+        (k) => k.startsWith('taken.') || k.startsWith('held.')
+      )
+      if (!hasDottedLegacyKeys) {
+        // Clean expired holds in return payload
+        const cleanedHeld: Record<string, { gender: Gender; expiresAt: number }> = {}
+        for (const [s, h] of Object.entries(data.held || {})) {
+          if (h && typeof h === 'object' && typeof h.expiresAt === 'number' && h.expiresAt > now) {
+            cleanedHeld[s] = h
+          }
         }
-      }
-      return {
-        ...data,
-        held: cleanedHeld,
+        return {
+          ...data,
+          held: cleanedHeld,
+        }
       }
     }
 
-    // Fallback: build from bus_seats if seat_public doesn't exist yet
+    // Fallback or reconcile corrupted legacy docs: build cleanly from bus_seats
     const busSeats = await this.getBusSeats(tripId, date)
     return buildPublicDoc(busSeats, now)
   }
@@ -269,17 +274,25 @@ export class SeatsRepository {
       const newV = (currentDoc?.v || 0) + 1
 
       for (const p of evalPassengers) {
-        updatedSeats[p.seatId] = {
+        const seatEntry: BusSeatEntry = {
           state: 'HELD',
           gender: p.gender,
-          level: evalRes.levels[p.seatId],
-          fam: options?.family ? grp : undefined,
           heldBy: uid,
-          deviceId: options?.deviceId,
           grp,
           holdExpiresAt,
           updatedAt: isoNow,
         }
+        const computedLevel = evalRes.levels[p.seatId]
+        if (computedLevel !== undefined) {
+          seatEntry.level = computedLevel
+        }
+        if (options?.family) {
+          seatEntry.fam = grp
+        }
+        if (options?.deviceId !== undefined) {
+          seatEntry.deviceId = options.deviceId
+        }
+        updatedSeats[p.seatId] = seatEntry
       }
 
       const updatedBusDoc: BusSeatsDoc = {
@@ -295,10 +308,10 @@ export class SeatsRepository {
       const publicDoc = buildPublicDoc(updatedBusDoc, now)
 
       firestoreMeter.recordWrite('bus_seats', docId)
-      t.set(busDocRef, updatedBusDoc, { merge: true })
+      t.set(busDocRef, updatedBusDoc)
 
       firestoreMeter.recordWrite('seat_public', docId)
-      t.set(publicDocRef, publicDoc, { merge: true })
+      t.set(publicDocRef, publicDoc)
 
       return { freshPublicMap: publicDoc }
     })
@@ -355,10 +368,10 @@ export class SeatsRepository {
       const publicDoc = buildPublicDoc(updatedBusDoc, Date.now())
 
       firestoreMeter.recordWrite('bus_seats', docId)
-      t.set(busDocRef, updatedBusDoc, { merge: true })
+      t.set(busDocRef, updatedBusDoc)
 
       firestoreMeter.recordWrite('seat_public', docId)
-      t.set(publicDocRef, publicDoc, { merge: true })
+      t.set(publicDocRef, publicDoc)
     })
   }
 
@@ -374,7 +387,8 @@ export class SeatsRepository {
     grp: string,
     ticketNo: string,
     passengers: Array<{ seat?: string; seatId?: string; gender: string }>,
-    uid?: string
+    _uid?: string,
+    existingBusSeats?: BusSeatsDoc
   ): void {
     const docId = this.getDocId(tripId, date)
     const db = getAdminDb()
@@ -391,6 +405,40 @@ export class SeatsRepository {
     }
 
     const isoNow = new Date().toISOString()
+
+    if (existingBusSeats) {
+      const updatedSeats: Record<string, BusSeatEntry> = {
+        ...(existingBusSeats.seats || {}),
+      }
+      for (const seatId of seatIds) {
+        const mappedGender = genderMap.get(seatId) || 'M'
+        updatedSeats[seatId] = {
+          state: 'CONFIRMED',
+          grp,
+          ticketNo,
+          gender: mappedGender,
+          updatedAt: isoNow,
+        }
+      }
+      const updatedBusDoc: BusSeatsDoc = {
+        tripId,
+        date,
+        departureAt: existingBusSeats.departureAt || 0,
+        seats: updatedSeats,
+        rulesVersion: 2,
+        v: (existingBusSeats.v || 0) + 1,
+        updatedAt: isoNow,
+      }
+      const publicDoc = buildPublicDoc(updatedBusDoc, Date.now())
+
+      firestoreMeter.recordWrite('bus_seats', docId)
+      t.set(busDocRef, updatedBusDoc)
+
+      firestoreMeter.recordWrite('seat_public', docId)
+      t.set(publicDocRef, publicDoc)
+      return
+    }
+
     const busSeatsUpdate: Record<string, unknown> = {
       updatedAt: isoNow,
       rulesVersion: 2,
@@ -410,7 +458,7 @@ export class SeatsRepository {
     firestoreMeter.recordWrite('bus_seats', docId)
     t.update(busDocRef, busSeatsUpdate as any)
 
-    // Dual-write into seat_public
+    // Dual-write into seat_public using t.update so Firestore parses dotted paths cleanly
     const publicUpdate: Record<string, unknown> = {
       updatedAt: isoNow,
     }
@@ -420,7 +468,7 @@ export class SeatsRepository {
     }
 
     firestoreMeter.recordWrite('seat_public', docId)
-    t.set(publicDocRef, publicUpdate as any, { merge: true })
+    t.update(publicDocRef, publicUpdate as any)
   }
 
   /**
@@ -430,7 +478,8 @@ export class SeatsRepository {
     t: FirebaseFirestore.Transaction,
     tripId: string,
     date: string,
-    seatIds: string[]
+    seatIds: string[],
+    existingBusSeats?: BusSeatsDoc
   ): void {
     const docId = this.getDocId(tripId, date)
     const db = getAdminDb()
@@ -438,6 +487,36 @@ export class SeatsRepository {
     const publicDocRef = db.collection('seat_public').doc(docId)
 
     const isoNow = new Date().toISOString()
+
+    if (existingBusSeats) {
+      const updatedSeats: Record<string, BusSeatEntry> = {
+        ...(existingBusSeats.seats || {}),
+      }
+      for (const seatId of seatIds) {
+        updatedSeats[seatId] = {
+          state: 'AVAILABLE',
+          updatedAt: isoNow,
+        }
+      }
+      const updatedBusDoc: BusSeatsDoc = {
+        tripId,
+        date,
+        departureAt: existingBusSeats.departureAt || 0,
+        seats: updatedSeats,
+        rulesVersion: 2,
+        v: (existingBusSeats.v || 0) + 1,
+        updatedAt: isoNow,
+      }
+      const publicDoc = buildPublicDoc(updatedBusDoc, Date.now())
+
+      firestoreMeter.recordWrite('bus_seats', docId)
+      t.set(busDocRef, updatedBusDoc)
+
+      firestoreMeter.recordWrite('seat_public', docId)
+      t.set(publicDocRef, publicDoc)
+      return
+    }
+
     const updatePayload: Record<string, unknown> = {
       updatedAt: isoNow,
     }
@@ -452,7 +531,7 @@ export class SeatsRepository {
     firestoreMeter.recordWrite('bus_seats', docId)
     t.update(busDocRef, updatePayload as any)
 
-    // Also remove from taken/held in seat_public
+    // Also remove from taken/held in seat_public using t.update so Firestore parses dotted paths cleanly
     const publicUpdate: Record<string, unknown> = {
       updatedAt: isoNow,
     }
@@ -462,7 +541,7 @@ export class SeatsRepository {
     }
 
     firestoreMeter.recordWrite('seat_public', docId)
-    t.set(publicDocRef, publicUpdate as any, { merge: true })
+    t.update(publicDocRef, publicUpdate as any)
   }
 
   /**
@@ -508,10 +587,10 @@ export class SeatsRepository {
       const publicDoc = buildPublicDoc(updatedBusDoc, Date.now())
 
       firestoreMeter.recordWrite('bus_seats', docId)
-      t.set(busDocRef, updatedBusDoc, { merge: true })
+      t.set(busDocRef, updatedBusDoc)
 
       firestoreMeter.recordWrite('seat_public', docId)
-      t.set(publicDocRef, publicDoc, { merge: true })
+      t.set(publicDocRef, publicDoc)
 
       // Audit log
       const auditRef = db.collection('admin_audit_logs').doc()
@@ -597,10 +676,10 @@ export class SeatsRepository {
       const publicDoc = buildPublicDoc(updatedBusDoc, Date.now())
 
       firestoreMeter.recordWrite('bus_seats', docId)
-      t.set(busDocRef, updatedBusDoc, { merge: true })
+      t.set(busDocRef, updatedBusDoc)
 
       firestoreMeter.recordWrite('seat_public', docId)
-      t.set(publicDocRef, publicDoc, { merge: true })
+      t.set(publicDocRef, publicDoc)
 
       // Audit log
       const auditRef = db.collection('admin_audit_logs').doc()

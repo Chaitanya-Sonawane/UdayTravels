@@ -175,7 +175,7 @@ export function DailyRouteBusScheduler({
         onClick={() => handleSeatClick(sId)}
         title={`Seat ${sId}: ${isBlocked ? 'Blocked' : 'Available'} (Click to ${isBlocked ? 'unblock' : 'block'})`}
         aria-label={`Seat ${sId} ${state}`}
-        className="group relative inline-flex items-center justify-center p-0 rounded-lg border-0 bg-transparent transition-all duration-150 hover:-translate-y-1 hover:scale-105 active:scale-95 cursor-pointer"
+        className="flow-seat group relative inline-flex items-center justify-center p-0 rounded-lg border-0 bg-transparent transition-all duration-150 hover:-translate-y-1 hover:scale-105 active:scale-95 cursor-pointer"
       >
         <AdminBusSeatGraphic
           seatId={sId}
@@ -549,18 +549,18 @@ export function DailyRouteBusScheduler({
             </div>
           </div>
 
-          {/* Interactive Bus Seat Layout Matrix matching PDF */}
-          <div className="flow-bus-shell flow-seat-map bg-white border-2 border-slate-300 rounded-[28px] p-5 max-w-[420px] mx-auto shadow-sm space-y-4">
-            {/* Front of Bus Header matching PDF */}
-            <div className="flex items-center justify-between pb-3 border-b-2 border-slate-200 text-xs">
+          {/* Interactive Bus Seat Layout Matrix (Vertical Mobile, Horizontal Laptop >=960px) */}
+          <div className="flow-bus-shell flow-seat-map shadow-sm">
+            {/* Front of Bus Header */}
+            <div className="flow-bus-front-header text-xs">
               <span className="text-xs sm:text-sm font-bold text-slate-600">
                 Entrance
               </span>
-              <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
+              <span className="flow-bus-front-label">
                 FRONT OF BUS
               </span>
               <div
-                className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs"
+                className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs shrink-0"
                 title="Driver's Steering Wheel"
               >
                 <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
@@ -573,72 +573,60 @@ export function DailyRouteBusScheduler({
               </div>
             </div>
 
-            {/* Front Row (Seat 1 on left, Seats 2, 3, 4 or 2, 3 on right) matching PDF */}
-            {activeTemplate.frontRow && (
-              <div className="flex items-center justify-between gap-1 sm:gap-2 pb-2">
-                <div className="flex items-center gap-1 sm:gap-1.5">
-                  {activeTemplate.frontRow.leftSeats.map((sId) => renderSchedulerSeat(sId))}
-                  {activeTemplate.frontRow.leftSeats.length < 2 && (
-                    <div className="w-[32px] sm:w-[36px] h-[38px] sm:h-[42px] invisible pointer-events-none" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="flex-1 flex items-center justify-center px-1">
-                  <div className="h-9 w-6 flex items-center justify-center relative">
-                    <span className="text-[10px] font-mono font-bold text-slate-300 select-none">FR</span>
-                    <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 border-r border-dashed border-slate-200" />
+            {/* Front Row + Passenger Rows */}
+            <div className="flow-bus-decks">
+              {activeTemplate.frontRow && (
+                <div className="flow-seat-row">
+                  <div className="flow-seat-col-left">
+                    {activeTemplate.frontRow.leftSeats.map((sId) => renderSchedulerSeat(sId))}
+                    {activeTemplate.frontRow.leftSeats.length < 2 && (
+                      <div className="flow-seat-spacer" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="flow-seat-aisle" aria-hidden="true">
+                    <span className="relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400 select-none">
+                      FR
+                    </span>
+                  </div>
+                  <div className="flow-seat-col-right">
+                    {activeTemplate.frontRow.rightSeats.map((sId) => renderSchedulerSeat(sId))}
                   </div>
                 </div>
-                <div className="flex items-center gap-1 sm:gap-1.5">
-                  {activeTemplate.frontRow.rightSeats.map((sId) => renderSchedulerSeat(sId))}
-                </div>
-              </div>
-            )}
+              )}
 
-            {/* Rows */}
-            <div className="space-y-2">
-              {activeTemplate.rows.map((row) => (
-                <div key={row.rowLabel} className="flex items-center justify-between gap-1 sm:gap-2">
-                  {/* Left Side */}
-                  <div className="flex items-center gap-1 sm:gap-1.5">
-                    {row.leftSeats.map((sId) => renderSchedulerSeat(sId))}
-                  </div>
-
-                  {/* Center Aisle */}
-                  <div className="flex-1 flex items-center justify-center px-1">
-                    <div className="h-9 w-6 flex items-center justify-center relative">
-                      <span className="text-[10px] font-mono font-bold text-slate-300 select-none">
+              <div className="flow-seat-rows">
+                {activeTemplate.rows.map((row) => (
+                  <div key={row.rowLabel} className="flow-seat-row">
+                    <div className="flow-seat-col-left">
+                      {row.leftSeats.map((sId) => renderSchedulerSeat(sId))}
+                    </div>
+                    <div className="flow-seat-aisle" aria-hidden="true">
+                      <span className="relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400 select-none">
                         {row.rowLabel}
                       </span>
-                      <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 border-r border-dashed border-slate-200" />
+                    </div>
+                    <div className="flow-seat-col-right">
+                      {row.rightSeats.map((sId) => renderSchedulerSeat(sId))}
                     </div>
                   </div>
-
-                  {/* Right Side */}
-                  <div className="flex items-center gap-1 sm:gap-1.5">
-                    {row.rightSeats.map((sId) => renderSchedulerSeat(sId))}
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
 
             {/* Rear Bench */}
             {activeTemplate.rearBench.length > 0 && (
-              <div className="pt-3 border-t-2 border-slate-200">
-                <span className="text-[10px] text-slate-400 uppercase font-bold block text-center mb-2 font-mono">
-                  Rear Bench ({activeTemplate.rearBench.length} Seats)
-                </span>
-                <div className="flex justify-between gap-1 sm:gap-1.5">
-                  {activeTemplate.rearBench.map((sId) => renderSchedulerSeat(sId))}
-                </div>
+              <div className="flow-seat-row-rear">
+                {activeTemplate.rearBench.map((sId) => renderSchedulerSeat(sId))}
               </div>
             )}
 
-            {/* Back of Bus Footer matching PDF */}
-            <div className="pt-3 border-t-2 border-slate-200 text-center">
+            {/* Back of Bus Footer */}
+            <div className="flow-bus-back-footer">
               <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
                 BACK OF BUS
               </span>
             </div>
+          </div>
 
             {/* Rules & Legend matching frontend */}
             <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-4 text-[11px] font-bold text-slate-500">
@@ -651,7 +639,6 @@ export function DailyRouteBusScheduler({
                 <span className="text-amber-700">Blocked</span>
               </span>
             </div>
-          </div>
         </div>
 
         {/* STEP 1D: TRIP TIMETABLE & FARE PRICING */}

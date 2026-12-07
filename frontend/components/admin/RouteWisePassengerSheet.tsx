@@ -29,6 +29,10 @@ import {
   X,
   ExternalLink,
   SlidersHorizontal,
+  Ban,
+  Copy,
+  Receipt,
+  Ticket,
 } from 'lucide-react'
 import { RouteId, ROUTES } from '@/lib/config/routes'
 import { todayIST } from '@/lib/time/ist'
@@ -37,7 +41,11 @@ import {
   PUNE_DROP_RAW,
   PUNE_PICKUP_RAW,
 } from '@/lib/routes/seed-data'
-import { RoutePassengerRecord, StopCountBreakdown } from '@/app/api/admin/route-passengers/route'
+import {
+  RoutePassengerRecord,
+  RouteTripBreakdown,
+  StopCountBreakdown,
+} from '@/app/api/admin/route-passengers/route'
 import { ThemedDatePickerModal } from '@/components/ui/ThemedDatePickerModal'
 
 function formatISTTime(isoString: string): string {
@@ -67,26 +75,60 @@ function formatDisplayDate(dateStr: string): string {
   }
 }
 
-export function RouteWisePassengerSheet() {
+export function RouteWisePassengerSheet({
+  initialRoute,
+  initialDate,
+  initialTripId,
+}: {
+  initialRoute?: RouteId
+  initialDate?: string
+  initialTripId?: string
+} = {}) {
   // Route selection: separate booking list for each route
-  const [selectedRoute, setSelectedRoute] = useState<RouteId>('AHM_PUN')
-  const [selectedDate, setSelectedDate] = useState<string>(todayIST())
-  const [selectedTripId, setSelectedTripId] = useState<string>('ALL')
+  const [selectedRoute, setSelectedRoute] = useState<RouteId>(initialRoute || 'AHM_PUN')
+  const [selectedDate, setSelectedDate] = useState<string>(initialDate || todayIST())
+  const [selectedTripId, setSelectedTripId] = useState<string>(initialTripId || 'ALL')
   const [availableTrips, setAvailableTrips] = useState<any[]>([])
+
+  useEffect(() => {
+    if (initialRoute) setSelectedRoute(initialRoute)
+  }, [initialRoute])
+  useEffect(() => {
+    if (initialDate) setSelectedDate(initialDate)
+  }, [initialDate])
+  useEffect(() => {
+    if (initialTripId) setSelectedTripId(initialTripId)
+  }, [initialTripId])
 
   // Passenger data state
   const [loading, setLoading] = useState(false)
   const [passengers, setPassengers] = useState<RoutePassengerRecord[]>([])
   const [stopBreakdown, setStopBreakdown] = useState<StopCountBreakdown[]>([])
+  const [tripBreakdown, setTripBreakdown] = useState<RouteTripBreakdown[]>([])
+  const [routeSummary, setRouteSummary] = useState<{
+    maleCount: number
+    femaleCount: number
+    totalRevenueInr: number
+    totalCapacity: number
+  } | null>(null)
   const [otherRouteCount, setOtherRouteCount] = useState<number>(0)
   const [otherRouteBoarded, setOtherRouteBoarded] = useState<number>(0)
 
   // Filters & search
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'BOARDED'>('ALL')
+  const [genderFilter, setGenderFilter] = useState<'ALL' | 'male' | 'female'>('ALL')
+  const [channelFilter, setChannelFilter] = useState<'ALL' | 'ONLINE' | 'WALLET' | 'COUNTER'>('ALL')
   const [filterStop, setFilterStop] = useState<string>('ALL')
   const [groupByStop, setGroupByStop] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
+  const [copiedTicket, setCopiedTicket] = useState<string | null>(null)
+
+  // Quick cancel state directly from passenger card
+  const [cancelTarget, setCancelTarget] = useState<RoutePassengerRecord | null>(null)
+  const [cancelReason, setCancelReason] = useState('Customer request at counter')
+  const [cancelWaiveFee, setCancelWaiveFee] = useState(false)
+  const [cancellingTicket, setCancellingTicket] = useState(false)
 
   // Notifications & UI state
   const [actionNotice, setActionNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null)
@@ -158,6 +200,8 @@ export function RouteWisePassengerSheet() {
         if (data.success) {
           setPassengers(data.passengers || [])
           setStopBreakdown(data.stopBreakdown || [])
+          setTripBreakdown(data.tripBreakdown || [])
+          setRouteSummary(data.routeSummary || null)
         }
 
         // Fetch counts for other route in background to keep tab badges synchronized
@@ -317,19 +361,15 @@ export function RouteWisePassengerSheet() {
   const pendingCount = totalCount - boardedCount
   const boardingPct = totalCount > 0 ? Math.round((boardedCount / totalCount) * 100) : 0
 
-  // Filter passengers by search, status, and stop
+  // Filter passengers by search, status, gender, payment channel, and stop
   const filteredPassengers = useMemo(() => {
     return passengers.filter((p) => {
-      // Status filter
       if (statusFilter === 'BOARDED' && !p.boarded) return false
       if (statusFilter === 'PENDING' && p.boarded) return false
+      if (genderFilter !== 'ALL' && p.gender !== genderFilter) return false
+      if (channelFilter !== 'ALL' && p.bookingChannel !== channelFilter) return false
+      if (filterStop !== 'ALL' && p.pickupStop !== filterStop) return false
 
-      // Stop filter
-      if (filterStop !== 'ALL' && p.pickupStop !== filterStop) {
-        return false
-      }
-
-      // Search query
       if (!searchQuery.trim()) return true
       const q = searchQuery.toLowerCase().trim()
       return (
@@ -338,10 +378,42 @@ export function RouteWisePassengerSheet() {
         p.pickupStop.toLowerCase().includes(q) ||
         p.dropStop.toLowerCase().includes(q) ||
         p.seatNo.toLowerCase().includes(q) ||
-        p.ticketNo.toLowerCase().includes(q)
+        p.ticketNo.toLowerCase().includes(q) ||
+        p.busNumber.toLowerCase().includes(q)
       )
     })
-  }, [passengers, statusFilter, filterStop, searchQuery])
+  }, [passengers, statusFilter, genderFilter, channelFilter, filterStop, searchQuery])
+
+  const handleQuickCancel = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!cancelTarget) return
+    setCancellingTicket(true)
+    try {
+      const res = await fetch('/api/admin/cancellations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ticketNo: cancelTarget.ticketNo,
+          reason: cancelReason,
+          waiveFee: cancelWaiveFee,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        throw new Error(data.error?.message || data.error || 'Failed to cancel ticket')
+      }
+      setActionNotice({
+        type: 'success',
+        text: `✓ Cancelled ticket ${cancelTarget.ticketNo} (${cancelTarget.name}, Seat ${cancelTarget.seatNo}) and released seat.`,
+      })
+      setCancelTarget(null)
+      await fetchRoutePassengers()
+    } catch (err: any) {
+      setActionNotice({ type: 'error', text: err.message || 'Cancellation failed' })
+    } finally {
+      setCancellingTicket(false)
+    }
+  }
 
   // Grouped passengers by pickup stop
   const groupedByStopList = useMemo(() => {
@@ -381,13 +453,37 @@ export function RouteWisePassengerSheet() {
       return
     }
 
-    const headers = ['Sr No', 'Name', 'Pickup Point', 'Number', 'Seat', 'Boarded Status', 'Boarded At']
+    const headers = [
+      'Sr No',
+      'Ticket No',
+      'Name',
+      'Gender',
+      'Age',
+      'Mobile',
+      'Departure Bus',
+      'Pickup Point',
+      'Drop Point',
+      'Seat',
+      'Fare (INR)',
+      'Payment Channel',
+      'Booked Time',
+      'Boarded Status',
+      'Boarded At',
+    ]
     const rows = passengers.map((p) => [
       p.srNo,
+      `"${p.ticketNo}"`,
       `"${p.name.replace(/"/g, '""')}"`,
-      `"${p.pickupStop} (${p.pickupTime})"`,
+      `"${p.gender}"`,
+      p.age,
       `"${p.mobile}"`,
+      `"${p.departureTime} (${p.busNumber})"`,
+      `"${p.pickupStop} (${p.pickupTime})"`,
+      `"${p.dropStop}"`,
       `"${p.seatNo}"`,
+      p.fare,
+      `"${p.bookingChannel || p.paymentMethod}"`,
+      `"${p.bookedAtFormatted || ''}"`,
       p.boarded ? 'BOARDED' : 'PENDING',
       p.boardedAt ? `"${formatISTTime(p.boardedAt)}"` : '""',
     ])
@@ -634,6 +730,71 @@ export function RouteWisePassengerSheet() {
           </button>
         </div>
 
+        {/* Per-Bus Departure Breakdown Cards for Selected Route */}
+        {tripBreakdown.length > 0 && (
+          <div className="pt-1 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-600 font-bold">
+              <span>Bus Departures on {ROUTES[selectedRoute].name}</span>
+              {routeSummary && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200">
+                    Male: {routeSummary.maleCount}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-pink-50 text-pink-800 border border-pink-200">
+                    Female: {routeSummary.femaleCount}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono">
+                    Revenue: ₹{routeSummary.totalRevenueInr.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {tripBreakdown.map((t) => {
+                const isActive = selectedTripId === t.tripId
+                const occPct = t.totalSeats > 0 ? Math.round((t.bookedSeats / t.totalSeats) * 100) : 0
+                return (
+                  <button
+                    key={t.tripId}
+                    type="button"
+                    onClick={() => setSelectedTripId(isActive ? 'ALL' : t.tripId)}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-[#0B0F19] text-white border-[#0B0F19] shadow-sm'
+                        : 'bg-gray-50/80 hover:bg-amber-50/60 border-gray-200 text-gray-900'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-black text-xs">
+                        {t.departureTime} → {t.arrivalTime}
+                      </span>
+                      <span
+                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md ${
+                          isActive ? 'bg-[#F8B018] text-black' : 'bg-white border border-gray-200 text-gray-700'
+                        }`}
+                      >
+                        {t.busNumber}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-[11px] font-semibold opacity-90">
+                      <span>
+                        {t.bookedSeats}/{t.totalSeats} Booked · {t.boardedCount} Boarded
+                      </span>
+                      <span className="font-mono font-bold">₹{t.revenueInr.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className={`w-full h-1.5 rounded-full mt-1.5 overflow-hidden ${isActive ? 'bg-white/20' : 'bg-gray-200'}`}>
+                      <div
+                        className={`h-full rounded-full ${isActive ? 'bg-[#F8B018]' : 'bg-emerald-500'}`}
+                        style={{ width: `${Math.min(100, occPct)}%` }}
+                      />
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Action Notice Toast */}
         {actionNotice && (
           <div
@@ -689,7 +850,7 @@ export function RouteWisePassengerSheet() {
           </div>
 
           {/* Quick Filters */}
-          <div className="flex items-center gap-1.5 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-1.5 self-start sm:self-auto">
             <div className="flex items-center bg-gray-100 p-1 rounded-xl text-xs font-bold">
               <button
                 type="button"
@@ -725,6 +886,29 @@ export function RouteWisePassengerSheet() {
                 Pending ({pendingCount})
               </button>
             </div>
+
+            <select
+              value={genderFilter}
+              onChange={(e) => setGenderFilter(e.target.value as any)}
+              className="px-2.5 py-1.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 bg-white"
+              aria-label="Filter by gender"
+            >
+              <option value="ALL">All Genders</option>
+              <option value="male">Male Only</option>
+              <option value="female">Female Only</option>
+            </select>
+
+            <select
+              value={channelFilter}
+              onChange={(e) => setChannelFilter(e.target.value as any)}
+              className="px-2.5 py-1.5 rounded-xl border border-gray-200 text-xs font-bold text-gray-700 bg-white"
+              aria-label="Filter by payment channel"
+            >
+              <option value="ALL">All Channels</option>
+              <option value="ONLINE">Online / UPI</option>
+              <option value="WALLET">Uday Wallet</option>
+              <option value="COUNTER">Counter Cash</option>
+            </select>
 
             {/* Toggle Grouping */}
             <button
@@ -1057,12 +1241,79 @@ export function RouteWisePassengerSheet() {
         }}
         minDate={today}
       />
+
+      {/* Quick Inline Cancellation Modal */}
+      {cancelTarget && (
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-2xl max-w-md w-full p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-sm font-black text-gray-950">
+                  Cancel Ticket {cancelTarget.ticketNo}
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  {cancelTarget.name} · Seat {cancelTarget.seatNo} · {cancelTarget.pickupStop} → {cancelTarget.dropStop}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600 cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleQuickCancel} className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-gray-600 uppercase mb-1">
+                  Cancellation Reason
+                </label>
+                <select
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-900 bg-gray-50"
+                >
+                  <option value="Customer request at counter">Customer request at counter</option>
+                  <option value="Phone call cancellation request">Phone call cancellation request</option>
+                  <option value="Passenger no-show before departure">Passenger no-show before departure</option>
+                  <option value="Bus rescheduling / operator override">Bus rescheduling / operator override</option>
+                </select>
+              </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-gray-800 bg-amber-50/70 border border-amber-200 p-3 rounded-xl cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cancelWaiveFee}
+                  onChange={(e) => setCancelWaiveFee(e.target.checked)}
+                />
+                <span>Waive cancellation fee (100% refund)</span>
+              </label>
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCancelTarget(null)}
+                  className="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-700 cursor-pointer"
+                >
+                  Keep Ticket
+                </button>
+                <button
+                  type="submit"
+                  disabled={cancellingTicket}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  <Ban size={13} />
+                  <span>{cancellingTicket ? 'Cancelling...' : 'Confirm Cancel & Release Seat'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 
   // -------------------------------------------------------------
   // HELPER: RENDER MODERN PASSENGER CARD
-  // Focused specifically on: Sr No, Name, Pickup point, Number, and Tick!
   // -------------------------------------------------------------
   function renderPassengerCard(p: RoutePassengerRecord) {
     const isToggling = togglingSeat === p.seatNo
@@ -1076,7 +1327,7 @@ export function RouteWisePassengerSheet() {
             : 'bg-white border-gray-200 hover:border-amber-300 hover:shadow-sm'
         }`}
       >
-        {/* Left Side: Sr No, Name, Seat Tag, Pickup Point & Phone Number */}
+        {/* Left Side: Sr No, Name, Seat, Ticket, Route Leg, Contact */}
         <div className="flex items-start sm:items-center gap-3.5 flex-1 min-w-0">
           {/* 1. SR NO */}
           <div className="shrink-0 flex flex-col items-center justify-center">
@@ -1095,8 +1346,8 @@ export function RouteWisePassengerSheet() {
           </div>
 
           {/* Details Column */}
-          <div className="flex-1 min-w-0 space-y-1">
-            {/* 2. NAME & SEAT */}
+          <div className="flex-1 min-w-0 space-y-1.5">
+            {/* 2. NAME, SEAT, GENDER/AGE, TICKET NO, CHANNEL & FARE */}
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="text-sm sm:text-base font-black text-gray-950 truncate">
                 {p.name}
@@ -1104,31 +1355,67 @@ export function RouteWisePassengerSheet() {
               <span className="px-2 py-0.5 rounded-md bg-[#F8B018]/20 border border-[#F8B018]/50 text-amber-950 font-mono font-black text-[11px]">
                 Seat {p.seatNo}
               </span>
-              <span className="text-[10px] uppercase font-bold text-gray-400">
-                ({p.gender === 'female' ? 'Female' : 'Male'}, {p.age}y)
+              <span
+                className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-md border ${
+                  p.gender === 'female'
+                    ? 'bg-pink-50 text-pink-800 border-pink-200'
+                    : 'bg-blue-50 text-blue-800 border-blue-200'
+                }`}
+              >
+                {p.gender === 'female' ? 'Female' : 'Male'} · {p.age}y
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gray-100 text-gray-800 font-mono text-[11px] font-bold">
+                <Ticket size={11} className="text-gray-500" />
+                <span>{p.ticketNo}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(p.ticketNo)
+                    setCopiedTicket(p.ticketNo)
+                    setTimeout(() => setCopiedTicket(null), 1500)
+                  }}
+                  className="text-gray-400 hover:text-gray-800 cursor-pointer"
+                  title="Copy Ticket No"
+                >
+                  {copiedTicket === p.ticketNo ? (
+                    <Check size={11} className="text-emerald-600" />
+                  ) : (
+                    <Copy size={11} />
+                  )}
+                </button>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-900 border border-emerald-200 text-[11px] font-bold">
+                <Receipt size={11} />
+                <span>
+                  ₹{p.fare} · {p.bookingChannel === 'COUNTER' ? 'Counter' : p.bookingChannel === 'WALLET' ? 'Wallet' : 'Online'}
+                </span>
               </span>
             </div>
 
-            {/* 3. PICKUP POINT & 4. NUMBER */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600">
-              {/* Pickup Point */}
+            {/* 3. ROUTE LEG (PICKUP -> DROP) & BUS DEPARTURE */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
               <div className="flex items-center gap-1.5 font-bold text-gray-900">
                 <MapPin size={13} className="text-[#F8B018] shrink-0" />
                 <span className="text-amber-950 font-black">{p.pickupStop}</span>
                 <span className="text-[11px] font-mono text-gray-500 font-medium">
                   ({p.pickupTime})
                 </span>
+                <ArrowRight size={12} className="text-gray-400" />
+                <span className="font-bold text-gray-800">{p.dropStop}</span>
                 <span className="text-[10px] font-mono text-gray-400 font-normal">
                   · Stop #{p.pickupSequence}
                 </span>
               </div>
+              <span className="text-[11px] font-mono text-gray-500 bg-gray-50 border border-gray-200 px-2 py-0.5 rounded-md">
+                {p.departureTime} · {p.busNumber}
+              </span>
+            </div>
 
-              {/* Passenger Contact Number with Instant Call & WhatsApp */}
+            {/* 4. MOBILE, CALL/WHATSAPP, BOOKING TIME & ACTIONS */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-600">
               <div className="flex items-center gap-1.5 font-mono text-xs text-gray-800">
                 <Phone size={12} className="text-gray-400 shrink-0" />
                 <span className="font-bold">{p.mobile}</span>
-
-                {/* Direct Phone Dialer */}
                 <a
                   href={`tel:${p.mobile.replace(/\s+/g, '')}`}
                   className="w-5 h-5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 flex items-center justify-center transition-colors print:hidden"
@@ -1136,8 +1423,6 @@ export function RouteWisePassengerSheet() {
                 >
                   <Phone size={10} />
                 </a>
-
-                {/* Direct WhatsApp Message */}
                 <a
                   href={`https://wa.me/${p.mobile.replace(/\D/g, '')}?text=Hello%20${encodeURIComponent(
                     p.name
@@ -1156,6 +1441,32 @@ export function RouteWisePassengerSheet() {
                   <MessageSquare size={10} />
                 </a>
               </div>
+              {p.bookedAtFormatted && (
+                <span className="text-[11px] text-gray-400">
+                  Booked {p.bookedAtFormatted}
+                </span>
+              )}
+              <a
+                href={`/ticket/${encodeURIComponent(p.ticketNo)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:underline print:hidden"
+              >
+                <span>View E-Ticket</span>
+                <ExternalLink size={10} />
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setCancelReason('Customer request at counter')
+                  setCancelWaiveFee(false)
+                  setCancelTarget(p)
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:text-rose-800 hover:underline cursor-pointer print:hidden bg-transparent border-0"
+              >
+                <Ban size={10} />
+                <span>Cancel Ticket</span>
+              </button>
             </div>
           </div>
         </div>

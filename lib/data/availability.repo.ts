@@ -22,25 +22,29 @@ export class AvailabilityRepository {
     return snap.data() as AvailabilityDoc
   }
 
-  /**
-   * Adjusts the booked seat counter atomically inside a Firestore transaction.
-   * Ensures booked count never drops below 0 or exceeds bus capacity.
-   */
-  static async adjustBookedInTx(
+  static async readAvailabilitySnapInTx(
     t: FirebaseFirestore.Transaction,
+    routeId: string,
+    date: string
+  ): Promise<{ docRef: FirebaseFirestore.DocumentReference; docId: string; docData: AvailabilityDoc }> {
+    const docId = this.getDocId(routeId, date)
+    const db = getAdminDb()
+    const docRef = db.collection('availability').doc(docId)
+    firestoreMeter.recordRead('availability', docId)
+    const snap = await t.get(docRef)
+    const docData = snap.exists ? (snap.data() as AvailabilityDoc) : {}
+    return { docRef, docId, docData }
+  }
+
+  static applyBookedAdjustmentInTx(
+    t: FirebaseFirestore.Transaction,
+    snapshot: { docRef: FirebaseFirestore.DocumentReference; docId: string; docData: AvailabilityDoc },
     routeId: string,
     date: string,
     tripId: string,
     delta: number
-  ): Promise<number> {
-    const docId = this.getDocId(routeId, date)
-    const db = getAdminDb()
-    const docRef = db.collection('availability').doc(docId)
-
-    firestoreMeter.recordRead('availability', docId)
-    const snap = await t.get(docRef)
-    const docData = snap.exists ? (snap.data() as AvailabilityDoc) : {}
-
+  ): number {
+    const { docRef, docId, docData } = snapshot
     const defaultTrip = TripsRepository.generateDefaultTrips(date, routeId).find(
       (d) => d.tripId === tripId
     )
@@ -122,5 +126,20 @@ export class AvailabilityRepository {
     }
 
     return nextBooked
+  }
+
+  /**
+   * Adjusts the booked seat counter atomically inside a Firestore transaction.
+   * Ensures booked count never drops below 0 or exceeds bus capacity.
+   */
+  static async adjustBookedInTx(
+    t: FirebaseFirestore.Transaction,
+    routeId: string,
+    date: string,
+    tripId: string,
+    delta: number
+  ): Promise<number> {
+    const snapshot = await this.readAvailabilitySnapInTx(t, routeId, date)
+    return this.applyBookedAdjustmentInTx(t, snapshot, routeId, date, tripId, delta)
   }
 }

@@ -290,7 +290,7 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
           {/* Continuous Track Spine (Transit through duration bar) */}
           <div 
             aria-hidden="true"
-            className="absolute -left-7 sm:-left-8 top-0 bottom-0 w-[2px] translate-x-[9px] bg-gradient-to-b from-amber-300 via-slate-300 to-slate-400 pointer-events-none" 
+            className="absolute -left-7 sm:-left-8 top-0 bottom-0 w-[2px] translate-x-[9px] bg-gradient-to-b from-amber-300 via-blue-300 to-blue-500 pointer-events-none" 
           />
 
           {/* Small Transit Marker on Spine */}
@@ -298,7 +298,7 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
             aria-hidden="true"
             className="absolute -left-7 sm:-left-8 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center z-10"
           >
-            <div className="w-2 h-2 rounded-full bg-slate-400 ring-2 ring-white shadow-xs" />
+            <div className="w-2 h-2 rounded-full bg-blue-500 ring-2 ring-white shadow-xs" />
           </div>
 
           <div className="min-w-0">
@@ -316,15 +316,15 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
           {/* Continuous Track Spine (Ending cleanly at destination dot) */}
           <div 
             aria-hidden="true"
-            className="absolute -left-7 sm:-left-8 top-0 h-6 w-[2px] translate-x-[9px] bg-slate-400 pointer-events-none" 
+            className="absolute -left-7 sm:-left-8 top-0 h-6 w-[2px] translate-x-[9px] bg-blue-500 pointer-events-none" 
           />
 
-          {/* Bottom Navy Dot */}
+          {/* Bottom Blue Dot */}
           <div 
             aria-hidden="true"
             className="absolute -left-7 sm:-left-8 top-4 w-5 h-5 flex items-center justify-center z-10"
           >
-            <div className="w-3.5 h-3.5 rounded-full bg-[#0F172A] ring-4 ring-slate-300/70 shadow-xs" />
+            <div className="w-3.5 h-3.5 rounded-full bg-[#2563EB] ring-4 ring-blue-200/80 shadow-xs" />
           </div>
 
           {/* Arrival Content */}

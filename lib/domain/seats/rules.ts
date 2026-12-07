@@ -73,7 +73,9 @@ export function normalizeSeats(
     const res: Record<string, SeatState> = {}
     if (input.taken) {
       for (const [s, g] of Object.entries(input.taken)) {
-        res[s] = { state: 'CONFIRMED', gender: g as Gender }
+        if (g === 'F' || g === 'M') {
+          res[s] = { state: 'CONFIRMED', gender: g }
+        }
       }
     }
     if (input.held) {
@@ -152,6 +154,25 @@ export function neighbours(seatId: string): string[] {
   if (seatId === '4') return ['3']
   const row = seatId.charAt(0)
   const col = seatId.slice(1)
+  // Rear bench J1..J6 has 6 continuous adjacent seats (no central aisle)
+  if (row === 'J') {
+    switch (col) {
+      case '1':
+        return ['J2']
+      case '2':
+        return ['J1', 'J3']
+      case '3':
+        return ['J2', 'J4']
+      case '4':
+        return ['J3', 'J5']
+      case '5':
+        return ['J4', 'J6']
+      case '6':
+        return ['J5']
+      default:
+        return []
+    }
+  }
   switch (col) {
     case '1':
       return [`${row}2`]
@@ -472,18 +493,33 @@ export function suggestSeats(
   const nPax = group.pax.length
   if (nPax === 0 || nPax > FAMILY_MAX) return []
 
+  const REAR_BENCH_SET = new Set<string>(REAR_BENCH_SEATS)
+  const hasMale = group.pax.some((p) => p.gender === 'M')
+  const hasFemale = group.pax.some((p) => p.gender === 'F')
+  const isMixedGender = hasMale && hasFemale
+  const isMaleOnly = hasMale && !hasFemale
+  const isFemaleOnly = hasFemale && !hasMale
+  const prefersRearArea = group.pax.some((p) => p.prefs?.area === 'rear')
+  const allowRearFamilyTogether = Boolean(group.family && isMixedGender)
+
   const suggestions: Suggestion[] = []
-  const seenCombos = new Set<string>()
+  const seenCombos = new Map<string, number>()
 
   // Helper to add suggestion if valid under evaluate() and gender rules
   const tryAddSuggestion = (
     seatIds: string[],
     baseScore: number,
-    reason: Suggestion['reason']
+    reason: Suggestion['reason'],
+    opts?: { allowMixedRearFamily?: boolean }
   ) => {
     if (seatIds.length !== nPax) return
     const key = [...seatIds].sort().join(',')
-    if (seenCombos.has(key)) return
+
+    const usesRearBench = seatIds.some((s) => REAR_BENCH_SET.has(s))
+    const isAllRearBench = seatIds.every((s) => REAR_BENCH_SET.has(s))
+    const useFamilyCoPax = Boolean(
+      opts?.allowMixedRearFamily && allowRearFamilyTogether && isAllRearBench
+    )
 
     const evalPax: Pax[] = group.pax.map((p, idx) => ({
       seatId: seatIds[idx] || '',
@@ -492,81 +528,109 @@ export function suggestSeats(
     }))
 
     // 1. Strict Gender Separation in Suggestions:
-    // A male and female passenger must NEVER be neighbours (adjacent).
+    // A male and female passenger must NEVER be neighbours with strangers.
+    // Exception: Mixed-gender families (men + women together) booking Rear Bench J1..J6.
     for (const p of evalPax) {
       const pGender: Gender = p.gender === 'F' ? 'F' : 'M'
       const adjSeats = neighbours(p.seatId)
       for (const adj of adjSeats) {
-        // Bus check
+        // Bus stranger check (always enforced)
         const busG = getActiveSeatGender(normalized[adj], now)
         if (busG && busG !== pGender) return
 
-        // Companion check: companions in suggestion cannot be mixed-gender neighbours
-        const coPax = evalPax.find((o) => o.seatId === adj)
-        if (coPax) {
-          const coG: Gender = coPax.gender === 'F' ? 'F' : 'M'
-          if (coG !== pGender) return
+        // Companion check
+        if (!useFamilyCoPax) {
+          const coPax = evalPax.find((o) => o.seatId === adj)
+          if (coPax) {
+            const coG: Gender = coPax.gender === 'F' ? 'F' : 'M'
+            if (coG !== pGender) return
+          }
         }
       }
 
       // 2. Strict 3-Seat Bench Gender Rule:
-      // "for the 3 seats if one seat is for male or female then the other 2 will be also for female/male"
       if (isThreeSeatSide(p.seatId)) {
         const bench = threeSeatBenchOf(p.seatId)
         for (const bSeat of bench) {
           if (bSeat !== p.seatId) {
-            // Bus check
+            // Bus stranger check (always enforced)
             const busBG = getActiveSeatGender(normalized[bSeat], now)
             if (busBG && busBG !== pGender) return
 
-            // Companion check: 3-seat bench can never have mixed genders
-            const coPax = evalPax.find((o) => o.seatId === bSeat)
-            if (coPax) {
-              const coG: Gender = coPax.gender === 'F' ? 'F' : 'M'
-              if (coG !== pGender) return
+            // Companion check
+            if (!useFamilyCoPax) {
+              const coPax = evalPax.find((o) => o.seatId === bSeat)
+              if (coPax) {
+                const coG: Gender = coPax.gender === 'F' ? 'F' : 'M'
+                if (coG !== pGender) return
+              }
             }
           }
         }
       }
     }
 
-    // Pass evaluate with strict non-adjacent check
     const evalRes = evaluate(
       normalized,
-      { family: false, acceptAdjacent: false, pax: evalPax },
+      { family: useFamilyCoPax, acceptAdjacent: false, pax: evalPax },
       now,
       departureAt
     )
 
     if (!evalRes.ok) return
 
-    // Calculate tie-breaker bonus from preferences
+    // Calculate tie-breaker bonus from user preferences (weighted high enough to honor preference cleanly)
     let prefScore = 0
     for (let i = 0; i < nPax; i++) {
       const p = group.pax[i]
       const sId = seatIds[i]
       if (p && sId) {
-        if (matchesSeatType(sId, p.prefs?.seatType)) prefScore += 10
-        if (matchesArea(sId, p.prefs?.area)) {
+        const seatTypePref = p.prefs?.seatType
+        const areaPref = p.prefs?.area
+        if (seatTypePref && seatTypePref !== 'any' && matchesSeatType(sId, seatTypePref)) {
+          prefScore += 40
+        }
+        if (areaPref && areaPref !== 'any' && matchesArea(sId, areaPref)) {
           const isExtremeArea =
-            (['1', '2', '3', '4'].includes(sId) && p.prefs?.area === 'front') ||
-            (sId.startsWith('J') && p.prefs?.area === 'rear')
-          prefScore += isExtremeArea ? 15 : 5
+            (['1', '2', '3', '4'].includes(sId) && areaPref === 'front') ||
+            (sId.startsWith('J') && areaPref === 'rear')
+          prefScore += isExtremeArea ? 55 : 35
         }
       }
     }
 
-    seenCombos.add(key)
+    // Rear Bench J1..J6 Preference Policy:
+    // Strongly prefer J1..J6 for men OR for men + women booking together (family),
+    // while prioritizing H/I & main rows A..I for female-only travelers (unless full).
+    let rearPolicyDelta = 0
+    if (usesRearBench) {
+      const rearSeatCount = seatIds.filter((s) => REAR_BENCH_SET.has(s)).length
+      if (isFemaleOnly) {
+        rearPolicyDelta = -(60 + 45 * rearSeatCount)
+      } else if (isMaleOnly) {
+        rearPolicyDelta = isAllRearBench ? 25 : 10
+      } else if (useFamilyCoPax) {
+        rearPolicyDelta = 25
+      }
+    }
+
+    const totalScore = baseScore + prefScore + rearPolicyDelta
+    const prevIdx = seenCombos.get(key)
+    if (prevIdx !== undefined) {
+      const existing = suggestions[prevIdx]
+      if (existing && totalScore > existing.score) {
+        suggestions[prevIdx] = { seatIds, score: totalScore, reason }
+      }
+      return
+    }
+
+    seenCombos.set(key, suggestions.length)
     suggestions.push({
       seatIds,
-      score: baseScore + prefScore,
+      score: totalScore,
       reason,
     })
   }
-
-  // Identify group gender composition
-  const isMixedGender =
-    group.pax.some((p) => p.gender === 'M') && group.pax.some((p) => p.gender === 'F')
 
   // 1. Single Passenger
   if (nPax === 1) {
@@ -590,6 +654,19 @@ export function suggestSeats(
   // 2. Two Passengers
   else if (nPax === 2) {
     if (isMixedGender) {
+      // Men & Women together opting for Rear Bench J1..J6
+      if (allowRearFamilyTogether && prefersRearArea) {
+        const rearSeats = ['J1', 'J2', 'J3', 'J4', 'J5', 'J6']
+        for (let i = 0; i < rearSeats.length - 1; i++) {
+          const sA = rearSeats[i]!
+          const sB = rearSeats[i + 1]!
+          if (isSeatFree(normalized[sA], now) && isSeatFree(normalized[sB], now)) {
+            tryAddSuggestion([sA, sB], 465, 'FAMILY_BLOCK', { allowMixedRearFamily: true })
+            tryAddSuggestion([sB, sA], 465, 'FAMILY_BLOCK', { allowMixedRearFamily: true })
+          }
+        }
+      }
+
       // Mixed gender (Male + Female):
       // Recommendation 1: Across the central aisle
       // Front row across central aisle: Seat 1 (left) and Seat 2 (right aisle)
@@ -734,6 +811,17 @@ export function suggestSeats(
         tryAddSuggestion([`${r1}1`, `${r1}2`, `${r2}2`], 390, 'FAMILY_BLOCK')
       }
     } else {
+      // Men & Women together opting for Rear Bench J1..J6 (3 pax)
+      if (allowRearFamilyTogether && prefersRearArea) {
+        const rearSeats = ['J1', 'J2', 'J3', 'J4', 'J5', 'J6']
+        for (let i = 0; i <= rearSeats.length - 3; i++) {
+          const trio = rearSeats.slice(i, i + 3)
+          if (trio.every((s) => isSeatFree(normalized[s], now))) {
+            tryAddSuggestion(trio, 465, 'FAMILY_BLOCK', { allowMixedRearFamily: true })
+          }
+        }
+      }
+
       // Mixed gender: NEVER put in same 3-seat bench!
       // Strategy: 2 of majority gender in 2-seat side (s1, s2), 1 of minority gender across central aisle in s3
       const fIndices = group.pax.map((p, idx) => (p.gender === 'F' ? idx : -1)).filter((idx) => idx !== -1)
@@ -798,12 +886,12 @@ export function suggestSeats(
       tryAddSuggestion(['1', '2', '3', '4'], 440, 'FAMILY_BLOCK')
     }
 
-    // Rear bench quartets (J1-J4, J2-J5, J3-J6)
+    // Rear bench quartets (J1-J4, J2-J5, J3-J6) — preferred for Men or Mixed Families together
     const rearSeats = ['J1', 'J2', 'J3', 'J4', 'J5', 'J6']
     for (let i = 0; i <= rearSeats.length - 4; i++) {
       const q = rearSeats.slice(i, i + 4)
       if (q.every((s) => isSeatFree(normalized[s], now))) {
-        tryAddSuggestion(q, 420, 'FAMILY_BLOCK')
+        tryAddSuggestion(q, 420, 'FAMILY_BLOCK', { allowMixedRearFamily: true })
       }
     }
 
@@ -828,12 +916,12 @@ export function suggestSeats(
 
   // 5. Five Passengers
   else if (nPax === 5) {
-    // Rear bench 5-seat blocks (J1-J5 or J2-J6)
+    // Rear bench 5-seat blocks (J1-J5 or J2-J6) — preferred for Men or Mixed Families together
     const rearSeats = ['J1', 'J2', 'J3', 'J4', 'J5', 'J6']
     for (let i = 0; i <= rearSeats.length - 5; i++) {
       const b5 = rearSeats.slice(i, i + 5)
       if (b5.every((s) => isSeatFree(normalized[s], now))) {
-        tryAddSuggestion(b5, 430, 'FAMILY_BLOCK')
+        tryAddSuggestion(b5, 430, 'FAMILY_BLOCK', { allowMixedRearFamily: true })
       }
     }
 
@@ -862,19 +950,63 @@ export function suggestSeats(
 
   // 6. Six Passengers
   else if (nPax === 6) {
-    // Full rear bench 6 seats (J1, J2, J3, J4, J5, J6)
-    const rearSeats = ['J1', 'J2', 'J3', 'J4', 'J5', 'J6']
-    if (rearSeats.every((s) => isSeatFree(normalized[s], now))) {
-      tryAddSuggestion(rearSeats, 450, 'FAMILY_BLOCK')
-    }
+    if (!isMixedGender) {
+      // Full rear bench 6 seats (J1, J2, J3, J4, J5, J6)
+      const rearSeats = ['J1', 'J2', 'J3', 'J4', 'J5', 'J6']
+      if (rearSeats.every((s) => isSeatFree(normalized[s], now))) {
+        tryAddSuggestion(rearSeats, 450, 'FAMILY_BLOCK')
+      }
 
-    for (let i = 0; i < ALL_SEAT_ROWS.length - 2; i++) {
-      const r1 = ALL_SEAT_ROWS[i]
-      const r2 = ALL_SEAT_ROWS[i + 1]
-      const r3 = ALL_SEAT_ROWS[i + 2]
-      const seats6 = [`${r1}1`, `${r1}2`, `${r2}1`, `${r2}2`, `${r3}1`, `${r3}2`]
-      if (seats6.every((s) => isSeatFree(normalized[s], now))) {
-        tryAddSuggestion(seats6, 400, 'FAMILY_BLOCK')
+      for (let i = 0; i < ALL_SEAT_ROWS.length - 2; i++) {
+        const r1 = ALL_SEAT_ROWS[i]
+        const r2 = ALL_SEAT_ROWS[i + 1]
+        const r3 = ALL_SEAT_ROWS[i + 2]
+        const seats6 = [`${r1}1`, `${r1}2`, `${r2}1`, `${r2}2`, `${r3}1`, `${r3}2`]
+        if (seats6.every((s) => isSeatFree(normalized[s], now))) {
+          tryAddSuggestion(seats6, 400, 'FAMILY_BLOCK')
+        }
+      }
+    } else {
+      // Mixed gender 6-pax:
+      // 1) Rear Bench J1..J6 together when travelling as a family (Men + Women together)
+      const rearSeats = ['J1', 'J2', 'J3', 'J4', 'J5', 'J6']
+      if (allowRearFamilyTogether && rearSeats.every((s) => isSeatFree(normalized[s], now))) {
+        tryAddSuggestion(rearSeats, 450, 'FAMILY_BLOCK', { allowMixedRearFamily: true })
+      }
+
+      // 2) Assign females and males to separate gender-pure blocks in A..I
+      const fIndices = group.pax.map((p, idx) => (p.gender === 'F' ? idx : -1)).filter((i) => i !== -1)
+      const mIndices = group.pax.map((p, idx) => (p.gender === 'M' ? idx : -1)).filter((i) => i !== -1)
+
+      for (let i = 0; i < ALL_SEAT_ROWS.length - 1; i++) {
+        const r1 = ALL_SEAT_ROWS[i]!
+        const r2 = ALL_SEAT_ROWS[i + 1]!
+        const fPool = [`${r1}3`, `${r1}4`, `${r1}5`, `${r1}1`, `${r1}2`]
+        const mPool = [`${r2}3`, `${r2}4`, `${r2}5`, `${r2}2`, `${r2}1`]
+        if (fIndices.length <= 5 && mIndices.length <= 5) {
+          const cand = new Array<string>(6)
+          fIndices.forEach((pIdx, k) => { cand[pIdx] = fPool[k]! })
+          mIndices.forEach((pIdx, k) => { cand[pIdx] = mPool[k]! })
+          if (cand.every((s) => Boolean(s) && isSeatFree(normalized[s], now))) {
+            tryAddSuggestion(cand, 420, 'FAMILY_BLOCK')
+          }
+        }
+      }
+
+      // Also support left-side 2-seat blocks across 4 consecutive rows if 1 gender has up to 5 members
+      for (let i = 0; i < ALL_SEAT_ROWS.length - 3; i++) {
+        const r1 = ALL_SEAT_ROWS[i]!
+        const r2 = ALL_SEAT_ROWS[i + 1]!
+        const r3 = ALL_SEAT_ROWS[i + 2]!
+        const r4 = ALL_SEAT_ROWS[i + 3]!
+        const fPool = [`${r1}1`, `${r1}2`, `${r2}1`, `${r2}2`, `${r3}1`]
+        const mPool = [`${r4}1`, `${r4}2`, `${r3}3`, `${r3}4`, `${r3}5`]
+        const cand = new Array<string>(6)
+        fIndices.forEach((pIdx, k) => { cand[pIdx] = fPool[k]! })
+        mIndices.forEach((pIdx, k) => { cand[pIdx] = mPool[k]! })
+        if (cand.every((s) => Boolean(s) && isSeatFree(normalized[s], now))) {
+          tryAddSuggestion(cand, 390, 'FAMILY_BLOCK')
+        }
       }
     }
   }

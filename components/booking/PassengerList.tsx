@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { User } from 'lucide-react'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export type Passenger = {
   name: string
@@ -15,22 +16,32 @@ export type PassengerListProps = {
 }
 
 export function PassengerList({ passengers }: PassengerListProps) {
+  const { isMr } = useUserLanguage()
   return (
     <section className="py-4 sm:py-5 font-jakarta">
       {/* Section Header */}
       <div className="flex items-center justify-between mb-3">
         <h3 className="font-bold text-xs tracking-wider uppercase text-slate-400">
-          PASSENGERS &amp; SEATS
+          {isMr ? 'प्रवासी आणि सीट क्रमांक' : 'PASSENGERS & SEATS'}
         </h3>
         <span className="text-xs font-semibold text-slate-500">
-          {passengers.length} {passengers.length === 1 ? 'Traveller' : 'Travellers'}
+          {passengers.length} {isMr ? 'प्रवासी' : passengers.length === 1 ? 'Traveller' : 'Travellers'}
         </span>
       </div>
 
       <div className="space-y-2">
         {passengers.map((p, idx) => {
-          const genderText = p.gender === 'FEMALE' ? 'Female' : 'Male'
-          const seatDisplay = p.seatNo.toLowerCase().startsWith('seat')
+          const genderText = isMr
+            ? p.gender === 'FEMALE'
+              ? 'महिला'
+              : 'पुरुष'
+            : p.gender === 'FEMALE'
+            ? 'Female'
+            : 'Male'
+          const rawSeat = p.seatNo.replace(/^seat\s*/i, '')
+          const seatDisplay = isMr
+            ? `सीट ${rawSeat}`
+            : p.seatNo.toLowerCase().startsWith('seat')
             ? p.seatNo
             : `Seat ${p.seatNo}`
           return (
@@ -48,7 +59,7 @@ export function PassengerList({ passengers }: PassengerListProps) {
                     {p.name}
                   </p>
                   <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    {genderText} • {p.age} yrs
+                    {genderText} • {p.age} {isMr ? 'वर्षे' : 'yrs'}
                   </p>
                 </div>
               </div>

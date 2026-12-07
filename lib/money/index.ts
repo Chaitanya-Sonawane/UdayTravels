@@ -1,13 +1,19 @@
 import { AppError, ErrorCodes } from '../errors/app-error'
 
+export const MAX_PAISE_LIMIT = 100_000_000 // ₹10,00,000 hard financial safety ceiling
+
 /**
  * Validates that the input is a non-negative safe integer representing money in paise.
  */
-export function validatePaise(paise: unknown, label = 'Amount'): number {
-  if (typeof paise !== 'number') {
+export function validatePaise(
+  paise: unknown,
+  label = 'Amount',
+  options?: { positive?: boolean; maxPaise?: number }
+): number {
+  if (typeof paise !== 'number' || !Number.isFinite(paise)) {
     throw new AppError(
       ErrorCodes.INVALID_INPUT,
-      `${label} must be a valid number, got ${typeof paise}`
+      `${label} must be a valid finite number, got ${typeof paise}`
     )
   }
   if (!Number.isSafeInteger(paise)) {
@@ -22,6 +28,19 @@ export function validatePaise(paise: unknown, label = 'Amount'): number {
       `${label} cannot be negative, got ${paise}`
     )
   }
+  if (options?.positive && paise <= 0) {
+    throw new AppError(
+      ErrorCodes.INVALID_INPUT,
+      `${label} must be strictly greater than zero, got ${paise}`
+    )
+  }
+  const cap = options?.maxPaise ?? MAX_PAISE_LIMIT
+  if (paise > cap) {
+    throw new AppError(
+      ErrorCodes.INVALID_INPUT,
+      `${label} exceeds maximum safe limit (${cap} paise)`
+    )
+  }
   return paise
 }
 
@@ -30,10 +49,10 @@ export function validatePaise(paise: unknown, label = 'Amount'): number {
  * Uses exact Math.round to prevent floating-point representation anomalies.
  */
 export function rupeesToPaise(rupees: number): number {
-  if (typeof rupees !== 'number' || isNaN(rupees) || rupees < 0) {
+  if (typeof rupees !== 'number' || !Number.isFinite(rupees) || rupees < 0) {
     throw new AppError(
       ErrorCodes.INVALID_INPUT,
-      `Rupee value must be a non-negative number, got ${rupees}`
+      `Rupee value must be a non-negative finite number, got ${rupees}`
     )
   }
   const paise = Math.round(rupees * 100)

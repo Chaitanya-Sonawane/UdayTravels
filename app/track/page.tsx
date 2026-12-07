@@ -18,8 +18,12 @@ import {
   Loader2,
 } from 'lucide-react'
 import { subscribeToTracking, RtdbTrackingState } from '@/lib/firebase/rtdb-client'
+import { LoadingSplash } from '@/components/ui/LoadingSplash'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage, cityLabel } from '@/lib/i18n/user-language'
 
 function TrackContent() {
+  const { lang, isMr } = useUserLanguage()
   const searchParams = useSearchParams()
   const initialTripId = searchParams.get('tripId') || 'AHM_PUN_0530'
   const ticketNo = searchParams.get('ticketNo')
@@ -77,27 +81,30 @@ function TrackContent() {
           <ArrowLeft size={20} />
         </Link>
         <div className="text-center">
-          <h1 className="text-base font-bold tracking-tight">Live Bus GPS Tracking</h1>
+          <h1 className="text-base font-bold tracking-tight">
+            {isMr ? 'लाईव्ह बस लोकेशन (GPS)' : 'Live Bus GPS Tracking'}
+          </h1>
           <p className="text-[11px] font-medium text-gray-500 flex items-center justify-center gap-1.5 mt-0.5">
             {!connected ? (
               <span className="inline-flex items-center gap-1.5 text-[#B45309]">
                 <Loader2 size={12} className="animate-spin text-[#F8B018]" />
-                Connecting GPS signal...
+                {isMr ? 'GPS सिग्नल जोडत आहे...' : 'Connecting GPS signal...'}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold">
                 <span className={`inline-block w-2 h-2 rounded-full ${statusColor} animate-pulse`} />
-                Live GPS Active
+                {isMr ? 'लाईव्ह GPS सुरू आहे' : 'Live GPS Active'}
               </span>
             )}
           </p>
         </div>
-        <div className="w-8 flex items-center justify-end">
+        <div className="flex items-center gap-2">
+          <LanguageToggle variant="light" compact />
           <Link
             href="/"
-            className="w-8 h-8 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black text-xs flex items-center justify-center shadow-xs transition-transform hover:scale-105"
+            className="w-8 h-8 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black text-xs flex items-center justify-center shadow-xs transition-transform hover:scale-105 shrink-0"
             style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
-            title="Uday Travels Home"
+            title={isMr ? 'उदय ट्रॅव्हल्स मुख्य पान' : 'Uday Travels Home'}
           >
             UT
           </Link>
@@ -109,23 +116,31 @@ function TrackContent() {
         <div className="bg-white rounded-2xl p-4 border border-gray-200/80 shadow-sm flex items-center justify-between gap-3">
           <div className="flex-1">
             <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
-              Select Trip to Track
+              {isMr ? 'बस निवडा' : 'Select Trip to Track'}
             </label>
             <select
               value={tripId}
               onChange={(e) => setTripId(e.target.value)}
               className="w-full text-sm font-semibold bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#F8B018]"
             >
-              <option value="AHM_PUN_0530">Ahilyanagar (Office) → Pune · 05:30 AM</option>
-              <option value="AHM_PUN_0630">Ahilyanagar (Office) → Pune · 06:30 AM</option>
-              <option value="PUN_AHM_1630">Pune (Wakadewadi) → Ahilyanagar · 04:30 PM</option>
-              <option value="PUN_AHM_1830">Pune (Wakadewadi) → Ahilyanagar · 06:30 PM</option>
+              <option value="AHM_PUN_0530">
+                {isMr ? 'अहिल्यानगर (ऑफिस) → पुणे · सकाळी ०५:३०' : 'Ahilyanagar (Office) → Pune · 05:30 AM'}
+              </option>
+              <option value="AHM_PUN_0630">
+                {isMr ? 'अहिल्यानगर (ऑफिस) → पुणे · सकाळी ०६:३०' : 'Ahilyanagar (Office) → Pune · 06:30 AM'}
+              </option>
+              <option value="PUN_AHM_1630">
+                {isMr ? 'पुणे (वाकडेवाडी) → अहिल्यानगर · संध्याकाळी ०४:३०' : 'Pune (Wakadewadi) → Ahilyanagar · 04:30 PM'}
+              </option>
+              <option value="PUN_AHM_1830">
+                {isMr ? 'पुणे (वाकडेवाडी) → अहिल्यानगर · संध्याकाळी ०६:३०' : 'Pune (Wakadewadi) → Ahilyanagar · 06:30 PM'}
+              </option>
             </select>
           </div>
           {ticketNo && (
             <div className="text-right pl-3 border-l border-gray-200">
               <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-0.5">
-                Ticket No
+                {isMr ? 'तिकीट नं.' : 'Ticket No'}
               </span>
               <span className="text-xs font-mono font-bold text-gray-800">{ticketNo}</span>
             </div>
@@ -146,11 +161,11 @@ function TrackContent() {
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
               </span>
               <span className="text-xs uppercase tracking-widest font-bold text-emerald-400">
-                LIVE BUS LOCATION
+                {isMr ? 'बसचे थेट ठिकाण' : 'LIVE BUS LOCATION'}
               </span>
             </div>
             <span className="text-[11px] font-mono text-gray-400">
-              Bus MH 16 DP 4951
+              {isMr ? 'बस क्रमांक MH 16 DP 4951' : 'Bus MH 16 DP 4951'}
             </span>
           </div>
 
@@ -166,15 +181,15 @@ function TrackContent() {
             <div className="flex justify-between items-center text-xs mt-3 font-semibold">
               <div className="flex items-center gap-1.5 text-gray-300">
                 <CheckCircle2 size={14} className="text-[#F8B018]" />
-                <span>Ahilyanagar</span>
+                <span>{cityLabel(tripId.startsWith('PUN') ? 'Pune' : 'Ahilyanagar', lang)}</span>
               </div>
               <div className="flex items-center gap-1.5 px-2.5 py-1 bg-white/10 rounded-full text-[11px] font-bold text-emerald-300 border border-white/10">
                 <BusFront size={13} className="animate-bounce" />
-                <span>En Route</span>
+                <span>{isMr ? 'प्रवासात आहे' : 'En Route'}</span>
               </div>
               <div className="flex items-center gap-1.5 text-gray-400">
                 <MapPin size={14} />
-                <span>Pune</span>
+                <span>{cityLabel(tripId.startsWith('PUN') ? 'Ahilyanagar' : 'Pune', lang)}</span>
               </div>
             </div>
           </div>
@@ -183,7 +198,7 @@ function TrackContent() {
           <div className="relative z-10 grid grid-cols-3 gap-2 pt-2 border-t border-slate-700/80 text-center">
             <div className="p-2 rounded-xl bg-slate-800/60">
               <div className="flex items-center justify-center gap-1 text-gray-400 text-[10px] uppercase font-bold mb-1">
-                <Gauge size={12} /> Speed
+                <Gauge size={12} /> {isMr ? 'वेग' : 'Speed'}
               </div>
               <p className="text-base font-extrabold text-white">
                 {tracking?.speed ?? 0} <span className="text-[10px] font-normal text-gray-400">km/h</span>
@@ -191,7 +206,7 @@ function TrackContent() {
             </div>
             <div className="p-2 rounded-xl bg-slate-800/60">
               <div className="flex items-center justify-center gap-1 text-gray-400 text-[10px] uppercase font-bold mb-1">
-                <Compass size={12} /> Heading
+                <Compass size={12} /> {isMr ? 'दिशा' : 'Heading'}
               </div>
               <p className="text-base font-extrabold text-white">
                 {tracking?.heading ?? 0}°
@@ -199,10 +214,10 @@ function TrackContent() {
             </div>
             <div className="p-2 rounded-xl bg-slate-800/60">
               <div className="flex items-center justify-center gap-1 text-gray-400 text-[10px] uppercase font-bold mb-1">
-                <Radio size={12} /> Status
+                <Radio size={12} /> {isMr ? 'स्थिती' : 'Status'}
               </div>
               <p className="text-xs font-bold text-emerald-400 capitalize pt-0.5">
-                {tracking?.status?.replace('_', ' ') || 'In Transit'}
+                {isMr ? 'प्रवास सुरू' : (tracking?.status?.replace('_', ' ') || 'In Transit')}
               </p>
             </div>
           </div>
@@ -211,7 +226,7 @@ function TrackContent() {
         {/* Current & Next Stop Details */}
         <div className="bg-white rounded-2xl p-5 border border-gray-200/80 shadow-sm space-y-4">
           <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
-            <Route size={14} /> Route Timeline
+            <Route size={14} /> {isMr ? 'मार्गाची सद्यस्थिती' : 'Route Timeline'}
           </h2>
 
           <div className="space-y-3">
@@ -221,7 +236,7 @@ function TrackContent() {
               </div>
               <div>
                 <span className="text-[10px] uppercase tracking-wider font-bold text-gray-400 block">
-                  Current / Last Passed Stop
+                  {isMr ? 'सध्याचे / नुकतेच पार केलेले ठिकाण' : 'Current / Last Passed Stop'}
                 </span>
                 <p className="text-sm font-bold text-gray-900">
                   {tracking?.currentStop || 'Nepti Naka Chowk, Ahilyanagar'}
@@ -237,7 +252,7 @@ function TrackContent() {
               </div>
               <div>
                 <span className="text-[10px] uppercase tracking-wider font-bold text-gray-400 block">
-                  Next Approaching Stop
+                  {isMr ? 'पुढचा येणारा थांबा' : 'Next Approaching Stop'}
                 </span>
                 <p className="text-sm font-bold text-gray-900">
                   {tracking?.nextStop || 'Supa Toll Plaza'}
@@ -248,8 +263,8 @@ function TrackContent() {
 
           <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400">
             <span className="flex items-center gap-1">
-              <Clock size={12} /> Last updated:{' '}
-              {tracking?.updatedAt ? new Date(tracking.updatedAt).toLocaleTimeString() : 'Just now'}
+              <Clock size={12} /> {isMr ? 'शेवटची माहिती:' : 'Last updated:'}{' '}
+              {tracking?.updatedAt ? new Date(tracking.updatedAt).toLocaleTimeString() : (isMr ? 'आत्ताच' : 'Just now')}
             </span>
             <span className="font-mono text-[10px] text-gray-500">
               GPS: {tracking?.latitude?.toFixed(4)}, {tracking?.longitude?.toFixed(4)}
@@ -263,7 +278,7 @@ function TrackContent() {
             href={`/ticket/${ticketNo}`}
             className="w-full py-3.5 bg-white border border-gray-200 hover:border-gray-300 rounded-xl font-bold text-sm text-center flex items-center justify-center gap-2 shadow-sm transition"
           >
-            <span>View Ticket #{ticketNo}</span>
+            <span>{isMr ? `तिकीट #${ticketNo} पहा` : `View Ticket #${ticketNo}`}</span>
             <ArrowLeft size={16} className="rotate-180" />
           </Link>
         )}
@@ -274,23 +289,7 @@ function TrackContent() {
 
 export default function TrackPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="min-h-screen bg-[#F8F9FA] flex items-center justify-center font-jakarta animate-in fade-in duration-300">
-          <div className="text-center">
-            <div className="relative w-14 h-14 flex items-center justify-center mx-auto mb-3">
-              <div className="absolute inset-0 rounded-2xl bg-[#F8B018]/15 animate-ping" />
-              <div className="w-12 h-12 rounded-2xl bg-white border border-amber-200 shadow-sm flex items-center justify-center relative z-10">
-                <div className="w-6 h-6 rounded-full border-2 border-amber-100 border-t-[#F8B018] animate-spin" />
-              </div>
-            </div>
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-700 font-mono">
-              Loading...
-            </p>
-          </div>
-        </main>
-      }
-    >
+    <Suspense fallback={<LoadingSplash message="Connecting to live GPS stream..." />}>
       <TrackContent />
     </Suspense>
   )

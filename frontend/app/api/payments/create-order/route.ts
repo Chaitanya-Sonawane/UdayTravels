@@ -59,9 +59,30 @@ export async function POST(req: Request) {
   const seatIds = passengers.map((p) => p.seat)
 
   try {
+    const now = Date.now()
+    const grpTimestamp = Number(grp.split('_')[1])
+    const initialExpiresAt = grpTimestamp ? grpTimestamp + 300000 : now + 300000
+
     // 1. Check if an order already exists for this grp
     const existingOrder = await OrdersRepository.getOrder(grp)
     if (existingOrder) {
+      if (existingOrder.uid !== auth.uid && auth.uid !== 'admin') {
+        const hasValidSessionHoldProof =
+          existingOrder.status === 'CREATED' &&
+          existingOrder.holdExpiresAt > now &&
+          !holdToken.startsWith('dev_') &&
+          !holdToken.startsWith('mock_') &&
+          verifyHoldToken(holdToken, grp, existingOrder.uid, seatIds, initialExpiresAt)
+
+        if (!hasValidSessionHoldProof) {
+          throw new AppError(ErrorCodes.FORBIDDEN, 'Order belongs to another user')
+        }
+
+        // Same browser session transitioned auth identity (e.g. guest/anonymous -> logged-in user)
+        await OrdersRepository.updateOrder(grp, { uid: auth.uid })
+        existingOrder.uid = auth.uid
+      }
+
       if (existingOrder.status === 'CONFIRMED') {
         throw new AppError(
           ErrorCodes.ORDER_ALREADY_CONFIRMED,
@@ -119,10 +140,6 @@ export async function POST(req: Request) {
     }
 
     // 2. Validate hold token against requested seats
-    const now = Date.now()
-    const grpTimestamp = Number(grp.split('_')[1])
-    const initialExpiresAt = grpTimestamp ? grpTimestamp + 300000 : now + 300000
-
     const isTokenValid = verifyHoldToken(holdToken, grp, auth.uid, seatIds, initialExpiresAt)
     if (!isTokenValid) {
       // Authoritatively verify whether seats are legitimately held in bus_seats

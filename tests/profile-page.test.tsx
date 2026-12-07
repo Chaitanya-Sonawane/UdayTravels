@@ -16,9 +16,10 @@ vi.mock('next/navigation', () => ({
 
 describe('Profile / Account Page - Screenshot-matched UI', () => {
   it('renders the brand header on all account modes including create account and login', () => {
-    const htmlLogin = renderToString(<AccountPageContent initialAuthMode="login" />)
+    const htmlLogin = renderToString(<AccountPageContent initialAuthMode="login" initialLoadingAuth={false} />)
     expect(htmlLogin).toContain('availability-header')
     expect(htmlLogin).toContain('aria-label="Open menu"')
+    expect(htmlLogin).toContain('aria-label="Show password"')
 
     // User requirement: put the navigation header on top of CREATE YOUR ACCOUNT
     const htmlRegister = renderToString(
@@ -26,6 +27,7 @@ describe('Profile / Account Page - Screenshot-matched UI', () => {
     )
     expect(htmlRegister).toContain('availability-header')
     expect(htmlRegister).toContain('aria-label="Open menu"')
+    expect(htmlRegister).toContain('aria-label="Show password"')
     expect(htmlRegister).toContain('/images/account-hero-illustration.png')
     expect(htmlRegister).toContain('mix-blend-multiply')
     expect(htmlRegister).not.toContain('Instant Wallet Refunds:')
@@ -153,7 +155,7 @@ describe('Profile / Account Page - Screenshot-matched UI', () => {
     expect(html).toContain('Save changes')
   })
 
-  it('renders dedicated Uday Wallet page with live wallet value and transactions', () => {
+  it('renders dedicated Uday Wallet page with live wallet value and without wallet transactions list', () => {
     const mockUser = {
       uid: 'user_wallet_1',
       displayName: 'Chaitanya',
@@ -178,6 +180,6 @@ describe('Profile / Account Page - Screenshot-matched UI', () => {
     expect(html).toContain('Uday Wallet')
     expect(html).toContain('₹420.00')
     expect(html).toContain('Available Wallet Value')
-    expect(html).toContain('Wallet Transactions')
+    expect(html).not.toContain('Wallet Transactions')
   })
 })

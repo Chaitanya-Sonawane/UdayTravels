@@ -33,7 +33,10 @@ import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/cl
 import { CancellationModal } from '@/components/cancellation/CancellationModal'
 import NavDrawer from '@/components/navigation/NavDrawer'
 import { EmptyBookingsState } from '@/components/bookings/EmptyBookingsState'
+import { LoadingSplash } from '@/components/ui/LoadingSplash'
 import { BookingOptionsMenu } from '@/components/bookings/BookingOptionsMenu'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage, cityLabel, dateLabel } from '@/lib/i18n/user-language'
 
 function isTicketCancelled(t: any): boolean {
   if (!t) return false
@@ -108,6 +111,7 @@ function sortBookingsChronologically(list: any[]): any[] {
 type BookingFilter = 'ALL' | 'UPCOMING' | 'COMPLETED' | 'CANCELLED'
 
 export default function BookingsPage() {
+  const { lang, isMr } = useUserLanguage()
   const [tickets, setTickets] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -213,7 +217,8 @@ export default function BookingsPage() {
     setLoading(true)
     const upperQ = cleanQ.toUpperCase()
     try {
-      const res = await fetch(`/api/bookings?ticketNo=${encodeURIComponent(upperQ)}`)
+      const headers = await getApiAuthHeaders()
+      const res = await fetch(`/api/bookings?ticketNo=${encodeURIComponent(upperQ)}`, { headers })
       if (res.ok) {
         const data = await res.json()
         if (Array.isArray(data.tickets) && data.tickets.length > 0) {
@@ -356,40 +361,41 @@ export default function BookingsPage() {
             >
               UT
             </span>
-            <span className="page-brand-name font-black tracking-widest text-xs sm:text-sm text-gray-950 group-hover:text-[#D97706] transition-colors">
+            <span className="page-brand-name font-black tracking-widest text-xs sm:text-sm text-gray-950 group-hover:text-[#D97706] transition-colors whitespace-nowrap">
               UDAY TRAVELS
             </span>
           </Link>
         </div>
 
-        <div className="flex items-center gap-4">
-          <nav className="hidden items-center gap-6 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
             <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
-              Book a seat
+              {isMr ? 'सीट बुक करा' : 'Book a seat'}
             </Link>
             <Link href="/about" className="hover:text-[#D97706] transition-colors">
-              About Us
+              {isMr ? 'आमची माहिती' : 'About Us'}
             </Link>
             <Link href="/policies" className="hover:text-[#D97706] transition-colors">
-              Policies
+              {isMr ? 'नियम' : 'Policies'}
             </Link>
             <Link href="/contact" className="hover:text-[#D97706] transition-colors">
-              Contact Us
+              {isMr ? 'संपर्क' : 'Contact Us'}
             </Link>
             <Link
               href="/account"
-              aria-label="My Account"
+              aria-label={isMr ? 'माझे खाते' : 'My Account'}
               className="!flex items-center gap-2 px-3.5 py-1.5 rounded-none bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-2xs"
             >
               <User size={14} className="stroke-[2.2]" />
-              <span>{currentUser ? (userName || 'My Account') : 'Account'}</span>
+              <span>{currentUser ? (userName || (isMr ? 'माझे खाते' : 'My Account')) : (isMr ? 'खाते' : 'Account')}</span>
             </Link>
           </nav>
 
+          <LanguageToggle variant="light" compact />
           <button
             type="button"
             onClick={() => setSheet(true)}
-            aria-label="Open menu"
+            aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}
             className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
           >
             <Menu size={22} />
@@ -404,14 +410,16 @@ export default function BookingsPage() {
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#F8B018]" />
               <span className="text-[10px] font-black uppercase tracking-widest text-[#B45309]">
-                PASSENGER HUB
+                {isMr ? 'प्रवासी केंद्र' : 'PASSENGER HUB'}
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-gray-950 tracking-tight mt-0.5 mb-0">
-              My Bookings
+              {isMr ? 'माझी तिकिटे' : 'My Bookings'}
             </h1>
             <p className="text-xs sm:text-sm text-gray-500 mt-1 mb-0">
-              All your upcoming, completed, and previous bookings sorted chronologically.
+              {isMr
+                ? 'तुमची सर्व पुढील, पूर्ण झालेली आणि रद्द तिकिटे येथे पाहता येतील.'
+                : 'All your upcoming, completed, and previous bookings sorted chronologically.'}
             </p>
           </div>
         </div>
@@ -424,10 +432,10 @@ export default function BookingsPage() {
           <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
             {(
               [
-                { id: 'ALL', label: `All (${counts.all})` },
-                { id: 'UPCOMING', label: `Upcoming (${counts.upcoming})` },
-                { id: 'COMPLETED', label: `Previous / Past (${counts.completed})` },
-                { id: 'CANCELLED', label: `Cancelled (${counts.cancelled})` },
+                { id: 'ALL', label: isMr ? `सर्व (${counts.all})` : `All (${counts.all})` },
+                { id: 'UPCOMING', label: isMr ? `येणारे प्रवास (${counts.upcoming})` : `Upcoming (${counts.upcoming})` },
+                { id: 'COMPLETED', label: isMr ? `झालेले प्रवास (${counts.completed})` : `Previous / Past (${counts.completed})` },
+                { id: 'CANCELLED', label: isMr ? `रद्द तिकिटे (${counts.cancelled})` : `Cancelled (${counts.cancelled})` },
               ] as Array<{ id: BookingFilter; label: string }>
             ).map((tab) => {
               const active = activeFilter === tab.id
@@ -456,7 +464,7 @@ export default function BookingsPage() {
             <Search size={16} className="text-gray-400 shrink-0" />
             <input
               type="text"
-              placeholder="Search PNR, route, or passenger..."
+              placeholder={isMr ? 'तिकीट नंबर, मार्ग किंवा नाव शोधा...' : 'Search PNR, route, or passenger...'}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-transparent border-0 outline-none text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 font-medium py-1"
@@ -466,7 +474,7 @@ export default function BookingsPage() {
                 type="button"
                 onClick={handleResetSearch}
                 className="text-gray-400 hover:text-gray-600 p-1 rounded-md cursor-pointer"
-                aria-label="Clear search"
+                aria-label={isMr ? 'शोध पुसून टाका' : 'Clear search'}
               >
                 <X size={15} />
               </button>
@@ -475,40 +483,28 @@ export default function BookingsPage() {
               type="submit"
               className="px-4 py-2 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-black text-xs transition-colors shadow-2xs shrink-0 cursor-pointer"
             >
-              Find
+              {isMr ? 'शोधा' : 'Find'}
             </button>
           </form>
         </div>
 
-        {loading && (
-          <div className="py-14 text-center bg-white rounded-2xl border border-gray-200 shadow-xs animate-in fade-in duration-300">
-            <div className="relative w-14 h-14 flex items-center justify-center mx-auto mb-3">
-              <div className="absolute inset-0 rounded-2xl bg-[#F8B018]/15 animate-ping" />
-              <div className="w-12 h-12 rounded-2xl bg-white border border-amber-200 shadow-sm flex items-center justify-center relative z-10">
-                <Loader2 size={24} className="animate-spin text-[#F8B018]" />
-              </div>
-            </div>
-            <p className="text-xs font-bold uppercase tracking-widest text-slate-700 font-mono">
-              Loading your bookings...
-            </p>
-          </div>
-        )}
+        {loading && <LoadingSplash message={isMr ? 'तुमची तिकिटे शोधत आहे...' : 'Loading your bookings...'} />}
 
         {!loading && visibleBookings.length === 0 && (
           <EmptyBookingsState
             title={
               searchQuery.trim()
-                ? 'No matching trips found.'
+                ? (isMr ? 'कोणतेही जुळणारे तिकीट सापडले नाही.' : 'No matching trips found.')
                 : activeFilter === 'COMPLETED'
-                ? 'You have no completed trips.'
+                ? (isMr ? 'तुमचे कोणतेही पूर्ण झालेले प्रवास नाहीत.' : 'You have no completed trips.')
                 : activeFilter === 'CANCELLED'
-                ? 'You have no cancelled trips.'
-                : 'You have no upcoming trips.'
+                ? (isMr ? 'तुमचे कोणतेही रद्द तिकीट नाही.' : 'You have no cancelled trips.')
+                : (isMr ? 'तुमचे कोणतेही पुढील प्रवास नाहीत.' : 'You have no upcoming trips.')
             }
             subtitle={
               searchQuery.trim()
-                ? 'Try clearing your search query or switching tabs above.'
-                : 'Plan your next journey today!'
+                ? (isMr ? 'कृपया दुसरे नाव शोधा किंवा वरील टॅब बदला.' : 'Try clearing your search query or switching tabs above.')
+                : (isMr ? 'आजच तुमचे नवीन तिकीट बुक करा!' : 'Plan your next journey today!')
             }
             extraAction={
               <>
@@ -518,7 +514,7 @@ export default function BookingsPage() {
                     onClick={handleResetSearch}
                     className="inline-flex items-center justify-center px-6 h-11 rounded-full bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 font-bold text-xs sm:text-sm transition-colors cursor-pointer"
                   >
-                    Clear search
+                    {isMr ? 'शोध काढा' : 'Clear search'}
                   </button>
                 )}
                 {!currentUser && (
@@ -526,7 +522,7 @@ export default function BookingsPage() {
                     href="/account?mode=login&redirect=/bookings"
                     className="inline-flex items-center justify-center px-6 h-11 rounded-full bg-white border border-gray-200 text-gray-800 font-bold text-xs sm:text-sm hover:bg-gray-50 transition-colors"
                   >
-                    Sign In
+                    {isMr ? 'लॉगिन करा' : 'Sign In'}
                   </Link>
                 )}
               </>
@@ -567,21 +563,21 @@ export default function BookingsPage() {
                           data-testid={`status-badge-${t.ticketNo}`}
                           className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[11px] font-bold uppercase tracking-wide"
                         >
-                          Cancelled
+                          {isMr ? 'रद्द' : 'Cancelled'}
                         </span>
                       ) : lifecycle === 'COMPLETED' ? (
                         <span
                           data-testid={`status-badge-${t.ticketNo}`}
                           className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold uppercase tracking-wide"
                         >
-                          Completed
+                          {isMr ? 'प्रवास पूर्ण' : 'Completed'}
                         </span>
                       ) : (
                         <span
                           data-testid={`status-badge-${t.ticketNo}`}
                           className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold uppercase tracking-wide"
                         >
-                          Confirmed
+                          {isMr ? 'पक्के तिकीट' : 'Confirmed'}
                         </span>
                       )}
                     </div>
@@ -596,16 +592,16 @@ export default function BookingsPage() {
                   {/* Essential Route & Schedule Line */}
                   <div className="space-y-1">
                     <h2 className="text-base sm:text-lg font-extrabold text-gray-950 m-0 flex items-center gap-2">
-                      <span>{fromCity}</span>
+                      <span>{cityLabel(fromCity, lang)}</span>
                       <span className="text-[#D97706]">&rarr;</span>
-                      <span>{toCity}</span>
+                      <span>{cityLabel(toCity, lang)}</span>
                     </h2>
                     <p className="text-xs sm:text-sm text-gray-600 m-0 flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      <span>{dateWithDay}</span>
+                      <span>{isMr ? dateLabel(t.travelDate, 'mr') : dateWithDay}</span>
                       <span className="text-gray-300">&bull;</span>
                       <span className="font-mono font-semibold text-gray-800">{depTime12h}</span>
                       <span className="text-gray-300">&bull;</span>
-                      <span>Seats: {seatList || '1'}</span>
+                      <span>{isMr ? `सीट: ${seatList || '1'}` : `Seats: ${seatList || '1'}`}</span>
                       <span className="text-gray-300">&bull;</span>
                       <span className={`font-mono font-bold ${cancelled ? 'text-rose-600 line-through' : 'text-gray-900'}`}>
                         {totalFormatted}
@@ -619,7 +615,7 @@ export default function BookingsPage() {
                       className="inline-flex items-center justify-center gap-1.5 h-[40px] px-5 rounded-xl bg-[#F8B018] hover:bg-[#E09E14] text-gray-950 font-bold text-xs shadow-2xs transition-colors"
                       href={`/ticket/${t.ticketNo}`}
                     >
-                      <span>View Ticket</span>
+                      <span>{isMr ? 'तिकीट पहा' : 'View Ticket'}</span>
                       <ArrowRight size={14} />
                     </Link>
                   </div>
@@ -640,10 +636,12 @@ export default function BookingsPage() {
             </div>
             <div className="flex-1 min-w-0">
               <b className="text-xs sm:text-sm font-black text-gray-900 block group-hover:text-[#D97706] transition-colors">
-                Book a new journey
+                {isMr ? 'नवीन प्रवासाचे तिकीट बुक करा' : 'Book a new journey'}
               </b>
               <small className="text-[11px] sm:text-xs text-gray-500 block">
-                Ahilyanagar (05:30 AM, 06:30 AM) ⇄ Pune (04:30 PM, 06:30 PM) · Flat ₹200
+                {isMr
+                  ? 'अहिल्यानगर (सकाळी ०५:३०, ०६:३०) ⇄ पुणे (संध्याकाळी ०४:३०, ०६:३०) · फक्त ₹२००'
+                  : 'Ahilyanagar (05:30 AM, 06:30 AM) ⇄ Pune (04:30 PM, 06:30 PM) · Flat ₹200'}
               </small>
             </div>
             <ArrowRight size={17} className="text-gray-400 group-hover:text-gray-700 transition-colors" />

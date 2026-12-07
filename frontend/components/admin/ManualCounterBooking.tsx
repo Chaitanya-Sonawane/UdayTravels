@@ -801,7 +801,7 @@ export function ManualCounterBooking({
         title={titleText}
         aria-label={titleText}
         aria-pressed={isSelected}
-        className={`group relative inline-flex items-center justify-center p-0.5 rounded-lg border-0 bg-transparent transition-all duration-150 ${
+        className={`flow-seat group relative inline-flex items-center justify-center p-0.5 rounded-lg border-0 bg-transparent transition-all duration-150 ${
           isTaken
             ? 'cursor-not-allowed opacity-90'
             : isSelected
@@ -1471,18 +1471,18 @@ export function ManualCounterBooking({
           </div>
         </div>
 
-        {/* The Realistic Bus Coach Hull */}
-        <div className="flow-bus-shell flow-seat-map max-w-[420px] mx-auto bg-white rounded-[28px] border-2 border-slate-300 p-5 shadow-sm space-y-4 relative">
-          {/* Front of Bus Header matching PDF */}
-          <div className="flex items-center justify-between pb-3 border-b-2 border-slate-200 text-xs">
+        {/* The Realistic Bus Coach Hull (Vertical Mobile, Horizontal Laptop >=960px) */}
+        <div className="flow-bus-shell flow-seat-map shadow-sm relative">
+          {/* Front of Bus Header */}
+          <div className="flow-bus-front-header text-xs">
             <span className="text-xs sm:text-sm font-bold text-slate-600">
               Entrance
             </span>
-            <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
+            <span className="flow-bus-front-label">
               FRONT OF BUS
             </span>
             <div
-              className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs"
+              className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs shrink-0"
               title="Driver's Steering Wheel"
             >
               <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
@@ -1495,72 +1495,60 @@ export function ManualCounterBooking({
             </div>
           </div>
 
-          {/* Front Row (Seat 1 on left, Seats 2, 3, 4 or 2, 3 on right) matching PDF */}
-          {template.frontRow && (
-            <div className="flex items-center justify-between gap-1 sm:gap-2 pb-2">
-              <div className="flex items-center gap-1 sm:gap-1.5">
-                {template.frontRow.leftSeats.map((sId) => renderSeat(sId))}
-                {template.frontRow.leftSeats.length < 2 && (
-                  <div className="w-[36px] h-[42px] invisible pointer-events-none" aria-hidden="true" />
-                )}
-              </div>
-              <div className="flex-1 flex items-center justify-center px-1">
-                <div className="h-9 w-6 flex items-center justify-center relative">
-                  <span className="text-[10px] font-mono font-bold text-slate-300 select-none">FR</span>
-                  <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 border-r border-dashed border-slate-200" />
+          {/* Front Row + Passenger Rows */}
+          <div className="flow-bus-decks">
+            {template.frontRow && (
+              <div className="flow-seat-row">
+                <div className="flow-seat-col-left">
+                  {template.frontRow.leftSeats.map((sId) => renderSeat(sId))}
+                  {template.frontRow.leftSeats.length < 2 && (
+                    <div className="flow-seat-spacer" aria-hidden="true" />
+                  )}
+                </div>
+                <div className="flow-seat-aisle" aria-hidden="true">
+                  <span className="relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400 select-none">
+                    FR
+                  </span>
+                </div>
+                <div className="flow-seat-col-right">
+                  {template.frontRow.rightSeats.map((sId) => renderSeat(sId))}
                 </div>
               </div>
-              <div className="flex items-center gap-1 sm:gap-1.5">
-                {template.frontRow.rightSeats.map((sId) => renderSeat(sId))}
-              </div>
-            </div>
-          )}
+            )}
 
-          {/* Rows */}
-          <div className="space-y-2">
-            {template.rows.map((row) => (
-              <div key={row.rowLabel} className="flex items-center justify-between gap-1 sm:gap-2">
-                {/* Left Side */}
-                <div className="flex items-center gap-1 sm:gap-1.5">
-                  {row.leftSeats.map((sId) => renderSeat(sId))}
-                </div>
-
-                {/* Center Aisle */}
-                <div className="flex-1 flex items-center justify-center px-1">
-                  <div className="h-9 w-6 flex items-center justify-center relative">
-                    <span className="text-[10px] font-mono font-bold text-slate-300 select-none">
+            <div className="flow-seat-rows">
+              {template.rows.map((row) => (
+                <div key={row.rowLabel} className="flow-seat-row">
+                  <div className="flow-seat-col-left">
+                    {row.leftSeats.map((sId) => renderSeat(sId))}
+                  </div>
+                  <div className="flow-seat-aisle" aria-hidden="true">
+                    <span className="relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400 select-none">
                       {row.rowLabel}
                     </span>
-                    <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 border-r border-dashed border-slate-200" />
+                  </div>
+                  <div className="flow-seat-col-right">
+                    {row.rightSeats.map((sId) => renderSeat(sId))}
                   </div>
                 </div>
-
-                {/* Right Side */}
-                <div className="flex items-center gap-1 sm:gap-1.5">
-                  {row.rightSeats.map((sId) => renderSeat(sId))}
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           {/* Rear Bench */}
           {template.rearBench && template.rearBench.length > 0 && (
-            <div className="pt-3 border-t-2 border-slate-200">
-              <span className="text-[10px] text-slate-400 uppercase font-bold block text-center mb-2 font-mono">
-                Rear Bench ({template.rearBench.length} Seats)
-              </span>
-              <div className="flex justify-between gap-1 sm:gap-1.5">
-                {template.rearBench.map((sId) => renderSeat(sId))}
-              </div>
+            <div className="flow-seat-row-rear">
+              {template.rearBench.map((sId) => renderSeat(sId))}
             </div>
           )}
 
-          {/* Back of Bus Footer matching PDF */}
-          <div className="pt-3 border-t-2 border-slate-200 text-center">
+          {/* Back of Bus Footer */}
+          <div className="flow-bus-back-footer">
             <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
               BACK OF BUS
             </span>
           </div>
+        </div>
 
           {/* Rules Legend matching frontend exactly */}
           <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-center gap-3 text-[11px] font-bold text-slate-500">
@@ -1585,7 +1573,6 @@ export function ManualCounterBooking({
               <span className="text-amber-700">Blocked</span>
             </span>
           </div>
-        </div>
       </div>
 
       {/* ------------------------------------------------------------- */}

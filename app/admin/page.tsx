@@ -1,256 +1,241 @@
 'use client'
 
-import React, { useState } from 'react'
-import { DailyRouteBusScheduler } from '@/components/admin/DailyRouteBusScheduler'
-import { ManualCounterBooking } from '@/components/admin/ManualCounterBooking'
-import { RouteWisePassengerSheet } from '@/components/admin/RouteWisePassengerSheet'
-import { PassengerManifestDispatch } from '@/components/admin/PassengerManifestDispatch'
-import { TicketLookupAndOverrides } from '@/components/admin/TicketLookupAndOverrides'
-import { PaymentTransactionsLedger } from '@/components/admin/PaymentTransactionsLedger'
-import { TicketCancellationsLedger } from '@/components/admin/TicketCancellationsLedger'
-import { DriverLinkManager } from '@/components/admin/DriverLinkManager'
+import React, { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import {
-  Calendar,
-  Ticket,
-  Armchair,
-  ClipboardList,
-  Search,
-  ArrowRight,
-  Route,
-  Receipt,
-  RotateCcw,
-  Link2,
+  BarChart3,
+  BusFront,
+  History,
+  LayoutGrid,
+  ShieldCheck,
+  SlidersHorizontal,
+  Ticket as TicketIcon,
+  XCircle,
 } from 'lucide-react'
-import { RouteId } from '@/lib/config/routes'
+import { OfficeManualBookingConsole } from '@/components/admin/OfficeManualBookingConsole'
+import { DefaultRouteSettingsSection } from '@/components/admin/DefaultRouteSettingsSection'
+import { RouteDailyExplorerSection } from '@/components/admin/RouteDailyExplorerSection'
+import { PassengerHistorySection } from '@/components/admin/PassengerHistorySection'
+import { BusHiringSection } from '@/components/admin/BusHiringSection'
+import { DriverAccessSection } from '@/components/admin/DriverAccessSection'
+import { SiteSettingsEditorSection } from '@/components/admin/SiteSettingsEditorSection'
+import {
+  QuickOperationsDrawer,
+  type QuickDrawerMode,
+} from '@/components/admin/QuickOperationsDrawer'
 import { todayIST } from '@/lib/time/ist'
 
-type AdminTab = 'scheduler' | 'counter' | 'routesheet' | 'manifest' | 'driver' | 'lookup' | 'payments' | 'cancellations'
+type AdminSection =
+  | 'manual'
+  | 'routes'
+  | 'explorer'
+  | 'history'
+  | 'hire'
+  | 'driver'
+  | 'settings'
+
+const SECTIONS: Array<{
+  id: AdminSection
+  label: string
+  hint: string
+  icon: React.ComponentType<{ size?: number }>
+}> = [
+  {
+    id: 'manual',
+    label: '1. Manual Office Booking',
+    hint: 'Walk-in counter tickets & live bus seats',
+    icon: TicketIcon,
+  },
+  {
+    id: 'routes',
+    label: '2. Bus Schedule & Seat Patterns',
+    hint: 'Times, ticket prices & 55 / 44 / 33 layouts',
+    icon: LayoutGrid,
+  },
+  {
+    id: 'explorer',
+    label: '3. Route, Seats & Revenue',
+    hint: 'Daily occupancy, money split & passengers',
+    icon: BarChart3,
+  },
+  {
+    id: 'history',
+    label: '4. Passenger History',
+    hint: 'Separate booked & cancellation history lists',
+    icon: History,
+  },
+  {
+    id: 'hire',
+    label: '5. Bus Hiring Desk',
+    hint: 'Quotes, advance, bus/driver assignment, calendar & rates',
+    icon: BusFront,
+  },
+  {
+    id: 'driver',
+    label: '6. Driver Access',
+    hint: 'Generate 1h-gated Driver link, WhatsApp share & live preview',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'settings',
+    label: '7. App UI & Contacts',
+    hint: 'Edit phone numbers, WhatsApp, email, address & hero text',
+    icon: SlidersHorizontal,
+  },
+]
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState<AdminTab>('scheduler')
-  const [selectedTripForSeats, setSelectedTripForSeats] = useState<any>(null)
-  const [selectedDateForSeats, setSelectedDateForSeats] = useState<string>(todayIST())
-  const [selectedRouteForSeats, setSelectedRouteForSeats] = useState<RouteId>('AHM_PUN')
+  const [section, setSection] = useState<AdminSection>('manual')
+  const [defaultsVersion, setDefaultsVersion] = useState(0)
+  const [drawerMode, setDrawerMode] = useState<QuickDrawerMode>(null)
+  const [hireBadgeCount, setHireBadgeCount] = useState<number>(0)
+  const [pendingRefundCount, setPendingRefundCount] = useState<number>(0)
 
-  const handleSelectTripForSeats = (trip: any, date: string, route: RouteId) => {
-    setSelectedTripForSeats(trip)
-    setSelectedDateForSeats(date)
-    setSelectedRouteForSeats(route)
-    setActiveTab('counter')
-  }
+  const refreshBadges = useCallback(async () => {
+    try {
+      const [hireRes, ovRes] = await Promise.allSettled([
+        fetch('/api/admin/hire/count', { cache: 'no-store' }),
+        fetch(`/api/admin/overview?date=${encodeURIComponent(todayIST())}`, {
+          cache: 'no-store',
+        }),
+      ])
+      if (hireRes.status === 'fulfilled' && hireRes.value.ok) {
+        const j = await hireRes.value.json()
+        setHireBadgeCount(Number(j?.requestedCount || 0))
+      }
+      if (ovRes.status === 'fulfilled' && ovRes.value.ok) {
+        const j = await ovRes.value.json()
+        setPendingRefundCount(Number(j?.totals?.pendingRefundsCount || 0))
+      }
+    } catch {
+      // Best-effort header badges
+    }
+  }, [])
+
+  useEffect(() => {
+    refreshBadges()
+  }, [refreshBadges])
+
+  const activeMeta = SECTIONS.find((s) => s.id === section) || SECTIONS[0]!
 
   return (
-    <main className="min-h-screen bg-[#F3F4F6] text-[#111827] selection:bg-[#F8B018] selection:text-white pb-20">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur-md px-4 py-3.5 sm:px-8 shadow-xs">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <a href="/" className="flex items-center gap-2.5 group" title="Uday Travels Home">
-              <span
-                className="h-9 w-9 bg-[#F8B018] font-black flex items-center justify-center font-sans text-sm rounded-xl shadow-xs"
-                style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
-              >
+    <main className="min-h-screen bg-[#F5F6F8] text-gray-950 font-jakarta pb-14">
+      {/* Calm Two-Row Header: Row 1 Brand + Quick Tools, Row 2 Clean 3-Section Switcher */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="h-14 flex items-center justify-between gap-4">
+            <Link href="/" className="flex items-center gap-2.5 shrink-0">
+              <span className="w-8 h-8 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black text-xs flex items-center justify-center shadow-2xs">
                 UT
               </span>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold tracking-wider text-base text-gray-900 leading-tight">
-                  UDAY TRAVELS
-                </span>
-                <span className="text-[10px] text-[#92400E] bg-[#FEF3C7] px-2 py-0.5 rounded-full uppercase tracking-wider font-mono font-bold">
-                  Admin
-                </span>
-              </div>
-            </a>
+              <span className="font-black text-sm sm:text-base tracking-tight text-gray-950">
+                UDAY TRAVELS
+              </span>
+            </Link>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDrawerMode('cancellations')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-gray-800 text-xs font-bold hover:border-rose-300 hover:bg-rose-50/60 hover:text-rose-900 transition-colors cursor-pointer"
+              >
+                <XCircle size={13} className="text-rose-500" />
+                <span>Cancellations</span>
+                {pendingRefundCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none">
+                    {pendingRefundCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDrawerMode('hire')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 bg-white text-gray-800 text-xs font-bold hover:border-amber-300 hover:bg-amber-50/70 transition-colors cursor-pointer"
+              >
+                <BusFront size={13} className="text-amber-600" />
+                <span>Bus Hiring</span>
+                {hireBadgeCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#F8B018] text-gray-950 text-[10px] font-black leading-none">
+                    {hireBadgeCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSection('driver')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  section === 'driver'
+                    ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs'
+                    : 'border-emerald-200 bg-emerald-50/80 text-emerald-900 hover:bg-emerald-100'
+                }`}
+              >
+                <ShieldCheck size={13} className={section === 'driver' ? 'text-white' : 'text-emerald-700'} />
+                <span>Driver Access</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 font-bold">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Connected
-            </div>
-            <a
-              href="/availability"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl transition-colors"
+          <div className="py-2 border-t border-gray-100">
+            <nav
+              aria-label="Admin Console Sections"
+              className="flex items-center gap-1.5 overflow-x-auto max-w-full"
             >
-              <span>Booking Portal</span>
-              <ArrowRight size={12} />
-            </a>
+              {SECTIONS.map((item) => {
+                const Icon = item.icon
+                const active = section === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setSection(item.id)}
+                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap cursor-pointer transition-all ${
+                      active
+                        ? 'bg-[#F8B018] text-gray-950 shadow-xs'
+                        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-950'
+                    }`}
+                  >
+                    <Icon size={14} />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </nav>
           </div>
         </div>
       </header>
 
-      {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-4 py-5 sm:px-8 space-y-5">
-        {/* Navigation Tabs Bar */}
-        <nav className="bg-white border border-gray-200 rounded-2xl p-1.5 shadow-xs flex items-center overflow-x-auto gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab('scheduler')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'scheduler'
-                ? 'bg-[#F8B018] text-gray-950 shadow-xs'
-                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-            }`}
-          >
-            <Calendar size={14} />
-            <span>Scheduler</span>
-          </button>
+      {section === 'manual' ? (
+        <OfficeManualBookingConsole key={defaultsVersion} embedded />
+      ) : section === 'routes' ? (
+        <DefaultRouteSettingsSection
+          onSaved={() => setDefaultsVersion((v) => v + 1)}
+        />
+      ) : section === 'explorer' ? (
+        <RouteDailyExplorerSection
+          key={defaultsVersion}
+          onPendingRefundsCount={setPendingRefundCount}
+        />
+      ) : section === 'history' ? (
+        <PassengerHistorySection onCancelled={refreshBadges} />
+      ) : section === 'hire' ? (
+        <BusHiringSection onBadgeRefresh={refreshBadges} />
+      ) : section === 'driver' ? (
+        <DriverAccessSection />
+      ) : (
+        <SiteSettingsEditorSection />
+      )}
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('counter')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 relative ${
-              activeTab === 'counter'
-                ? 'bg-[#F8B018] text-gray-950 shadow-xs'
-                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-            }`}
-          >
-            <Armchair size={14} className={activeTab === 'counter' ? 'text-gray-950' : 'text-[#F8B018]'} />
-            <span>Live Seat Map &amp; Counter</span>
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('routesheet')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'routesheet'
-                ? 'bg-[#F8B018] text-gray-950 shadow-xs'
-                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-            }`}
-          >
-            <Route size={14} />
-            <span>Route Passengers</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('manifest')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'manifest'
-                ? 'bg-[#F8B018] text-gray-950 shadow-xs'
-                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-            }`}
-          >
-            <ClipboardList size={14} />
-            <span>Manifest &amp; Dispatch</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('driver')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'driver'
-                ? 'bg-[#F8B018] text-gray-950 shadow-xs'
-                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-            }`}
-          >
-            <Link2 size={14} />
-            <span>Driver Webapp Link</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('lookup')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'lookup'
-                ? 'bg-[#F8B018] text-gray-950 shadow-xs'
-                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-            }`}
-          >
-            <Search size={14} />
-            <span>Ticket Lookup</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('payments')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'payments'
-                ? 'bg-[#F8B018] text-gray-950 shadow-xs'
-                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-            }`}
-          >
-            <Receipt size={14} />
-            <span>Booking Payments</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('cancellations')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-              activeTab === 'cancellations'
-                ? 'bg-[#F8B018] text-gray-950 shadow-xs'
-                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
-            }`}
-          >
-            <RotateCcw size={14} />
-            <span>Cancellations &amp; Refunds</span>
-          </button>
-        </nav>
-
-        {/* Tab 1: Route & Bus Scheduler */}
-        {activeTab === 'scheduler' && (
-          <div className="animate-in fade-in duration-200">
-            <DailyRouteBusScheduler onSelectTripForSeats={handleSelectTripForSeats} />
-          </div>
-        )}
-
-        {/* Tab 2: Manual Counter Booking & Live Seat Chart */}
-        {activeTab === 'counter' && (
-          <div className="animate-in fade-in duration-200">
-            <ManualCounterBooking
-              initialTrip={selectedTripForSeats}
-              initialDate={selectedDateForSeats}
-              initialRoute={selectedRouteForSeats}
-            />
-          </div>
-        )}
-
-        {/* Tab 3: Route-Wise Passenger Boarding Sheet */}
-        {activeTab === 'routesheet' && (
-          <div className="animate-in fade-in duration-200">
-            <RouteWisePassengerSheet />
-          </div>
-        )}
-
-        {/* Tab 4: Boarding Manifest & Dispatch */}
-        {activeTab === 'manifest' && (
-          <div className="animate-in fade-in duration-200">
-            <PassengerManifestDispatch />
-          </div>
-        )}
-
-        {/* Tab 4b: Driver Webapp Link Generator */}
-        {activeTab === 'driver' && (
-          <div className="animate-in fade-in duration-200">
-            <DriverLinkManager />
-          </div>
-        )}
-
-        {/* Tab 5: Ticket Lookup & Overrides */}
-        {activeTab === 'lookup' && (
-          <div className="animate-in fade-in duration-200">
-            <TicketLookupAndOverrides />
-          </div>
-        )}
-
-        {/* Tab 6: Booking Payments & Time Audit */}
-        {activeTab === 'payments' && (
-          <div className="animate-in fade-in duration-200">
-            <PaymentTransactionsLedger />
-          </div>
-        )}
-
-        {/* Tab 7: Ticket Cancellations (Manual & Web App) */}
-        {activeTab === 'cancellations' && (
-          <div className="animate-in fade-in duration-200">
-            <TicketCancellationsLedger />
-          </div>
-        )}
-      </div>
+      <QuickOperationsDrawer
+        mode={drawerMode}
+        onClose={() => setDrawerMode(null)}
+        onCountsChanged={refreshBadges}
+        onOpenFullHire={() => {
+          setDrawerMode(null)
+          setSection('hire')
+        }}
+      />
     </main>
   )
 }

@@ -26,6 +26,7 @@ import { todayIST } from '@/lib/time/ist'
 import { formatTitleCaseWhileTyping, formatTitleCaseClean } from '@/lib/format/text'
 import { fetchCurrentProfile, subscribeToAuth, signOutUser } from '@/lib/auth/client-auth'
 import { SavedPassenger, UserProfile } from '@/lib/schema/account'
+import { BookingProgress } from '@/components/booking/BookingProgress'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import {
   getRouteWithCache,
@@ -77,16 +78,7 @@ function Header({ onMenu }: { onMenu?: () => void }) {
 }
 
 function Progress({ active }: { active: number }) {
-  return (
-    <nav className="booking-progress" aria-label="Booking progress">
-      {['Bus', 'Passengers', 'Seats', 'Review', 'Payment'].map((step, index) => (
-        <span key={step} className={index <= active ? 'active' : ''}>
-          <b>{index + 1}</b>
-          {step}
-        </span>
-      ))}
-    </nav>
-  )
+  return <BookingProgress currentStep={active} />
 }
 
 function PassengerCard({

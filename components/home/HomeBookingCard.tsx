@@ -17,6 +17,7 @@ import {
 import { todayIST, getNextDate } from '@/lib/time/ist'
 import { ThemedDatePickerModal } from '@/components/ui/ThemedDatePickerModal'
 import { useBookingStore } from '@/lib/booking-store'
+import { useUserLanguage, cityLabel, dateLabel } from '@/lib/i18n/user-language'
 
 export interface TripAvailabilityItem {
   tripId: string
@@ -134,6 +135,7 @@ const DEFAULT_TRIPS: TripAvailabilityItem[] = DEFAULT_TRIPS_BY_ROUTE.AHM_PUN
 
 export function HomeBookingCard() {
   const router = useRouter()
+  const { lang, isMr } = useUserLanguage()
   const todayStr = useMemo(() => todayIST(), [])
   const tomorrowStr = useMemo(() => getNextDate(todayStr, 1), [todayStr])
 
@@ -272,7 +274,7 @@ export function HomeBookingCard() {
     )
   }
 
-  const dateDisplay = formatDateDisplay(selectedDate)
+  const dateDisplay = lang === 'mr' ? dateLabel(selectedDate, 'mr') : formatDateDisplay(selectedDate)
 
   return (
     <div className="w-full max-w-5xl xl:max-w-6xl mx-auto relative z-30 font-sans">
@@ -288,7 +290,7 @@ export function HomeBookingCard() {
               {/* FIELD 1: FROM */}
               <div ref={fromRef} className="flex-1 min-w-0 relative">
                 <label className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-0.5 sm:mb-1.5">
-                  FROM
+                  {isMr ? 'कुठून निघायचे' : 'FROM'}
                 </label>
                 <div
                   onClick={() => {
@@ -300,7 +302,7 @@ export function HomeBookingCard() {
                   <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                     <MapPin className="text-[#D97706] shrink-0" size={16} strokeWidth={2.4} />
                     <span className="text-xs sm:text-sm font-bold text-stone-900 truncate">
-                      {fromCity}
+                      {cityLabel(fromCity, lang)}
                     </span>
                   </div>
                   <ChevronDown size={14} className="text-stone-400 shrink-0" />
@@ -324,7 +326,7 @@ export function HomeBookingCard() {
                             : 'hover:bg-stone-100 text-stone-800'
                         }`}
                       >
-                        <span>{city}</span>
+                        <span>{cityLabel(city, lang)}</span>
                         {fromCity === city && <Check size={14} className="text-[#D97706]" strokeWidth={3} />}
                       </button>
                     ))}
@@ -337,7 +339,7 @@ export function HomeBookingCard() {
                 <button
                   type="button"
                   onClick={handleSwap}
-                  aria-label="Swap departure and destination"
+                  aria-label={isMr ? 'ठिकाण बदला' : 'Swap departure and destination'}
                   className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-stone-50 border border-stone-200 shadow-xs flex items-center justify-center text-[#D97706] hover:text-[#B45309] transition-transform active:scale-90 cursor-pointer shrink-0"
                 >
                   <ArrowLeftRight size={14} strokeWidth={2.2} />
@@ -347,7 +349,7 @@ export function HomeBookingCard() {
               {/* FIELD 2: TO */}
               <div ref={toRef} className="flex-1 min-w-0 relative">
                 <label className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-0.5 sm:mb-1.5">
-                  TO
+                  {isMr ? 'कुठे जायचे' : 'TO'}
                 </label>
                 <div
                   onClick={() => {
@@ -359,7 +361,7 @@ export function HomeBookingCard() {
                   <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
                     <MapPin className="text-[#D97706] shrink-0" size={16} strokeWidth={2.4} />
                     <span className="text-xs sm:text-sm font-bold text-stone-900 truncate">
-                      {toCity}
+                      {cityLabel(toCity, lang)}
                     </span>
                   </div>
                   <ChevronDown size={14} className="text-stone-400 shrink-0" />
@@ -383,7 +385,7 @@ export function HomeBookingCard() {
                             : 'hover:bg-stone-100 text-stone-800'
                         }`}
                       >
-                        <span>{city}</span>
+                        <span>{cityLabel(city, lang)}</span>
                         {toCity === city && <Check size={14} className="text-[#D97706]" strokeWidth={3} />}
                       </button>
                     ))}
@@ -397,7 +399,7 @@ export function HomeBookingCard() {
               {/* FIELD 3: TRAVEL DATE */}
               <div className="flex-1 min-w-0 relative">
                 <label className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-stone-500 block mb-0.5 sm:mb-1.5">
-                  TRAVEL DATE
+                  {isMr ? 'प्रवासाची तारीख' : 'TRAVEL DATE'}
                 </label>
                 <div
                   onClick={() => setIsDatePickerOpen(true)}
@@ -426,7 +428,7 @@ export function HomeBookingCard() {
                   ) : (
                     <Search size={15} strokeWidth={2.6} className="text-stone-950" />
                   )}
-                  <span>Find a bus</span>
+                  <span>{isMr ? 'बस शोधा' : 'Find a bus'}</span>
                   <ArrowRight size={15} strokeWidth={2.6} className="text-stone-950" />
                 </button>
               </div>
@@ -461,20 +463,20 @@ export function HomeBookingCard() {
 
                       <div className="min-w-0">
                         <h3 className="text-base sm:text-lg font-extrabold text-stone-900 tracking-tight truncate">
-                          {fromCity} → {toCity}
+                          {cityLabel(fromCity, lang)} → {cityLabel(toCity, lang)}
                         </h3>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 font-medium mt-1">
                           <span className="flex items-center gap-1 text-stone-700 font-semibold">
                             <Clock size={13} className="text-stone-400 stroke-[2.2]" />
-                            Departs {bus.departureTime}
+                            {isMr ? `सुटण्याची वेळ ${bus.departureTime}` : `Departs ${bus.departureTime}`}
                           </span>
                           <span>•</span>
-                          <span>Arrives {bus.arrivalTime}</span>
+                          <span>{isMr ? `पोहोचण्याची वेळ ${bus.arrivalTime}` : `Arrives ${bus.arrivalTime}`}</span>
                           {bus.seatsLeft !== undefined && (
                             <>
                               <span>•</span>
                               <span className="font-bold text-amber-700">
-                                {bus.seatsLeft} seats left
+                                {isMr ? `${bus.seatsLeft} सीट शिल्लक` : `${bus.seatsLeft} seats left`}
                               </span>
                             </>
                           )}
@@ -486,7 +488,7 @@ export function HomeBookingCard() {
                     <div className="flex items-center justify-between sm:justify-end gap-5 shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-stone-100">
                       <div className="text-left sm:text-right">
                         <span className="text-[9px] uppercase font-bold tracking-wider text-stone-400 block leading-tight">
-                          FROM
+                          {isMr ? 'तिकीट दर' : 'FROM'}
                         </span>
                         <span className="text-xl sm:text-2xl font-black text-stone-900 tracking-tight leading-none">
                           ₹{bus.fare || 200}
@@ -502,11 +504,11 @@ export function HomeBookingCard() {
                         {isSelecting ? (
                           <>
                             <Loader2 size={15} className="animate-spin text-stone-950" />
-                            <span>Opening...</span>
+                            <span>{isMr ? 'उघडत आहे...' : 'Opening...'}</span>
                           </>
                         ) : (
                           <>
-                            <span>Choose seats</span>
+                            <span>{isMr ? 'सीट निवडा' : 'Choose seats'}</span>
                             <ArrowRight size={15} strokeWidth={2.8} />
                           </>
                         )}
@@ -530,8 +532,8 @@ export function HomeBookingCard() {
           setIsDatePickerOpen(false)
         }}
         minDate={todayStr}
-        title="Select Date of Journey"
-        routeContext={`${fromCity} → ${toCity}`}
+        title={isMr ? 'प्रवासाची तारीख निवडा' : 'Select Date of Journey'}
+        routeContext={`${cityLabel(fromCity, lang)} → ${cityLabel(toCity, lang)}`}
       />
     </div>
   )

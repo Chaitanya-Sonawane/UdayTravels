@@ -6,8 +6,11 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, ShieldCheck, FileText, RefreshCw, AlertTriangle, ArrowUpRight } from 'lucide-react'
 import { subscribeToAuth, hasDeviceAccount, isUserLoggedIn } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export default function PoliciesPage() {
+  const { isMr } = useUserLanguage()
   const router = useRouter()
   const [openPolicy, setOpenPolicy] = useState<string | null>('01')
   const [currentUser, setCurrentUser] = useState<User | null>(null)
@@ -39,15 +42,26 @@ export default function PoliciesPage() {
     {
       id: '01',
       hash: 'cancellation',
-      title: 'Cancellation & 25/75 Refund Policy',
+      title: isMr ? 'तिकीट रद्द आणि ७५% वॉलेट परतावा नियम' : 'Cancellation & 75% Wallet Credit Policy',
       content: (
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <ul className="space-y-3 list-disc list-inside">
-            <li><strong className="text-white">25% Bank/UPI Refund:</strong> Directly returned to your original payment method (Bank account or UPI) within 3-5 business days.</li>
-            <li><strong className="text-white">75% Instant Wallet Credit:</strong> Credited immediately to your Uday Travels Wallet with no expiry, usable on any future booking.</li>
-            <li><strong className="text-white">₹50 Fee Per Seat:</strong> A ₹50 per-seat cancellation charge may apply on eligible cancellations.</li>
-            <li><strong className="text-white">2-Hour Cutoff Window:</strong> Cancellations are permitted until exactly 2 hours prior to scheduled coach departure.</li>
-            <li><strong className="text-white">Departure Cutoff:</strong> Cancellations requested within 2 hours of departure or after the bus has departed are non-refundable.</li>
+            {isMr ? (
+              <>
+                <li><strong className="text-white">७५% झटपट वॉलेट परतावा:</strong> तिकीट रद्द केल्यास ७५% रक्कम लगेच उदय ट्रॅव्हल्स वॉलेटमध्ये जमा होते, जी पुढील बुकिंगसाठी कधीही वापरता येते.</li>
+                <li><strong className="text-white">२५% रद्द शुल्क:</strong> उरलेले २५% रद्द शुल्क म्हणून कापले जाते (बँक/UPI खात्यात परत पाठवले जात नाही).</li>
+                <li><strong className="text-white">४ तासांची मर्यादा:</strong> बस सुटण्यापूर्वी किमान ४ तास आधीपर्यंत तिकीट रद्द करता येते.</li>
+                <li><strong className="text-white">४ तासांनंतर नियम:</strong> बस सुटायला ४ तासांपेक्षा कमी वेळ असल्यास किंवा बस सुटल्यानंतर पैसे परत मिळत नाहीत.</li>
+              </>
+            ) : (
+              <>
+                <li><strong className="text-white">75% Instant Wallet Credit:</strong> Credited immediately to your Uday Travels Wallet with no expiry, usable on any future booking.</li>
+                <li><strong className="text-white">25% Non-Refundable Cancellation Charge:</strong> The remaining 25% of the ticket fare is cancelled as a non-refundable cancellation charge and is not refunded to Bank/UPI.</li>
+                <li><strong className="text-white">Mixed Payment Cancellations:</strong> If wallet balance was combined with online payment, standard per-seat cancellation deductions may apply as per booking terms.</li>
+                <li><strong className="text-white">4-Hour Cutoff Window:</strong> Cancellations are permitted until exactly 4 hours prior to scheduled coach departure.</li>
+                <li><strong className="text-white">Departure Cutoff:</strong> Cancellations requested within 4 hours of departure or after the bus has departed are non-refundable.</li>
+              </>
+            )}
           </ul>
         </div>
       ),
@@ -55,13 +69,22 @@ export default function PoliciesPage() {
     {
       id: '02',
       hash: 'gender-safety',
-      title: 'Gender Safety & Seating Rules',
+      title: isMr ? 'महिला सुरक्षा आणि आसन नियम' : 'Gender Safety & Seating Rules',
       content: (
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <ul className="space-y-3 list-disc list-inside">
-            <li><strong className="text-white">Women-Only Priority:</strong> When a female passenger books a seat on a bench, adjacent unreserved seats are strictly reserved for female co-passengers.</li>
-            <li><strong className="text-white">Family Mode Exemption:</strong> Verified families or couples travelling together are permitted to sit adjacent to one another.</li>
-            <li><strong className="text-white">Zero Unrelated Mixed Seating:</strong> Unrelated male and female passengers will never be assigned adjacent seats.</li>
+            {isMr ? (
+              <>
+                <li><strong className="text-white">महिलांसाठी सुरक्षित आसन:</strong> महिला प्रवाशांनी सीट बुक केल्यास त्यांच्या बाजूची रिकामी सीट फक्त महिला प्रवाशांसाठी राखीव ठेवली जाते.</li>
+                <li><strong className="text-white">कुटुंब प्रवास सोय:</strong> एकत्र प्रवास करणाऱ्या कुटुंबांना बाजूबाजूच्या सीट घेता येतात.</li>
+              </>
+            ) : (
+              <>
+                <li><strong className="text-white">Women-Only Priority:</strong> When a female passenger books a seat on a bench, adjacent unreserved seats are strictly reserved for female co-passengers.</li>
+                <li><strong className="text-white">Family Mode Exemption:</strong> Verified families or couples travelling together are permitted to sit adjacent to one another.</li>
+                <li><strong className="text-white">Zero Unrelated Mixed Seating:</strong> Unrelated male and female passengers will never be assigned adjacent seats.</li>
+              </>
+            )}
           </ul>
         </div>
       ),
@@ -69,14 +92,25 @@ export default function PoliciesPage() {
     {
       id: '03',
       hash: 'terms',
-      title: 'Boarding, Luggage & Identity Proof (Terms of Service)',
+      title: isMr ? 'बसमध्ये चढणे, सामान आणि ओळखपत्र नियम' : 'Boarding, Luggage & Identity Proof (Terms of Service)',
       content: (
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <ul className="space-y-3 list-disc list-inside">
-            <li><strong className="text-white">Reporting Time:</strong> Passengers must report at the selected pick-up location at least 15 minutes before the scheduled boarding time.</li>
-            <li><strong className="text-white">Digital Boarding Pass:</strong> Please present your digital e-ticket with the tamper-evident QR code to the conductor on boarding.</li>
-            <li><strong className="text-white">Valid ID Proof:</strong> Passengers must carry a government-approved identity proof matching the ticket manifest name.</li>
-            <li><strong className="text-white">Luggage Allowance:</strong> Up to 15 kg of personal luggage is permitted per passenger. Hazardous goods are strictly prohibited.</li>
+            {isMr ? (
+              <>
+                <li><strong className="text-white">वेळेवर हजर रहा:</strong> कृपया बसच्या वेळेपूर्वी किमान १५ मिनिटे आधी स्टॉपवर हजर राहा.</li>
+                <li><strong className="text-white">डिजिटल QR तिकीट:</strong> बसमध्ये चढताना कंडक्टरला तुमचे QR तिकीट दाखवा.</li>
+                <li><strong className="text-white">ओळखपत्र:</strong> प्रवासादरम्यान आधार कार्ड किंवा सरकारी ओळखपत्र सोबत ठेवा.</li>
+                <li><strong className="text-white">सामानाची मर्यादा:</strong> एका प्रवाशासाठी १५ किलोपर्यंत वैयक्तिक सामान मोफत नेता येते.</li>
+              </>
+            ) : (
+              <>
+                <li><strong className="text-white">Reporting Time:</strong> Passengers must report at the selected pick-up location at least 15 minutes before the scheduled boarding time.</li>
+                <li><strong className="text-white">Digital Boarding Pass:</strong> Please present your digital e-ticket with the tamper-evident QR code to the conductor on boarding.</li>
+                <li><strong className="text-white">Valid ID Proof:</strong> Passengers must carry a government-approved identity proof matching the ticket manifest name.</li>
+                <li><strong className="text-white">Luggage Allowance:</strong> Up to 15 kg of personal luggage is permitted per passenger. Hazardous goods are strictly prohibited.</li>
+              </>
+            )}
           </ul>
         </div>
       ),
@@ -84,11 +118,13 @@ export default function PoliciesPage() {
     {
       id: '04',
       hash: 'privacy',
-      title: 'Privacy & Data Integrity',
+      title: isMr ? 'गोपनीयता आणि सुरक्षित माहिती' : 'Privacy & Data Integrity',
       content: (
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <p>
-            Uday Travels collects passenger details solely for ticketing, safety, boarding verification, and customer assistance. We never sell, rent, or share passenger personal data with third-party advertisers. All payment transactions are processed through PCI-DSS Level 1 compliant Razorpay encryption.
+            {isMr
+              ? 'तुमची वैयक्तिक माहिती फक्त तिकीट बुकिंग, सुरक्षित प्रवास आणि मदतीसाठीच वापरली जाते. आम्ही तुमचा डेटा इतर कोणालाही देत नाही. सर्व ऑनलाईन पेमेंट पूर्णपणे सुरक्षित आहेत.'
+              : 'Uday Travels collects passenger details solely for ticketing, safety, boarding verification, and customer assistance. We never sell, rent, or share passenger personal data with third-party advertisers. All payment transactions are processed through PCI-DSS Level 1 compliant Razorpay encryption.'}
           </p>
         </div>
       ),
@@ -99,27 +135,34 @@ export default function PoliciesPage() {
     <main className="min-h-screen bg-[#0B0F19] text-white font-jakarta">
       <header className="border-b border-white/10 bg-[#0B0F19]/90 px-5 py-5 md:px-10 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md">
         <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors">
-          <ArrowLeft size={16} /> Back to home
+          <ArrowLeft size={16} /> {isMr ? 'मुख्य पानावर जा' : 'Back to home'}
         </Link>
-        <Link href="/" className="inline-flex items-center gap-2.5 group" title="Uday Travels Home">
-          <span className="w-7 h-7 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center text-[11px] tracking-wider shadow-md shadow-[#F8B018]/25 transition-transform group-hover:scale-105" style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}>
-            UT
-          </span>
-          <span className="font-mono font-bold tracking-widest text-xs uppercase text-[#F8B018] group-hover:text-white transition-colors">
-            UDAY TRAVELS POLICIES
-          </span>
-        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageToggle variant="dark" compact />
+          <Link href="/" className="inline-flex items-center gap-2.5 group" title="Uday Travels Home">
+            <span className="w-7 h-7 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center text-[11px] tracking-wider shadow-md shadow-[#F8B018]/25 transition-transform group-hover:scale-105" style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}>
+              UT
+            </span>
+            <span className="font-mono font-bold tracking-widest text-xs uppercase text-[#F8B018] group-hover:text-white transition-colors hidden sm:inline">
+              {isMr ? 'उदय ट्रॅव्हल्स नियम' : 'UDAY TRAVELS POLICIES'}
+            </span>
+          </Link>
+        </div>
       </header>
 
       <section className="max-w-[1440px] w-full mx-auto px-5 py-12 md:py-20 md:px-10 xl:px-16 space-y-12">
         <div className="border-b border-white/10 pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
-            <span className="text-xs uppercase tracking-widest text-[#F8B018] font-mono font-bold block mb-2">Authoritative Guidelines</span>
+            <span className="text-xs uppercase tracking-widest text-[#F8B018] font-mono font-bold block mb-2">
+              {isMr ? 'प्रवाशांसाठी महत्त्वाचे नियम' : 'Authoritative Guidelines'}
+            </span>
             <h1 className="text-3xl sm:text-4xl md:text-6xl font-black uppercase text-white font-[family-name:var(--font-archivo)] tracking-tight">
-              Terms &amp; Policies
+              {isMr ? 'नियम आणि अटी' : 'Terms & Policies'}
             </h1>
             <p className="text-neutral-400 mt-3 text-sm md:text-base max-w-2xl leading-relaxed">
-              Transparent, fair, and reliable terms designed to protect our passengers and ensure a dependable journey.
+              {isMr
+                ? 'प्रवाशांच्या सुरक्षिततेसाठी आणि सोप्या प्रवासासाठी आमचे पारदर्शक नियम.'
+                : 'Transparent, fair, and reliable terms designed to protect our passengers and ensure a dependable journey.'}
             </p>
           </div>
           <a
@@ -127,7 +170,7 @@ export default function PoliciesPage() {
             onClick={handleBookJourney}
             className="bg-[#F8B018] text-[#0B0F19] font-bold px-5 py-3 rounded-xl hover:bg-[#ffb020] transition-colors inline-flex items-center gap-2 text-xs shadow-md shrink-0 self-start md:self-auto cursor-pointer"
           >
-            Book a Journey <ArrowUpRight size={15} />
+            {isMr ? 'तिकीट बुक करा' : 'Book a Journey'} <ArrowUpRight size={15} />
           </a>
         </div>
 

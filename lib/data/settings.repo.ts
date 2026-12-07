@@ -1,35 +1,13 @@
 import { getAdminDb } from '../firebase/admin'
 import { firestoreMeter } from '../firebase/meter'
+import {
+  DEFAULT_HOME_STATS,
+  DEFAULT_SETTINGS,
+  type BusinessSettings,
+  type HomeStatMetric,
+} from '../config/site-settings'
 
-export interface BusinessSettings {
-  companyName: string
-  contactPhone: string
-  supportEmail: string
-  address: string
-  farePerSeat: number
-  cancellationPolicy: {
-    ahmednagarToPuneCutoffHours: number
-    puneToAhmednagarSameDayAllowed: boolean
-  }
-  upiId: string
-  emergencyHelpline: string
-  updatedAt: string
-}
-
-export const DEFAULT_SETTINGS: BusinessSettings = {
-  companyName: 'Uday Travels',
-  contactPhone: '+91 98900 66580',
-  supportEmail: 'care@udaytravel.in',
-  address: 'Shop No 1, Near Old Bus Stand, Ahilyanagar, Maharashtra 414001',
-  farePerSeat: 200,
-  cancellationPolicy: {
-    ahmednagarToPuneCutoffHours: 20, // 8:00 PM previous day
-    puneToAhmednagarSameDayAllowed: false,
-  },
-  upiId: 'udaytravels@upi',
-  emergencyHelpline: '1800-209-8329',
-  updatedAt: new Date().toISOString(),
-}
+export { DEFAULT_HOME_STATS, DEFAULT_SETTINGS, type BusinessSettings, type HomeStatMetric }
 
 export class SettingsRepository {
   private static collectionName = 'settings'
@@ -41,27 +19,49 @@ export class SettingsRepository {
     try {
       const snap = await db.collection(this.collectionName).doc(this.docId).get()
       if (!snap.exists) {
-        await this.updateSettings(DEFAULT_SETTINGS)
-        return DEFAULT_SETTINGS
+        return { ...DEFAULT_SETTINGS }
       }
-      return snap.data() as BusinessSettings
-    } catch (err) {
-      console.warn('[SettingsRepository] getSettings failed, using defaults:', err)
-      return DEFAULT_SETTINGS
+      const raw = (snap.data() || {}) as Partial<BusinessSettings>
+      return {
+        ...DEFAULT_SETTINGS,
+        ...raw,
+        homeStats:
+          Array.isArray(raw.homeStats) && raw.homeStats.length > 0
+            ? raw.homeStats
+            : DEFAULT_HOME_STATS,
+        cancellationPolicy: {
+          ...DEFAULT_SETTINGS.cancellationPolicy,
+          ...(raw.cancellationPolicy || {}),
+        },
+      }
+    } catch {
+      return { ...DEFAULT_SETTINGS }
     }
   }
 
-  static async updateSettings(settings: Partial<BusinessSettings>): Promise<void> {
+  static async updateSettings(settings: Partial<BusinessSettings>): Promise<BusinessSettings> {
     firestoreMeter.recordWrite(this.collectionName, this.docId)
     const db = getAdminDb()
+    const current = await this.getSettings().catch(() => ({ ...DEFAULT_SETTINGS }))
     const now = new Date().toISOString()
-    await db.collection(this.collectionName).doc(this.docId).set(
-      {
-        ...DEFAULT_SETTINGS,
-        ...settings,
-        updatedAt: now,
+    const merged: BusinessSettings = {
+      ...DEFAULT_SETTINGS,
+      ...current,
+      ...settings,
+      homeStats:
+        Array.isArray(settings.homeStats) && settings.homeStats.length > 0
+          ? settings.homeStats
+          : Array.isArray(current.homeStats) && current.homeStats.length > 0
+          ? current.homeStats
+          : DEFAULT_HOME_STATS,
+      cancellationPolicy: {
+        ...DEFAULT_SETTINGS.cancellationPolicy,
+        ...(current.cancellationPolicy || {}),
+        ...(settings.cancellationPolicy || {}),
       },
-      { merge: true }
-    )
+      updatedAt: now,
+    }
+    await db.collection(this.collectionName).doc(this.docId).set(merged, { merge: true })
+    return merged
   }
 }

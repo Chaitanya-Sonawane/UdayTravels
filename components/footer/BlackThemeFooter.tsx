@@ -11,44 +11,64 @@ import {
   ArrowUpRight,
 } from 'lucide-react'
 import DotMatrixFooter from './DotMatrixFooter'
+import {
+  normalizeTelHref,
+  normalizeWhatsAppHref,
+  useSiteSettings,
+} from '@/lib/client/site-settings'
+import { useUserLanguage } from '@/lib/i18n/user-language'
+import {
+  ScrollParallax,
+  SectionTransition,
+  StaggeredCards,
+} from '@/components/animations'
 
 export default function BlackThemeFooter() {
+  const s = useSiteSettings()
+  const { isMr } = useUserLanguage()
   const policyLinks = [
-    { label: 'Terms & Conditions', href: '/policies' },
-    { label: 'Cancellation Policy', href: '/policies#cancellation' },
-    { label: 'Privacy Policy', href: '/policies#privacy' },
-    { label: 'Travel Policy', href: '/policies#travel-policy' },
+    { label: isMr ? 'अटी व शर्ती' : 'Terms & Conditions', href: '/policies' },
+    { label: isMr ? 'तिकीट रद्द नियम' : 'Cancellation Policy', href: '/policies#cancellation' },
+    { label: isMr ? 'गोपनीयता धोरण' : 'Privacy Policy', href: '/policies#privacy' },
+    { label: isMr ? 'प्रवास नियम' : 'Travel Policy', href: '/policies#travel-policy' },
   ]
 
   return (
     <footer className="border-t border-white/10 bg-[#0B0F19] text-white font-jakarta selection:bg-[#F8B018] selection:text-black">
-      <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-8 md:px-12 xl:px-16 pt-9 pb-6 sm:pt-11 sm:pb-7">
-        {/* 3-Column Grid Section: Brand/Socials, Policies, Contact Us (Quick Links Removed) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-7 sm:gap-8 lg:gap-0">
-          
-          {/* Column 1: Brand, Tagline, Socials (5 cols) */}
-          <div className="sm:col-span-2 lg:col-span-5 lg:pr-10 lg:border-r lg:border-white/10 flex flex-col justify-between">
-            <div>
-              {/* Yellow Speeding Bus Logo (Clean crop, no text artifacts) */}
-              <div className="inline-block">
-                <Image
-                  src="/images/sections/footer-bus-logo.png"
-                  alt="Uday Travels Express Bus"
-                  width={180}
-                  height={74}
-                  className="h-14 sm:h-16 w-auto object-contain"
-                  priority
-                />
-              </div>
+      <SectionTransition scrub={0.8} distance={36} scaleFrom={0.99}>
+        <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-8 md:px-12 xl:px-16 pt-9 pb-6 sm:pt-11 sm:pb-7">
+          {/* 3-Column Grid Section: Brand/Socials, Policies, Contact Us (Quick Links Removed) */}
+          <StaggeredCards
+            itemSelector="[data-stagger-item]"
+            stagger={0.1}
+            distance={36}
+            duration={0.85}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-7 sm:gap-8 lg:gap-0"
+          >
+            
+            {/* Column 1: Brand, Tagline, Socials (5 cols) */}
+            <div data-stagger-item className="sm:col-span-2 lg:col-span-5 lg:pr-10 lg:border-r lg:border-white/10 flex flex-col justify-between">
+              <div>
+                {/* Yellow Speeding Bus Logo (Clean crop, no text artifacts) */}
+                <ScrollParallax layer="image" axis="x" intensity={0.08} reverse className="inline-block">
+                  <Image
+                    src="/images/sections/footer-bus-logo.png"
+                    alt="Uday Travels Express Bus"
+                    width={180}
+                    height={74}
+                    className="h-14 sm:h-16 w-auto object-contain"
+                    priority
+                  />
+                </ScrollParallax>
 
               {/* Brand Title */}
               <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white mt-2">
-                Uday Travels
+                {isMr ? 'उदय ट्रॅव्हल्स' : s.companyName}
               </h3>
 
               {/* Optimistic Tagline */}
               <p className="text-slate-400 text-xs sm:text-sm leading-relaxed mt-2 max-w-sm font-normal">
-                Your trusted travel partner for safe, comfortable, and affordable daily express journeys between Ahilyanagar and Pune.
+                {isMr ? 'अहिल्यानगर आणि पुणे दरम्यान वेळेवर, आरामदायी आणि सुरक्षित रोजची बस सेवा.' : s.footerTagline}
               </p>
             </div>
 
@@ -56,7 +76,7 @@ export default function BlackThemeFooter() {
             <div className="flex items-center gap-2.5 mt-4 sm:mt-5">
               {/* WhatsApp */}
               <a
-                href="https://wa.me/919890066580"
+                href={normalizeWhatsAppHref(s.whatsappNumber)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-9 h-9 rounded-full bg-white/5 border border-white/10 text-slate-300 hover:text-[#F8B018] hover:border-[#F8B018]/50 hover:bg-[#F8B018]/10 transition-all flex items-center justify-center shadow-xs group"
@@ -107,9 +127,9 @@ export default function BlackThemeFooter() {
           </div>
 
           {/* Column 2: Policies (3 cols) */}
-          <div className="lg:col-span-3 lg:px-8 lg:border-r lg:border-white/10">
+          <div data-stagger-item className="lg:col-span-3 lg:px-8 lg:border-r lg:border-white/10">
             <h4 className="text-white font-extrabold text-sm sm:text-base tracking-tight mb-3">
-              Policies
+              {isMr ? 'नियम आणि अटी' : 'Policies'}
             </h4>
             <ul className="space-y-0.5">
               {policyLinks.map((item) => (
@@ -132,16 +152,16 @@ export default function BlackThemeFooter() {
           </div>
 
           {/* Column 3: Contact Us (4 cols) */}
-          <div className="sm:col-span-2 lg:col-span-4 lg:pl-8 flex flex-col justify-between">
+          <div data-stagger-item className="sm:col-span-2 lg:col-span-4 lg:pl-8 flex flex-col justify-between">
             <div>
               <h4 className="text-white font-extrabold text-sm sm:text-base tracking-tight mb-3">
-                Contact Us
+                {isMr ? 'संपर्क करा' : 'Contact Us'}
               </h4>
               <ul className="space-y-3">
                 {/* Phone */}
                 <li>
                   <a
-                    href="tel:+919890066580"
+                    href={normalizeTelHref(s.contactPhone)}
                     className="flex items-center gap-3 text-slate-300 hover:text-[#F8B018] transition-colors group"
                   >
                     <div className="w-9 h-9 rounded-full bg-[#F8B018]/15 border border-[#F8B018]/30 text-[#F8B018] flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:bg-[#F8B018]/25 transition-all">
@@ -149,10 +169,10 @@ export default function BlackThemeFooter() {
                     </div>
                     <div>
                       <div className="text-xs sm:text-sm font-bold text-white group-hover:text-[#F8B018] transition-colors">
-                        +91 98900 66580
+                        {s.contactPhone}
                       </div>
                       <div className="text-[11px] text-slate-400 font-medium">
-                        +91 98765 43210
+                        {s.secondaryPhone}
                       </div>
                     </div>
                   </a>
@@ -161,7 +181,7 @@ export default function BlackThemeFooter() {
                 {/* Email */}
                 <li>
                   <a
-                    href="mailto:support@udaytravels.in"
+                    href={`mailto:${s.supportEmail}`}
                     className="flex items-center gap-3 text-slate-300 hover:text-[#F8B018] transition-colors group"
                   >
                     <div className="w-9 h-9 rounded-full bg-[#F8B018]/15 border border-[#F8B018]/30 text-[#F8B018] flex items-center justify-center shrink-0 group-hover:scale-105 group-hover:bg-[#F8B018]/25 transition-all">
@@ -169,10 +189,10 @@ export default function BlackThemeFooter() {
                     </div>
                     <div>
                       <div className="text-xs sm:text-sm font-bold text-white group-hover:text-[#F8B018] transition-colors break-all">
-                        support@udaytravels.in
+                        {s.supportEmail}
                       </div>
                       <div className="text-[11px] text-slate-400 font-medium">
-                        udaytravels6787@gmail.com
+                        {s.workingHours}
                       </div>
                     </div>
                   </a>
@@ -191,10 +211,10 @@ export default function BlackThemeFooter() {
                     </div>
                     <div>
                       <div className="text-xs sm:text-sm font-bold text-white group-hover:text-[#F8B018] transition-colors">
-                        Ahilyanagar, Maharashtra
+                        {isMr ? 'अहिल्यानगर, महाराष्ट्र' : 'Ahilyanagar, Maharashtra'}
                       </div>
                       <div className="text-[11px] text-slate-400 font-medium leading-snug mt-0.5">
-                        Shop 13, Savedi (5:00 AM – 10:30 PM)
+                        {s.address}
                       </div>
                     </div>
                   </a>
@@ -203,7 +223,7 @@ export default function BlackThemeFooter() {
             </div>
           </div>
 
-        </div>
+        </StaggeredCards>
 
         {/* Divider above Copyright Bar */}
         <div className="border-t border-white/10 my-6" />
@@ -214,16 +234,17 @@ export default function BlackThemeFooter() {
             <span className="w-5 h-5 bg-[#F8B018] text-[#0B0F19] font-black rounded flex items-center justify-center text-[10px]">
               UT
             </span>
-            <span>© 2026 Uday Travels. All rights reserved.</span>
+            <span>© 2026 {isMr ? 'उदय ट्रॅव्हल्स. सर्व हक्क राखीव.' : `${s.companyName}. All rights reserved.`}</span>
           </div>
           <a
             href="#top"
             className="text-neutral-300 hover:text-[#F8B018] font-semibold flex items-center gap-1 transition-colors"
           >
-            Back to top <ArrowUpRight size={13} />
+            {isMr ? 'वरती जा' : 'Back to top'} <ArrowUpRight size={13} />
           </a>
         </div>
       </div>
+      </SectionTransition>
 
       {/* DIRECT AT THE VERY LAST - LED DOT MATRIX FOOTER ("UDAY TRAVELS") */}
       <DotMatrixFooter />

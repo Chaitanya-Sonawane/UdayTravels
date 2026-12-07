@@ -19,6 +19,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { BookingSummary } from '@/components/booking/BookingSummary'
+import { BookingProgress } from '@/components/booking/BookingProgress'
 import { formatDisplayTime, cleanPointName } from '@/components/booking/TripTimeline'
 import { useBookingStore } from '@/lib/booking-store'
 import { subscribeToAuth, fetchCurrentProfile, signOutUser } from '@/lib/auth/client-auth'
@@ -287,6 +288,29 @@ function BookingSummaryContent() {
     setStatusMessage('⚠️ Hold session expired! Please re-select your seats.')
   }, [isProceeding, paymentState])
 
+  const isSandboxDevMode = process.env.NODE_ENV !== 'production'
+
+  const redirectToConfirmedTicket = useCallback((verifyPayload: any) => {
+    const destTicket = verifyPayload?.ticketNo || verifyPayload?.pnr
+    if (!destTicket || typeof destTicket !== 'string') {
+      throw new Error('Ticket confirmation succeeded, but no ticket number was returned.')
+    }
+    dispatch({ type: 'SUCCESS' })
+    useBookingStore.getState().clear()
+    if (typeof window !== 'undefined') {
+      try {
+        if (verifyPayload?.ticket) {
+          localStorage.setItem(`uday_ticket_${destTicket}`, JSON.stringify(verifyPayload.ticket))
+        }
+        const existingMyTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
+        const item = verifyPayload?.ticket || { ticketNo: destTicket }
+        const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
+        localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
+      } catch {}
+      window.location.assign(`/ticket/${encodeURIComponent(destTicket)}`)
+    }
+  }, [])
+
   const handleProceed = async () => {
     if (expired) {
       setStatusMessage('⚠️ Booking session expired. Please reselect your seats.')
@@ -348,21 +372,7 @@ function BookingSummaryContent() {
         if (!verifyRes.ok) {
           throw new Error(verifyData.error?.message || 'Failed to finalize booking')
         }
-        dispatch({ type: 'SUCCESS' })
-        const destTicket = verifyData.ticketNo || verifyData.pnr
-        useBookingStore.getState().clear()
-        if (typeof window !== 'undefined' && destTicket) {
-          try {
-            if (verifyData.ticket) {
-              localStorage.setItem(`uday_ticket_${destTicket}`, JSON.stringify(verifyData.ticket))
-            }
-            const existingMyTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
-            const item = verifyData.ticket || { ticketNo: destTicket }
-            const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
-            localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
-          } catch {}
-        }
-        window.location.href = `/ticket/${destTicket}`
+        redirectToConfirmedTicket(verifyData)
         return
       }
 
@@ -431,21 +441,7 @@ function BookingSummaryContent() {
             if (!verifyRes.ok) {
               throw new Error(verifyResult.error?.message || 'Payment verification failed')
             }
-            dispatch({ type: 'SUCCESS' })
-            const destTicket = verifyResult.ticketNo || verifyResult.pnr
-            useBookingStore.getState().clear()
-            if (typeof window !== 'undefined' && destTicket) {
-              try {
-                if (verifyResult.ticket) {
-                  localStorage.setItem(`uday_ticket_${destTicket}`, JSON.stringify(verifyResult.ticket))
-                }
-                const existingMyTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
-                const item = verifyResult.ticket || { ticketNo: destTicket }
-                const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
-                localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
-              } catch {}
-            }
-            window.location.href = `/ticket/${destTicket}`
+            redirectToConfirmedTicket(verifyResult)
           } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Verification failed'
             dispatch({ type: 'FAILED' })
@@ -527,21 +523,7 @@ function BookingSummaryContent() {
         throw new Error(verifyData.error?.message || 'Failed to finalize booking')
       }
 
-      dispatch({ type: 'SUCCESS' })
-      const destTicket = verifyData.ticketNo || verifyData.pnr
-      useBookingStore.getState().clear()
-      if (typeof window !== 'undefined' && destTicket) {
-        try {
-          if (verifyData.ticket) {
-            localStorage.setItem(`uday_ticket_${destTicket}`, JSON.stringify(verifyData.ticket))
-          }
-          const existingMyTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
-          const item = verifyData.ticket || { ticketNo: destTicket }
-          const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
-          localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
-        } catch {}
-      }
-      window.location.href = `/ticket/${destTicket}`
+      redirectToConfirmedTicket(verifyData)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Instant test payment failed'
       dispatch({ type: 'FAILED' })
@@ -593,14 +575,7 @@ function BookingSummaryContent() {
       </header>
 
       {/* Booking Progress Bar */}
-      <nav className="booking-progress" aria-label="Booking progress">
-        {['Bus', 'Passengers', 'Seats', 'Review', 'Payment'].map((step, index) => (
-          <span key={step} className={index <= 3 ? 'active' : ''}>
-            <b>{index + 1}</b>
-            {step}
-          </span>
-        ))}
-      </nav>
+      <BookingProgress currentStep={3} />
 
       {/* Cityscape Hero Banner with CHOOSE YOUR JOURNEY matching Availability Page */}
       <section className="seats-hero availability-hero relative" aria-label="Booking Summary Hero">
@@ -647,9 +622,27 @@ function BookingSummaryContent() {
               onDismiss={() => setStatusMessage(null)}
               variant={paymentState === 'failed' ? 'error' : 'warning'}
             />
-            {(statusMessage.toLowerCase().includes('declined') ||
-              statusMessage.toLowerCase().includes('failed') ||
-              paymentState === 'failed') && (
+            {(statusMessage.toLowerCase().includes('another user') ||
+              statusMessage.toLowerCase().includes('not found') ||
+              statusMessage.toLowerCase().includes('expired')) && (
+              <div className="mt-2.5 p-3 bg-amber-50 border border-amber-300 rounded-xl flex items-center justify-between gap-3">
+                <p className="text-xs text-amber-950 font-semibold">
+                  Your seat hold session changed or expired. Reselect seats to start a fresh checkout hold.
+                </p>
+                <Link
+                  href="/seats"
+                  className="px-3.5 py-2 bg-[#F8B018] hover:bg-[#E5A010] text-[#0B0F19] font-bold text-xs rounded-lg shrink-0 whitespace-nowrap"
+                >
+                  Reselect Seats
+                </Link>
+              </div>
+            )}
+            {isSandboxDevMode &&
+              (statusMessage.toLowerCase().includes('declined') ||
+                statusMessage.toLowerCase().includes('failed') ||
+                paymentState === 'failed') &&
+              !statusMessage.toLowerCase().includes('another user') &&
+              !statusMessage.toLowerCase().includes('not found') && (
               <div className="mt-2.5 p-3.5 bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-400 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
                 <div className="text-xs text-amber-950 font-medium">
                   <span className="font-extrabold text-amber-900 block text-sm">Testing in Razorpay Sandbox?</span>
@@ -684,7 +677,7 @@ function BookingSummaryContent() {
           isProceeding={isProceeding}
           onExpire={handleExpire}
           onProceed={handleProceed}
-          onInstantTestPay={handleInstantTestPay}
+          onInstantTestPay={isSandboxDevMode ? handleInstantTestPay : undefined}
         >
           {/* Payment Methods Selection matching User Mockup */}
           <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-3 font-jakarta">

@@ -115,8 +115,7 @@ export class TripsRepository {
         (a.departureTime || '').localeCompare(b.departureTime || '')
       )
       return merged.length > 0 ? merged : await this.ensureTripsForDate(travelDate, routeId)
-    } catch (err) {
-      console.warn('[TripsRepository] getTripsByDate failed or timed out, creating defaults in-memory:', err)
+    } catch {
       return this.generateDefaultTrips(travelDate, routeId)
     }
   }
@@ -135,8 +134,7 @@ export class TripsRepository {
         return null
       }
       return doc.data() as TripDocument
-    } catch (err) {
-      console.warn('[TripsRepository] getTripById error:', err)
+    } catch {
       return null
     }
   }

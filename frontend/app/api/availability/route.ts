@@ -7,6 +7,7 @@ import { BASE_FARE_INR, SEATS_PER_BUS } from '@/lib/config/rules'
 import { departureInstant, isDateInWindow, toISTIsoString, weekdayLabel } from '@/lib/time/ist'
 import { computeStatus } from '@/lib/availability/status'
 import { TripsRepository } from '@/lib/data/trips.repo'
+import { SeatsRepository } from '@/lib/data/seats.repo'
 import {
   AvailabilityDoc,
   AvailabilityQuerySchema,
@@ -32,8 +33,7 @@ async function fetchCachedAvailabilityDoc(docId: string): Promise<AvailabilityDo
     }
 
     return docSnap.data() as AvailabilityDoc
-  } catch (err) {
-    console.warn(`[Availability API] fetchCachedAvailabilityDoc notice for ${docId}:`, err)
+  } catch {
     return null
   }
 }
@@ -198,8 +198,8 @@ export async function GET(req: Request) {
 
   try {
     availabilityDoc = await fetchCachedAvailabilityDoc(docId)
-  } catch (err: unknown) {
-    console.error(`[Availability API] Error reading doc ${docId}:`, err)
+  } catch {
+    // Fallback cleanly to generated schedule defaults
   }
 
   const now = new Date()
@@ -271,8 +271,7 @@ export async function GET(req: Request) {
           )
         }
       }
-    } catch (err) {
-      console.warn('[Availability API] Merge TripsRepository fallback notice:', err)
+    } catch {
       for (const def of defaultTrips) {
         if (!disabledSet.has(def.tripId) && !itemByTripId.has(def.tripId)) {
           itemByTripId.set(
@@ -291,6 +290,31 @@ export async function GET(req: Request) {
   }
 
   const tripItems = Array.from(itemByTripId.values())
+
+  // Enrich with authoritative live seat_public counts so availability cards reflect holds/bookings immediately
+  if (!isLegacyFixtureOnly && tripItems.length > 0) {
+    await Promise.allSettled(
+      tripItems.map(async (item) => {
+        try {
+          const publicMap = await Promise.race([
+            SeatsRepository.getSeatPublic(item.tripId, date),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('seat_public timeout')), 350)
+            ),
+          ])
+          const liveOccupied =
+            Object.keys(publicMap.taken || {}).length +
+            Object.keys(publicMap.held || {}).length +
+            (publicMap.blocked || []).length
+          const effectiveBooked = Math.max(item.booked, liveOccupied)
+          item.booked = effectiveBooked
+          item.seatsLeft = Math.max(0, item.totalCapacity - effectiveBooked)
+        } catch {
+          // Keep availability fallback on timeout
+        }
+      })
+    )
+  }
 
   // Sort trips chronologically by departure time
   tripItems.sort((a, b) => a.departureTime.localeCompare(b.departureTime))

@@ -25,25 +25,14 @@ interface WalletData {
   availableDisplay: string
 }
 
-interface WalletTx {
-  entryId: string
-  amountPaise: number
-  type?: string
-  description?: string
-  referenceId?: string
-  createdAt?: string
-}
-
 export function WalletPageContent({
   initialUser = null,
   initialLoadingAuth = true,
   initialWallet = null,
-  initialTransactions = [],
 }: {
   initialUser?: FirebaseUser | null
   initialLoadingAuth?: boolean
   initialWallet?: WalletData | null
-  initialTransactions?: WalletTx[]
 } = {}) {
   const router = useRouter()
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(initialUser)
@@ -51,7 +40,6 @@ export function WalletPageContent({
   const [userName, setUserName] = useState('')
   const [userPhone, setUserPhone] = useState('')
   const [wallet, setWallet] = useState<WalletData | null>(initialWallet)
-  const [transactions, setTransactions] = useState<WalletTx[]>(initialTransactions)
   const [loadingWallet, setLoadingWallet] = useState(false)
   const [walletError, setWalletError] = useState('')
   const [sheet, setSheet] = useState(false)
@@ -72,7 +60,6 @@ export function WalletPageContent({
         balanceDisplay: data.balanceDisplay || '₹0.00',
         availableDisplay: data.availableDisplay || '₹0.00',
       })
-      setTransactions(Array.isArray(data.transactions) ? data.transactions : [])
     } catch (err: any) {
       setWalletError(err?.message || 'Unable to load wallet balance right now.')
     } finally {
@@ -108,7 +95,6 @@ export function WalletPageContent({
       } else {
         setCurrentUser(null)
         setWallet(null)
-        setTransactions([])
         setLoadingAuth(false)
       }
     })
@@ -124,7 +110,6 @@ export function WalletPageContent({
     await signOutUser()
     setCurrentUser(null)
     setWallet(null)
-    setTransactions([])
     setSheet(false)
     router.push('/')
   }
@@ -207,7 +192,7 @@ export function WalletPageContent({
             Uday Wallet
           </h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-1 mb-0">
-            View your available wallet value, instant cancellation credits, and transaction history.
+            View your available wallet value and instant cancellation credits.
           </p>
         </div>
       </section>
@@ -233,7 +218,7 @@ export function WalletPageContent({
                 Sign in to view your Uday Wallet
               </h2>
               <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto m-0">
-                Log in to view your live wallet value, instant refund credits, and payment ledger.
+                Log in to view your live wallet value and instant refund credits.
               </p>
             </div>
             <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
@@ -326,62 +311,6 @@ export function WalletPageContent({
                   <span>My Bookings</span>
                 </Link>
               </div>
-            </section>
-
-            {/* Wallet Transactions List */}
-            <section className="bg-white border border-amber-100/90 shadow-xs rounded-3xl p-5 sm:p-7 space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <h3 className="text-sm sm:text-base font-extrabold text-gray-950 m-0">
-                  Wallet Transactions
-                </h3>
-                <span className="text-xs font-mono text-gray-500">
-                  {transactions.length} {transactions.length === 1 ? 'entry' : 'entries'}
-                </span>
-              </div>
-
-              {transactions.length === 0 ? (
-                <div className="py-8 text-center space-y-1.5">
-                  <p className="text-sm font-bold text-gray-800 m-0">
-                    No wallet transactions recorded yet
-                  </p>
-                  <p className="text-xs text-gray-500 m-0">
-                    Instant cancellation credits and wallet fare payments will appear here.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-gray-100">
-                  {transactions.map((tx) => {
-                    const isCredit = Number(tx.amountPaise) >= 0
-                    const amountRupees = (Math.abs(Number(tx.amountPaise) || 0) / 100).toFixed(2)
-                    return (
-                      <div key={tx.entryId} className="py-3.5 flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <strong className="text-xs sm:text-sm text-gray-900 block truncate">
-                            {tx.description || tx.type || 'Wallet Activity'}
-                          </strong>
-                          <span className="text-[11px] text-gray-500 block">
-                            Ref: {tx.referenceId || '—'} ·{' '}
-                            {tx.createdAt
-                              ? new Date(tx.createdAt).toLocaleDateString('en-IN', {
-                                  day: '2-digit',
-                                  month: 'short',
-                                  year: 'numeric',
-                                })
-                              : ''}
-                          </span>
-                        </div>
-                        <span
-                          className={`text-sm font-mono font-bold shrink-0 ${
-                            isCredit ? 'text-emerald-600' : 'text-rose-600'
-                          }`}
-                        >
-                          {isCredit ? '+' : '-'}₹{amountRupees}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
             </section>
           </>
         )}

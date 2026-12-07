@@ -1,16 +1,9 @@
 'use client'
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react'
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  X,
-  Check,
-  Sparkles,
-  MapPin,
-  Clock,
-} from 'lucide-react'
+import React, { useState, useEffect, useMemo } from 'react'
+import { createPortal } from 'react-dom'
+import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export interface ThemedDatePickerModalProps {
   isOpen: boolean
@@ -38,7 +31,23 @@ const MONTH_NAMES = [
   'December',
 ]
 
+const MONTH_NAMES_MR = [
+  'जानेवारी',
+  'फेब्रुवारी',
+  'मार्च',
+  'एप्रिल',
+  'मे',
+  'जून',
+  'जुलै',
+  'ऑगस्ट',
+  'सप्टेंबर',
+  'ऑक्टोबर',
+  'नोव्हेंबर',
+  'डिसेंबर',
+]
+
 const WEEKDAY_NAMES = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+const WEEKDAY_NAMES_MR = ['रवि', 'सोम', 'मंगळ', 'बुध', 'गुरु', 'शुक्र', 'शनि']
 
 function formatToYYYYMMDD(d: Date): string {
   const year = d.getFullYear()
@@ -76,14 +85,19 @@ export function ThemedDatePickerModal({
   onSelectDate,
   minDate,
   maxDate,
-  title = 'Choose Travel Date',
-  routeContext,
+  title,
 }: ThemedDatePickerModalProps) {
-  // Current real date (today in local time)
+  const { isMr } = useUserLanguage()
+  const displayTitle = title || (isMr ? 'प्रवासाची तारीख निवडा' : 'Select Date of Journey')
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
   const todayStr = useMemo(() => formatToYYYYMMDD(new Date()), [])
   const effectiveMin = minDate || todayStr
 
-  // Maximum allowed date: 60 days ahead by default if not passed
   const effectiveMax = useMemo(() => {
     if (maxDate) return maxDate
     const d = new Date()
@@ -91,10 +105,8 @@ export function ThemedDatePickerModal({
     return formatToYYYYMMDD(d)
   }, [maxDate])
 
-  // Local draft date when picking inside the modal
   const [draftDate, setDraftDate] = useState<string>(selectedDate || todayStr)
 
-  // Current calendar month view (year & month index 0-11)
   const [viewYear, setViewYear] = useState<number>(() => {
     const initial = selectedDate ? parseYYYYMMDD(selectedDate) : new Date()
     return initial.getFullYear()
@@ -105,7 +117,6 @@ export function ThemedDatePickerModal({
     return initial.getMonth()
   })
 
-  // Sync draftDate and view when modal opens or selectedDate changes
   useEffect(() => {
     if (isOpen) {
       const active = selectedDate || todayStr
@@ -116,7 +127,6 @@ export function ThemedDatePickerModal({
     }
   }, [isOpen, selectedDate, todayStr])
 
-  // Handle escape key
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -128,7 +138,6 @@ export function ThemedDatePickerModal({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isOpen, onClose])
 
-  // Month navigation
   const canGoPrev = useMemo(() => {
     const minD = parseYYYYMMDD(effectiveMin)
     const minYear = minD.getFullYear()
@@ -163,9 +172,8 @@ export function ThemedDatePickerModal({
     }
   }
 
-  // Days in current view month
   const calendarDays = useMemo(() => {
-    const firstDayIndex = new Date(viewYear, viewMonth, 1).getDay() // 0 = Sunday
+    const firstDayIndex = new Date(viewYear, viewMonth, 1).getDay()
     const totalDays = new Date(viewYear, viewMonth + 1, 0).getDate()
 
     const days: Array<{
@@ -174,27 +182,18 @@ export function ThemedDatePickerModal({
       isCurrentMonth: boolean
       isDisabled: boolean
       isToday: boolean
-      isSelected: boolean
     }> = []
 
-    // Padding for previous month days
-    const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate()
-    for (let i = firstDayIndex - 1; i >= 0; i--) {
-      const d = prevMonthDays - i
-      const prevMonth = viewMonth === 0 ? 11 : viewMonth - 1
-      const prevYear = viewMonth === 0 ? viewYear - 1 : viewYear
-      const dateStr = `${prevYear}-${String(prevMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    for (let i = 0; i < firstDayIndex; i++) {
       days.push({
-        dateStr,
-        dayNum: d,
+        dateStr: `pad-start-${i}`,
+        dayNum: 0,
         isCurrentMonth: false,
         isDisabled: true,
         isToday: false,
-        isSelected: false,
       })
     }
 
-    // Current month days
     for (let d = 1; d <= totalDays; d++) {
       const dateStr = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
       const isDisabled = dateStr < effectiveMin || dateStr > effectiveMax
@@ -204,298 +203,183 @@ export function ThemedDatePickerModal({
         isCurrentMonth: true,
         isDisabled,
         isToday: dateStr === todayStr,
-        isSelected: dateStr === draftDate,
       })
     }
 
-    // Padding for next month days to complete 7-day grid rows (35 or 42 cells total)
-    const remaining = 7 - (days.length % 7)
-    if (remaining > 0 && remaining < 7) {
-      for (let d = 1; d <= remaining; d++) {
-        const nextMonth = viewMonth === 11 ? 0 : viewMonth + 1
-        const nextYear = viewMonth === 11 ? viewYear + 1 : viewYear
-        const dateStr = `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-        days.push({
-          dateStr,
-          dayNum: d,
-          isCurrentMonth: false,
-          isDisabled: true,
-          isToday: false,
-          isSelected: false,
-        })
-      }
+    const remaining = (7 - (days.length % 7)) % 7
+    for (let i = 0; i < remaining; i++) {
+      days.push({
+        dateStr: `pad-end-${i}`,
+        dayNum: 0,
+        isCurrentMonth: false,
+        isDisabled: true,
+        isToday: false,
+      })
     }
 
     return days
-  }, [viewYear, viewMonth, effectiveMin, effectiveMax, todayStr, draftDate])
+  }, [viewYear, viewMonth, effectiveMin, effectiveMax, todayStr])
 
-  // Quick preset shortcuts
   const tomorrowStr = useMemo(() => {
     const d = new Date()
     d.setDate(d.getDate() + 1)
     return formatToYYYYMMDD(d)
   }, [])
 
-  const in2DaysStr = useMemo(() => {
+  const dayAfterStr = useMemo(() => {
     const d = new Date()
     d.setDate(d.getDate() + 2)
     return formatToYYYYMMDD(d)
   }, [])
 
-  const nextWeekendStr = useMemo(() => {
-    const d = new Date()
-    // Find next Saturday (day 6)
-    const day = d.getDay()
-    const diff = (6 - day + 7) % 7 || 7
-    d.setDate(d.getDate() + diff)
-    return formatToYYYYMMDD(d)
-  }, [])
-
-  const handleSelectChip = (val: string) => {
+  const pickAndClose = (val: string) => {
+    if (val < effectiveMin || val > effectiveMax) return
     setDraftDate(val)
-    const d = parseYYYYMMDD(val)
-    setViewYear(d.getFullYear())
-    setViewMonth(d.getMonth())
     onSelectDate(val)
     onClose()
   }
 
-  const handleSelectDate = (dateStr: string) => {
-    setDraftDate(dateStr)
-    onSelectDate(dateStr)
-    onClose()
-  }
-
-  const handleConfirm = useCallback(() => {
-    if (draftDate) {
-      onSelectDate(draftDate)
-      onClose()
-    }
-  }, [draftDate, onSelectDate, onClose])
-
   if (!isOpen) return null
 
-  return (
+  const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={title}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 overflow-y-auto"
+      aria-label={displayTitle}
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-[360px] sm:max-w-[400px] my-auto bg-white rounded-3xl border border-amber-200/80 shadow-2xl shadow-amber-950/20 overflow-hidden animate-in zoom-in-95 duration-200 text-gray-900 select-none flex flex-col max-h-[calc(100vh-2rem)]"
+        className="w-full max-w-[340px] bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden text-slate-900 select-none"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Header with Webapp Gold Accent Ribbon */}
-        <div className="bg-gradient-to-r from-amber-500 via-[#F8B018] to-amber-400 px-4 py-3 sm:px-5 sm:py-3.5 text-[#0B0F19] relative shrink-0">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-[#0B0F19] text-[#F8B018] font-black flex items-center justify-center text-xs tracking-wider shadow-sm">
-                UT
-              </span>
-              <div>
-                <h3 className="font-extrabold text-sm sm:text-base tracking-tight leading-tight">
-                  {title}
-                </h3>
-                <p className="text-[11px] font-bold text-amber-950/80 leading-none mt-0.5">
-                  {routeContext || 'Uday Travels · Daily Ahilyanagar ⇄ Pune'}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close calendar"
-              className="w-8 h-8 rounded-full bg-black/10 hover:bg-black/20 text-[#0B0F19] flex items-center justify-center transition-colors cursor-pointer"
-            >
-              <X size={17} />
-            </button>
+        {/* Clean Compact Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50/70">
+          <div className="flex items-center gap-2">
+            <span className="w-7 h-7 rounded-lg bg-[#F8B018]/20 text-amber-700 flex items-center justify-center">
+              <CalendarDays size={16} />
+            </span>
+            <h3 className="text-sm font-bold text-slate-900 m-0">{displayTitle}</h3>
           </div>
-
-          {/* Quick Date Shortcuts (Chips) */}
-          <div className="flex items-center gap-1.5 mt-2.5 pt-2.5 border-t border-amber-600/20 overflow-x-auto pb-0.5 scrollbar-none">
-            <button
-              type="button"
-              onClick={() => handleSelectChip(todayStr)}
-              className={`px-3 py-1 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${
-                draftDate === todayStr
-                  ? 'bg-[#0B0F19] text-[#F8B018] shadow-xs'
-                  : 'bg-white/80 hover:bg-white text-amber-950 border border-amber-600/30'
-              }`}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectChip(tomorrowStr)}
-              className={`px-3 py-1 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${
-                draftDate === tomorrowStr
-                  ? 'bg-[#0B0F19] text-[#F8B018] shadow-xs'
-                  : 'bg-white/80 hover:bg-white text-amber-950 border border-amber-600/30'
-              }`}
-            >
-              Tomorrow
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectChip(in2DaysStr)}
-              className={`px-3 py-1 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${
-                draftDate === in2DaysStr
-                  ? 'bg-[#0B0F19] text-[#F8B018] shadow-xs'
-                  : 'bg-white/80 hover:bg-white text-amber-950 border border-amber-600/30'
-              }`}
-            >
-              In 2 Days
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectChip(nextWeekendStr)}
-              className={`px-3 py-1 rounded-full text-xs font-black transition-all shrink-0 cursor-pointer ${
-                draftDate === nextWeekendStr
-                  ? 'bg-[#0B0F19] text-[#F8B018] shadow-xs'
-                  : 'bg-white/80 hover:bg-white text-amber-950 border border-amber-600/30'
-              }`}
-            >
-              Weekend
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={isMr ? 'कॅलेंडर बंद करा' : 'Close calendar'}
+            className="w-7 h-7 rounded-full hover:bg-slate-200/70 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer bg-transparent border-0"
+          >
+            <X size={16} />
+          </button>
         </div>
 
-        {/* Calendar Body */}
-        <div className="px-4 py-3 sm:px-5 sm:py-3.5 overflow-y-auto flex-1">
-          {/* Month / Year Navigator */}
-          <div className="flex items-center justify-between mb-2.5 px-1">
-            <h4 className="font-extrabold text-base sm:text-lg text-gray-950 flex items-center gap-1.5">
-              <span>{MONTH_NAMES[viewMonth]}</span>
-              <span className="text-amber-600 font-black">{viewYear}</span>
-            </h4>
-            <div className="flex items-center gap-1">
+        {/* Simple Quick Chips */}
+        <div className="grid grid-cols-3 gap-1.5 px-4 pt-3">
+          {[
+            { label: isMr ? 'आज' : 'Today', value: todayStr },
+            { label: isMr ? 'उद्या' : 'Tomorrow', value: tomorrowStr },
+            { label: isMr ? 'परवा' : 'Day After', value: dayAfterStr },
+          ].map((chip) => {
+            const active = draftDate === chip.value
+            const disabled = chip.value < effectiveMin || chip.value > effectiveMax
+            return (
               <button
+                key={chip.label}
                 type="button"
-                onClick={handlePrevMonth}
-                disabled={!canGoPrev}
-                aria-label="Previous month"
-                className="w-8 h-8 rounded-xl border border-gray-200 hover:border-amber-400 hover:bg-amber-50 text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition-all cursor-pointer"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={handleNextMonth}
-                disabled={!canGoNext}
-                aria-label="Next month"
-                className="w-8 h-8 rounded-xl border border-gray-200 hover:border-amber-400 hover:bg-amber-50 text-gray-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition-all cursor-pointer"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
-
-          {/* Weekday Row */}
-          <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
-            {WEEKDAY_NAMES.map((w, idx) => (
-              <span
-                key={w}
-                className={`text-[11px] font-black uppercase tracking-wider py-0.5 ${
-                  idx === 0 ? 'text-amber-600' : 'text-gray-500'
+                disabled={disabled}
+                onClick={() => pickAndClose(chip.value)}
+                className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  active
+                    ? 'bg-[#F8B018] text-slate-950 shadow-2xs'
+                    : 'bg-slate-100 hover:bg-amber-50 text-slate-700 border border-slate-200/80'
                 }`}
               >
-                {w}
-              </span>
-            ))}
-          </div>
-
-          {/* Calendar 7-Column Days Grid */}
-          <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-            {calendarDays.map((cell, idx) => {
-              if (!cell.isCurrentMonth) {
-                return (
-                  <div
-                    key={`empty-${idx}`}
-                    className="aspect-square flex items-center justify-center text-xs text-gray-300 font-medium select-none pointer-events-none"
-                  >
-                    {cell.dayNum}
-                  </div>
-                )
-              }
-
-              const isDraft = cell.dateStr === draftDate
-
-              return (
-                <button
-                  key={cell.dateStr}
-                  type="button"
-                  disabled={cell.isDisabled}
-                  onClick={() => handleSelectDate(cell.dateStr)}
-                  aria-label={formatDisplayDate(cell.dateStr)}
-                  className={`aspect-square rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm flex flex-col items-center justify-center transition-all relative cursor-pointer ${
-                    isDraft
-                      ? 'bg-[#F8B018] text-[#0B0F19] shadow-md shadow-[#F8B018]/30 scale-105 font-black ring-2 ring-[#0B0F19]'
-                      : cell.isDisabled
-                      ? 'text-gray-300 bg-gray-50 cursor-not-allowed line-through opacity-60'
-                      : 'text-gray-800 hover:bg-amber-100/70 hover:text-amber-950 bg-white border border-gray-100 hover:border-amber-300'
-                  }`}
-                >
-                  <span className={cell.isToday && isDraft ? 'mb-2' : ''}>{cell.dayNum}</span>
-
-                  {/* Tiny Today Indicator Dot positioned absolutely so it never shifts day numbers */}
-                  {cell.isToday && !isDraft && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#F8B018] absolute bottom-1 left-1/2 -translate-x-1/2 animate-pulse" />
-                  )}
-                  {cell.isToday && isDraft && (
-                    <span className="text-[7.5px] font-black uppercase tracking-tighter leading-none absolute bottom-1 left-1/2 -translate-x-1/2 opacity-90">
-                      Today
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Service Guarantee Banner */}
-          <div className="mt-3 pt-2.5 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-600 px-1">
-            <span className="flex items-center gap-1.5 text-emerald-700 font-bold">
-              <Check size={13} className="text-emerald-600 stroke-[2.5]" /> Flat ₹200 / Seat
-            </span>
-            <span className="text-[11px] font-semibold text-gray-500">
-              NH60 Highway Express
-            </span>
-          </div>
+                {chip.label}
+              </button>
+            )
+          })}
         </div>
 
-        {/* Footer Actions */}
-        <div className="bg-gray-50 border-t border-gray-200/80 px-4 py-2.5 sm:px-5 sm:py-3 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex flex-col text-left">
-            <span className="text-[9px] sm:text-[10px] uppercase font-bold text-gray-500 tracking-wider">
-              Selected Travel Date
-            </span>
-            <strong className="text-xs sm:text-sm font-black text-gray-950">
-              {formatDisplayDate(draftDate)}
-            </strong>
-          </div>
+        {/* Month Navigation */}
+        <div className="flex items-center justify-between px-4 pt-3 pb-2">
+          <button
+            type="button"
+            onClick={handlePrevMonth}
+            disabled={!canGoPrev}
+            aria-label={isMr ? 'मागील महिना' : 'Previous month'}
+            className="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer bg-white"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <span className="text-sm font-extrabold text-slate-900">
+            {(isMr ? MONTH_NAMES_MR : MONTH_NAMES)[viewMonth]} {viewYear}
+          </span>
+          <button
+            type="button"
+            onClick={handleNextMonth}
+            disabled={!canGoNext}
+            aria-label={isMr ? 'पुढचा महिना' : 'Next month'}
+            className="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer bg-white"
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 rounded-xl text-xs font-bold text-gray-600 hover:text-gray-900 hover:bg-gray-200 transition-colors cursor-pointer"
+        {/* Weekday Header */}
+        <div className="grid grid-cols-7 gap-1 px-4 pb-1 text-center">
+          {(isMr ? WEEKDAY_NAMES_MR : WEEKDAY_NAMES).map((w, idx) => (
+            <span
+              key={w}
+              className={`text-[11px] font-bold py-1 ${
+                idx === 0 ? 'text-amber-600' : 'text-slate-400'
+              }`}
             >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirm}
-              className="px-4 py-2 rounded-xl bg-[#F8B018] hover:bg-[#ffb020] text-[#0B0F19] text-xs font-black shadow-md shadow-[#F8B018]/25 transition-all transform active:scale-95 cursor-pointer flex items-center gap-1.5"
-            >
-              <Check size={14} strokeWidth={3} />
-              <span>Confirm</span>
-            </button>
-          </div>
+              {w}
+            </span>
+          ))}
+        </div>
+
+        {/* Simple Clean Days Grid */}
+        <div className="grid grid-cols-7 gap-1 px-4 pb-4">
+          {calendarDays.map((cell) => {
+            if (!cell.isCurrentMonth) {
+              return <div key={cell.dateStr} className="h-9" />
+            }
+
+            const isSelected = cell.dateStr === draftDate
+
+            return (
+              <button
+                key={cell.dateStr}
+                type="button"
+                disabled={cell.isDisabled}
+                onClick={() => pickAndClose(cell.dateStr)}
+                aria-label={formatDisplayDate(cell.dateStr)}
+                className={`h-9 rounded-lg text-sm font-bold flex items-center justify-center relative transition-colors cursor-pointer border-0 ${
+                  isSelected
+                    ? 'bg-[#F8B018] text-slate-950 font-black shadow-xs'
+                    : cell.isDisabled
+                    ? 'text-slate-300 bg-transparent cursor-not-allowed'
+                    : cell.isToday
+                    ? 'bg-amber-50 text-amber-900 ring-1 ring-[#F8B018]/70 hover:bg-amber-100'
+                    : 'text-slate-800 bg-transparent hover:bg-slate-100'
+                }`}
+              >
+                <span>{cell.dayNum}</span>
+                {cell.isToday && !isSelected && (
+                  <span className="w-1 h-1 rounded-full bg-[#F8B018] absolute bottom-1 left-1/2 -translate-x-1/2" />
+                )}
+              </button>
+            )
+          })}
         </div>
       </div>
     </div>
   )
+
+  if (mounted && typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body)
+  }
+
+  return modalContent
 }
 
 export default ThemedDatePickerModal

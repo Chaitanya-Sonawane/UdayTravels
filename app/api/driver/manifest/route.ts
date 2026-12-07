@@ -1,33 +1,25 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { withApiGateway } from '@/lib/server/gateway'
 import { ROUTES } from '@/lib/config/routes'
-import {
-  verifyDriverToken,
-  evaluateDriverAccessWindow,
-} from '@/lib/driver/driver-token'
+import { evaluateDriverAccessWindow } from '@/lib/driver/driver-token'
 import {
   buildTripManifest,
   updateDriverTripStage,
   updateTripBoarding,
 } from '@/lib/driver/manifest-service'
+import { cancelBooking } from '@/lib/payments/cancel'
+import { AppError } from '@/lib/errors/app-error'
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url)
-  const token = searchParams.get('token')
-
-  const payload = verifyDriverToken(token)
-  if (!payload) {
-    return NextResponse.json(
-      {
-        error: {
-          code: 'UNAUTHORIZED_DRIVER',
-          message: 'Valid Admin-issued driver link required.',
-        },
-      },
-      { status: 401 }
-    )
-  }
+export const GET = withApiGateway(
+  {
+    name: 'driver.manifest.get',
+    auth: 'DRIVER',
+    rateLimit: { bucket: 'driver_manifest_get', max: 60, windowMs: 60_000, keyBy: 'ip+actor' },
+  },
+  async ({ ctx }) => {
+    const payload = ctx.driver!
 
   const windowInfo = evaluateDriverAccessWindow(payload)
   const routeCfg = ROUTES[payload.routeId]
@@ -89,43 +81,29 @@ export async function GET(req: Request) {
       { status: 500 }
     )
   }
-}
+})
 
 const DriverActionSchema = z.object({
   token: z.string().min(1),
+  action: z.enum(['BOARDING', 'CANCEL_PASSENGER']).optional(),
   seatNo: z.string().min(1).optional(),
   ticketNo: z.string().optional(),
   boarded: z.boolean().optional(),
+  reason: z.string().max(240).optional(),
   tripStage: z.enum(['BOARDING', 'DEPARTED', 'COMPLETED']).optional(),
 })
 
-export async function PATCH(req: Request) {
-  let body: unknown
-  try {
-    body = await req.json()
-  } catch {
-    return NextResponse.json(
-      { error: { code: 'INVALID_JSON', message: 'Malformed JSON body' } },
-      { status: 400 }
-    )
-  }
-
-  const parsed = DriverActionSchema.safeParse(body)
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: { code: 'INVALID_INPUT', message: parsed.error.issues.map((i) => i.message).join(', ') } },
-      { status: 400 }
-    )
-  }
-
-  const { token, seatNo, ticketNo, boarded, tripStage } = parsed.data
-  const payload = verifyDriverToken(token)
-  if (!payload) {
-    return NextResponse.json(
-      { error: { code: 'UNAUTHORIZED_DRIVER', message: 'Invalid driver access link.' } },
-      { status: 401 }
-    )
-  }
+export const PATCH = withApiGateway(
+  {
+    name: 'driver.manifest.patch',
+    auth: 'DRIVER',
+    rateLimit: { bucket: 'driver_manifest_patch', max: 60, windowMs: 60_000, keyBy: 'ip+actor' },
+    bodySchema: DriverActionSchema,
+    auditAction: 'DRIVER_MANIFEST_ACTION',
+  },
+  async ({ ctx }) => {
+    const { action, seatNo, ticketNo, boarded, reason, tripStage } = ctx.body
+    const payload = ctx.driver!
 
   const windowInfo = evaluateDriverAccessWindow(payload)
   if (!windowInfo.effectiveUnlocked) {
@@ -141,6 +119,32 @@ export async function PATCH(req: Request) {
   }
 
   try {
+    if (action === 'CANCEL_PASSENGER') {
+      if (!ticketNo) {
+        return NextResponse.json(
+          { error: { code: 'INVALID_INPUT', message: 'ticketNo is required to cancel a passenger.' } },
+          { status: 400 }
+        )
+      }
+      const cancelResult = await cancelBooking({
+        ticketNo,
+        callerUid: 'driver',
+        selectedSeats: seatNo ? [seatNo] : undefined,
+        reason: reason || 'Cancelled via Driver Portal (Passenger not coming)',
+      })
+      return NextResponse.json({
+        success: true,
+        action: 'CANCEL_PASSENGER',
+        ticketNo,
+        seatNo: seatNo || null,
+        message: seatNo
+          ? `Seat ${seatNo} (${ticketNo}) marked Not Coming / Cancelled and released.`
+          : `Ticket ${ticketNo} marked Not Coming / Cancelled.`,
+        ticket: cancelResult.ticket,
+        refund: cancelResult.refund,
+      })
+    }
+
     if (tripStage) {
       const stageRes = await updateDriverTripStage({
         tripId: payload.tripId,
@@ -162,14 +166,18 @@ export async function PATCH(req: Request) {
     }
 
     return NextResponse.json(
-      { error: { code: 'INVALID_INPUT', message: 'Provide seatNo + boarded OR tripStage.' } },
+      { error: { code: 'INVALID_INPUT', message: 'Provide seatNo + boarded, CANCEL_PASSENGER, or tripStage.' } },
       { status: 400 }
     )
-  } catch (err: any) {
+  } catch (err: unknown) {
+    if (err instanceof AppError) {
+      return err.toResponse()
+    }
+    const msg = err instanceof Error ? err.message : 'Failed to update driver action'
     console.error('[Driver Manifest PATCH] Error:', err)
     return NextResponse.json(
-      { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to update driver action' } },
+      { error: { code: 'INTERNAL_ERROR', message: msg } },
       { status: 500 }
     )
   }
-}
+})

@@ -7,8 +7,12 @@ import { AHILYANAGAR_PICKUP_RAW, PUNE_PICKUP_RAW } from '@/lib/routes/seed-data'
 import { RouteId } from '@/lib/config/routes'
 
 export interface ManifestPassenger {
+  srNo: number
   seatNo: string
   ticketNo: string
+  grp?: string
+  ticketTotalSeats: number
+  isGroupBooking: boolean
   name: string
   age: number
   gender: 'male' | 'female'
@@ -21,6 +25,9 @@ export interface ManifestPassenger {
   bookedAt: string
   boarded: boolean
   boardedAt?: string
+  status: 'COMING' | 'NOT_COMING'
+  cancelledAt?: string
+  cancellationReason?: string
 }
 
 export type DriverTripStage = 'BOARDING' | 'DEPARTED' | 'COMPLETED'
@@ -42,6 +49,8 @@ export interface TripManifestResult {
   totalBooked: number
   boardedCount: number
   pendingBoarding: number
+  cancelledCount: number
+  groupCount: number
   boardingPercentage: number
   tripStage: DriverTripStage
   pickupStops: PickupStopSummary[]
@@ -64,7 +73,6 @@ export async function buildTripManifest(
 ): Promise<TripManifestResult> {
   const db = getAdminDb()
   const tickets = await TicketsRepository.listTicketsForTrip(tripId, date)
-  const confirmedTickets = tickets.filter((t) => t.status === 'CONFIRMED')
 
   const manifestDocId = `manifest_${tripId}_${date}`
   firestoreMeter.recordRead('trip_manifest', manifestDocId)
@@ -80,47 +88,116 @@ export async function buildTripManifest(
     (d) => d.tripId === tripId
   )
 
-  const passengers: ManifestPassenger[] = []
+  const rawPassengers: Omit<ManifestPassenger, 'srNo'>[] = []
   let boardedCount = 0
+  let totalComing = 0
+  let cancelledCount = 0
+  const groupTicketSet = new Set<string>()
 
-  for (const ticket of confirmedTickets) {
-    for (const p of ticket.passengers) {
+  for (const ticket of tickets) {
+    const tStatus = String(ticket.status || '').toUpperCase()
+    const isWholeCancelled =
+      tStatus === 'CANCELLED' ||
+      tStatus === 'CANCELED' ||
+      tStatus === 'REFUND_INITIATED' ||
+      Boolean(ticket.cancelledAt && tStatus !== 'CONFIRMED')
+
+    const activePax = !isWholeCancelled ? ticket.passengers || [] : []
+    const cancelledPax = Array.isArray((ticket as any).cancelledPassengers)
+      ? ((ticket as any).cancelledPassengers as typeof ticket.passengers)
+      : isWholeCancelled
+      ? ticket.passengers || []
+      : []
+
+    const totalOriginalPax = Math.max(1, activePax.length + cancelledPax.length)
+    const isGroup = totalOriginalPax > 1
+    if (!isWholeCancelled && isGroup && activePax.length > 0) {
+      groupTicketSet.add(ticket.ticketNo)
+    }
+
+    const basePickupStop = ticket.pickup?.name || 'Office'
+    const basePickupTime =
+      ticket.pickup?.pickupTime || ticket.pickup?.time || defaultTrip?.departureTime || '06:30'
+    const baseDropStop = ticket.drop?.name || 'Destination'
+    const basePayMethod = ticket.payment?.method || 'Online Gateway'
+    const perSeatPaise = ticket.fare?.perSeatPaise || 20000
+
+    for (const p of activePax) {
       const seatKey = p.seat
       const seatState = boardingData[seatKey]
       const isBoarded = Boolean(seatState?.boarded)
       const boardedAt = seatState?.boardedAt || undefined
 
+      totalComing++
       if (isBoarded) boardedCount++
 
-      passengers.push({
+      rawPassengers.push({
         seatNo: seatKey,
         ticketNo: ticket.ticketNo,
+        grp: ticket.grp,
+        ticketTotalSeats: totalOriginalPax,
+        isGroupBooking: isGroup,
         name: p.name,
         age: p.age,
         gender: p.gender,
         mobile: ticket.contactMobile,
-        pickupStop: ticket.pickup?.name || 'Office',
-        pickupTime: ticket.pickup?.pickupTime || ticket.pickup?.time || defaultTrip?.departureTime || '06:30',
-        dropStop: ticket.drop?.name || 'Destination',
-        paymentMethod: ticket.payment?.method || 'Online Gateway',
-        farePaise: ticket.fare?.perSeatPaise || 20000,
+        pickupStop: basePickupStop,
+        pickupTime: basePickupTime,
+        dropStop: baseDropStop,
+        paymentMethod: basePayMethod,
+        farePaise: perSeatPaise,
         bookedAt: ticket.bookedAt,
         boarded: isBoarded,
         boardedAt,
+        status: 'COMING',
+      })
+    }
+
+    for (const cp of cancelledPax) {
+      cancelledCount++
+      rawPassengers.push({
+        seatNo: cp.seat,
+        ticketNo: ticket.ticketNo,
+        grp: ticket.grp,
+        ticketTotalSeats: totalOriginalPax,
+        isGroupBooking: isGroup,
+        name: cp.name,
+        age: cp.age,
+        gender: cp.gender,
+        mobile: ticket.contactMobile,
+        pickupStop: basePickupStop,
+        pickupTime: basePickupTime,
+        dropStop: baseDropStop,
+        paymentMethod: basePayMethod,
+        farePaise: perSeatPaise,
+        bookedAt: ticket.bookedAt,
+        boarded: false,
+        status: 'NOT_COMING',
+        cancelledAt: ticket.cancelledAt || ticket.updatedAt,
+        cancellationReason: ticket.cancellationReason || 'Cancelled',
       })
     }
   }
 
-  passengers.sort((a, b) => {
+  rawPassengers.sort((a, b) => {
+    if (a.status !== b.status) return a.status === 'COMING' ? -1 : 1
     const seqA = getStopOrderIndex(a.pickupStop, inferredRoute)
     const seqB = getStopOrderIndex(b.pickupStop, inferredRoute)
     if (seqA !== seqB) return seqA - seqB
+    if (a.pickupTime !== b.pickupTime) return a.pickupTime.localeCompare(b.pickupTime)
+    if (a.ticketNo !== b.ticketNo) return a.ticketNo.localeCompare(b.ticketNo)
     return a.seatNo.localeCompare(b.seatNo, undefined, { numeric: true })
   })
 
-  // Group pickup stop summaries in route order
+  const passengers: ManifestPassenger[] = rawPassengers.map((p, idx) => ({
+    ...p,
+    srNo: idx + 1,
+  }))
+
+  // Group pickup stop summaries in route order (active/coming riders)
   const stopMap = new Map<string, PickupStopSummary>()
   for (const pax of passengers) {
+    if (pax.status !== 'COMING') continue
     const key = pax.pickupStop
     const existing = stopMap.get(key)
     if (!existing) {
@@ -138,12 +215,14 @@ export async function buildTripManifest(
     }
   }
 
+  const confirmedTickets = tickets.filter((t) => t.status === 'CONFIRMED')
   const totalSeats =
     Object.keys(busSeats.seats || {}).length || defaultTrip?.totalSeats || 55
-  const totalBooked = passengers.length
+  const totalBooked = totalComing
   const pendingBoarding = Math.max(0, totalBooked - boardedCount)
 
-  const rawBusName = confirmedTickets[0]?.busName || defaultTrip?.busName || 'Uday Bus'
+  const firstBusTicket = confirmedTickets[0] || tickets[0]
+  const rawBusName = firstBusTicket?.busName || defaultTrip?.busName || 'Uday Bus'
   const cleanBusName =
     rawBusName.includes('Uday Express') || rawBusName.includes('Seater')
       ? 'Uday Bus'
@@ -152,12 +231,14 @@ export async function buildTripManifest(
   return {
     tripId,
     travelDate: date,
-    busNumber: confirmedTickets[0]?.busNumber || defaultTrip?.busNumber || 'MH 16 DP 4951',
+    busNumber: firstBusTicket?.busNumber || defaultTrip?.busNumber || 'MH 16 DP 4951',
     busName: cleanBusName,
     totalSeats,
     totalBooked,
     boardedCount,
     pendingBoarding,
+    cancelledCount,
+    groupCount: groupTicketSet.size,
     boardingPercentage: totalBooked > 0 ? Math.round((boardedCount / totalBooked) * 100) : 0,
     tripStage,
     pickupStops: Array.from(stopMap.values()),

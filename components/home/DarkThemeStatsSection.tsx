@@ -1,51 +1,52 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
+import { DEFAULT_HOME_STATS } from '@/lib/config/site-settings'
+import { useSiteSettings } from '@/lib/client/site-settings'
+import { useUserLanguage } from '@/lib/i18n/user-language'
+import {
+  MaskedTextReveal,
+  SectionTransition,
+  StaggeredCards,
+} from '@/components/animations'
 
-interface StatItem {
-  id: string
-  endValue: number
-  decimals?: number
-  prefix?: string
-  suffix: string
-  label: string
-  sublabel: string
+function localizeStatLabel(label: string, sublabel: string, isMr: boolean) {
+  if (!isMr) return { label, sublabel }
+  const l = label.toLowerCase()
+  if (l.includes('passenger')) {
+    return {
+      label: 'दरमहा आनंदी प्रवासी',
+      sublabel: 'अहिल्यानगर आणि पुणे दरम्यान रोजचा सुरक्षित प्रवास',
+    }
+  }
+  if (l.includes('on-time') || l.includes('punctual') || l.includes('arrival')) {
+    return {
+      label: 'वेळेवर बस सुटण्याची खात्री',
+      sublabel: 'योग्य वेळी सुटणारी आणि वेळेवर पोहोचणारी बस सेवा',
+    }
+  }
+  if (l.includes('bus') || l.includes('departures') || l.includes('coach') || l.includes('trip')) {
+    return {
+      label: 'दररोजच्या नियमित बसेस',
+      sublabel: 'सकाळी आणि संध्याकाळी दोन्ही बाजूंनी थेट सेवा',
+    }
+  }
+  if (l.includes('rating') || l.includes('review') || l.includes('star') || l.includes('satisfaction')) {
+    return {
+      label: 'प्रवाशांचा विश्वास आणि रेटिंग',
+      sublabel: 'स्वच्छ बसेस, नम्र चालक आणि उत्तम प्रवास अनुभव',
+    }
+  }
+  return { label, sublabel }
 }
 
-const STATS: StatItem[] = [
-  {
-    id: 'passengers',
-    endValue: 400,
-    decimals: 0,
-    suffix: '+',
-    label: 'Passengers per month',
-    sublabel: 'Safe, punctual journeys between Ahilyanagar & Pune',
-  },
-  {
-    id: 'ontime',
-    endValue: 98.2,
-    decimals: 1,
-    suffix: '%',
-    label: 'On-time departure rate',
-    sublabel: 'Highway transit tracked via real-time GPS',
-  },
-  {
-    id: 'buses',
-    endValue: 4,
-    decimals: 0,
-    suffix: '+',
-    label: 'Buses in daily operation',
-    sublabel: 'Modern 44 & 55-seater air-conditioned coaches',
-  },
-  {
-    id: 'reviews',
-    endValue: 4.9,
-    decimals: 1,
-    suffix: '★',
-    label: 'Customer review rating',
-    sublabel: 'Over 10,000+ verified passenger reviews',
-  },
-]
+function inferDecimals(val: number, fallback?: number): number {
+  const str = String(val)
+  if (str.includes('.')) {
+    return Math.min(2, str.split('.')[1]?.length || 0)
+  }
+  return typeof fallback === 'number' && !str.includes('.') ? 0 : fallback || 0
+}
 
 function AnimatedCounter({
   endValue,
@@ -114,6 +115,12 @@ function AnimatedCounter({
 }
 
 export default function DarkThemeStatsSection() {
+  const siteSettings = useSiteSettings()
+  const { isMr } = useUserLanguage()
+  const stats =
+    Array.isArray(siteSettings.homeStats) && siteSettings.homeStats.length > 0
+      ? siteSettings.homeStats
+      : DEFAULT_HOME_STATS
   const [hasStarted, setHasStarted] = useState(false)
   const sectionRef = useRef<HTMLElement>(null)
 
@@ -152,54 +159,68 @@ export default function DarkThemeStatsSection() {
       <div className="absolute inset-0 bg-radial-at-t from-[#F8B018]/5 via-transparent to-transparent pointer-events-none" />
       <div className="absolute inset-0 opacity-[0.03] bg-[radial-gradient(#fff_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none" />
 
-      <div className="max-w-[1360px] mx-auto px-5 sm:px-8 md:px-12 py-14 sm:py-16 md:py-20 relative z-10">
-        {/* Subtle Brand Tag Header */}
-        <div className="flex items-center gap-2.5 mb-8 sm:mb-10 text-white/70">
-          <span
-            className="brand-logo-mark w-7 h-7 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-xs shadow-xs shrink-0"
-            style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
-          >
-            UT
-          </span>
-          <span className="text-xs uppercase tracking-[0.2em] font-extrabold text-[#F8B018] font-sans">
-            UDAY TRAVELS PERFORMANCE METRICS
-          </span>
-        </div>
-
-        {/* Vertical Stat Cards in responsive 4-column grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10 lg:gap-12 items-start">
-          {STATS.map((stat, idx) => (
-            <div
-              key={stat.id}
-              className={`flex flex-col justify-between h-full group ${
-                idx !== STATS.length - 1 ? 'lg:border-r lg:border-white/10 lg:pr-10' : ''
-              }`}
-            >
-              {/* Big Animated Number */}
-              <div className="text-5xl sm:text-6xl md:text-7xl lg:text-[76px] font-extrabold tracking-[-0.03em] leading-none text-white transition-transform duration-300 group-hover:translate-x-1">
-                <AnimatedCounter
-                  endValue={stat.endValue}
-                  decimals={stat.decimals}
-                  prefix={stat.prefix}
-                  suffix={stat.suffix}
-                  started={hasStarted}
-                  duration={1800 + idx * 150}
-                />
-              </div>
-
-              {/* Label in Vertical Stack */}
-              <div className="mt-4 pt-3 border-t border-white/10 space-y-1.5">
-                <h4 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug">
-                  {stat.label}
-                </h4>
-                <p className="text-xs sm:text-[13px] text-white/50 leading-relaxed font-sans font-normal">
-                  {stat.sublabel}
-                </p>
-              </div>
+      <SectionTransition scrub={0.85} distance={40} scaleFrom={0.99}>
+        <div className="max-w-[1360px] mx-auto px-5 sm:px-8 md:px-12 py-14 sm:py-16 md:py-20 relative z-10">
+          {/* Subtle Brand Tag Header */}
+          <MaskedTextReveal distance={32} duration={0.85} start="top 90%">
+            <div className="flex items-center gap-2.5 mb-8 sm:mb-10 text-white/70">
+              <span
+                className="brand-logo-mark w-7 h-7 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-xs shadow-xs shrink-0"
+                style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
+              >
+                UT
+              </span>
+              <span className="text-xs uppercase tracking-[0.2em] font-extrabold text-[#F8B018] font-sans">
+                {isMr ? 'उदय ट्रॅव्हल्स सेवा आकडेवारी' : (siteSettings.statsEyebrow || 'UDAY TRAVELS PERFORMANCE METRICS')}
+              </span>
             </div>
-          ))}
+          </MaskedTextReveal>
+
+          {/* Vertical Stat Cards in responsive 4-column grid */}
+          <StaggeredCards
+            itemSelector="[data-stagger-item]"
+            stagger={0.11}
+            distance={44}
+            duration={0.9}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10 lg:gap-12 items-start"
+          >
+            {stats.map((stat, idx) => {
+              const loc = localizeStatLabel(stat.label, stat.sublabel, isMr)
+              return (
+                <div
+                  key={stat.id}
+                  data-stagger-item
+                  className={`flex flex-col justify-between h-full group ${
+                    idx !== stats.length - 1 ? 'lg:border-r lg:border-white/10 lg:pr-10' : ''
+                  }`}
+                >
+                  {/* Big Animated Number */}
+                  <div className="text-5xl sm:text-6xl md:text-7xl lg:text-[76px] font-extrabold tracking-[-0.03em] leading-none text-white transition-transform duration-300 group-hover:translate-x-1">
+                    <AnimatedCounter
+                      endValue={Number(stat.endValue) || 0}
+                      decimals={inferDecimals(Number(stat.endValue) || 0, stat.decimals)}
+                      prefix={stat.prefix}
+                      suffix={stat.suffix}
+                      started={hasStarted}
+                      duration={1800 + idx * 150}
+                    />
+                  </div>
+
+                  {/* Label in Vertical Stack */}
+                  <div className="mt-4 pt-3 border-t border-white/10 space-y-1.5">
+                    <h4 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug">
+                      {loc.label}
+                    </h4>
+                    <p className="text-xs sm:text-[13px] text-white/50 leading-relaxed font-sans font-normal">
+                      {loc.sublabel}
+                    </p>
+                  </div>
+                </div>
+              )
+            })}
+          </StaggeredCards>
         </div>
-      </div>
+      </SectionTransition>
     </section>
   )
 }

@@ -7,7 +7,7 @@
  */
 
 export const TIMEZONE_IST = 'Asia/Kolkata'
-export const CANCELLATION_CUTOFF_HOURS = 2
+export const CANCELLATION_CUTOFF_HOURS = 4
 
 /**
  * Formats a YYYY-MM-DD string or Date into "Weekday, DD Mon YYYY" in IST.
@@ -183,26 +183,32 @@ export function calculateCancellationTimeline(params: {
 
 export interface RefundSplit2575 {
   totalPaidPaise: number
+  cancellationFeePaise: number
   sourceRefundPaise: number
   walletCreditPaise: number
   totalPaidFormatted: string
+  cancellationFeeFormatted: string
   sourceRefundFormatted: string
   walletCreditFormatted: string
 }
 
 /**
- * Computes 25% original payment method refund & 75% Uday Travels wallet store credit.
+ * Computes 25% non-refundable cancellation charge & 75% Uday Travels wallet store credit.
+ * Remaining 25% is cancelled (not refunded to payment source).
  */
 export function compute2575Refund(totalPaidPaise: number): RefundSplit2575 {
-  const sourceRefundPaise = Math.round(totalPaidPaise * 0.25)
-  const walletCreditPaise = Math.max(0, totalPaidPaise - sourceRefundPaise)
+  const cancellationFeePaise = Math.round(totalPaidPaise * 0.25)
+  const sourceRefundPaise = 0
+  const walletCreditPaise = Math.max(0, totalPaidPaise - cancellationFeePaise)
 
   return {
     totalPaidPaise,
+    cancellationFeePaise,
     sourceRefundPaise,
     walletCreditPaise,
     totalPaidFormatted: `₹${(totalPaidPaise / 100).toFixed(2)}`,
-    sourceRefundFormatted: `₹${(sourceRefundPaise / 100).toFixed(2)}`,
+    cancellationFeeFormatted: `₹${(cancellationFeePaise / 100).toFixed(2)}`,
+    sourceRefundFormatted: '₹0.00',
     walletCreditFormatted: `₹${(walletCreditPaise / 100).toFixed(2)}`,
   }
 }

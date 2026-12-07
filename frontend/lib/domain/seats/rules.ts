@@ -73,7 +73,9 @@ export function normalizeSeats(
     const res: Record<string, SeatState> = {}
     if (input.taken) {
       for (const [s, g] of Object.entries(input.taken)) {
-        res[s] = { state: 'CONFIRMED', gender: g as Gender }
+        if (g === 'F' || g === 'M') {
+          res[s] = { state: 'CONFIRMED', gender: g }
+        }
       }
     }
     if (input.held) {

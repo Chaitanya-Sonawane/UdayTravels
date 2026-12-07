@@ -20,55 +20,67 @@ export class UsersRepository {
     }
   }
 
-  static async findUserByMobileOrEmail(identifier: string): Promise<UserProfile | null> {
+  static async findUsersByMobileOrEmail(identifier: string): Promise<UserProfile[]> {
     const clean = identifier.trim().toLowerCase()
     const isMobile = /^[6-9]\d{9}$/.test(clean)
-    const mobileToFind = isMobile ? clean : clean.replace(/\D/g, '').slice(-10)
-    const emailToFind = clean.includes('@') ? clean : `${mobileToFind}@udaytravel.in`
+    const rawDigits = clean.replace(/\D/g, '')
+    const mobileToFind = isMobile ? clean : rawDigits.length >= 10 ? rawDigits.slice(-10) : ''
+    const emailToFind = clean.includes('@') ? clean : mobileToFind ? `${mobileToFind}@udaytravel.in` : ''
 
     const db = getAdminDb()
     firestoreMeter.recordRead(this.collectionName, 'query')
 
-    // 1. Try querying by mobile
+    const seen = new Map<string, UserProfile>()
+
+    // 1. Query by mobile
     if (mobileToFind) {
       try {
-        const snap = await db.collection(this.collectionName).where('mobile', '==', mobileToFind).limit(1).get()
-        if (!snap.empty && snap.docs[0]) {
-          const doc = snap.docs[0]
-          return { ...(doc.data() as UserProfile), uid: doc.id }
+        const snap = await db.collection(this.collectionName).where('mobile', '==', mobileToFind).get()
+        for (const doc of snap.docs) {
+          seen.set(doc.id, { ...(doc.data() as UserProfile), uid: doc.id })
         }
-      } catch (err) {
-        console.warn('[UsersRepository] Query by mobile fallback:', err)
+      } catch {
+        // Proceed cleanly to next lookup fallback
       }
     }
 
-    // 2. Try querying by email
-    try {
-      const snap = await db.collection(this.collectionName).where('email', '==', emailToFind).limit(1).get()
-      if (!snap.empty && snap.docs[0]) {
-        const doc = snap.docs[0]
-        return { ...(doc.data() as UserProfile), uid: doc.id }
+    // 2. Query by email
+    if (emailToFind) {
+      try {
+        const snap = await db.collection(this.collectionName).where('email', '==', emailToFind).get()
+        for (const doc of snap.docs) {
+          if (!seen.has(doc.id)) {
+            seen.set(doc.id, { ...(doc.data() as UserProfile), uid: doc.id })
+          }
+        }
+      } catch {
+        // Proceed cleanly to local dev store fallback
       }
-    } catch (err) {
-      console.warn('[UsersRepository] Query by email fallback:', err)
     }
 
-    // 3. Fallback scan in local dev store
-    try {
-      const snap = await db.collection(this.collectionName).get()
-      for (const doc of snap.docs) {
-        const data = doc.data() as any
-        if (
-          (mobileToFind && data.mobile === mobileToFind) ||
-          (data.email && data.email.toLowerCase() === emailToFind) ||
-          doc.id === identifier
-        ) {
-          return { ...data, uid: doc.id }
+    // 3. Fallback scan if queries returned nothing (dev memory store or legacy casing)
+    if (seen.size === 0) {
+      try {
+        const snap = await db.collection(this.collectionName).get()
+        for (const doc of snap.docs) {
+          const data = doc.data() as any
+          if (
+            (mobileToFind && data.mobile === mobileToFind) ||
+            (emailToFind && data.email && data.email.toLowerCase() === emailToFind) ||
+            doc.id === identifier
+          ) {
+            seen.set(doc.id, { ...data, uid: doc.id })
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
 
-    return null
+    return Array.from(seen.values())
+  }
+
+  static async findUserByMobileOrEmail(identifier: string): Promise<UserProfile | null> {
+    const matches = await this.findUsersByMobileOrEmail(identifier)
+    return matches[0] || null
   }
 
   static async createUser(uid: string, input: AccountCreateInput): Promise<UserProfile> {

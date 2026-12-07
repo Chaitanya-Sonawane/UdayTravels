@@ -147,11 +147,11 @@ describe('Cancellation Screen & Ticket Details (High Priority)', () => {
   })
 
   // 4. Cancellation Deadline Box and Countdown behavior
-  it('cancellation deadline calculates cutoff time (departure - 2 hours) and live countdown', () => {
+  it('cancellation deadline calculates cutoff time (departure - 4 hours) and live countdown', () => {
     // Departure: 2026-11-20 06:30 AM IST
-    // Cutoff: 2026-11-20 04:30 AM IST
-    // Now: 2026-11-20 02:15:30 AM IST (2h 14m 30s remaining)
-    const mockNow = new Date('2026-11-20T02:15:30+05:30')
+    // Cutoff: 2026-11-20 02:30 AM IST (4 hours before departure)
+    // Now: 2026-11-20 12:15:30 AM IST (2h 14m 30s remaining)
+    const mockNow = new Date('2026-11-20T00:15:30+05:30')
     const tl = calculateCancellationTimeline({
       travelDate: '2026-11-20',
       departureTime: '06:30',
@@ -159,8 +159,8 @@ describe('Cancellation Screen & Ticket Details (High Priority)', () => {
     })
 
     expect(tl.isClosed).toBe(false)
-    expect(tl.cutoffTime12h).toBe('04:30 AM')
-    expect(tl.allowedUntilFormatted).toContain('04:30 AM')
+    expect(tl.cutoffTime12h).toBe('02:30 AM')
+    expect(tl.allowedUntilFormatted).toContain('02:30 AM')
     expect(tl.allowedUntilFormatted).toContain('Friday, 20 Nov 2026')
     expect(tl.countdownText).toBe('Time left to cancel: 2h 14m 30s')
   })
@@ -168,9 +168,9 @@ describe('Cancellation Screen & Ticket Details (High Priority)', () => {
   // 5. Auto-disable button at cutoff
   it('auto-disables confirm button when countdown hits zero and shows warning', () => {
     // Departure: 2026-11-20 06:30 AM IST
-    // Cutoff: 2026-11-20 04:30 AM IST
-    // Now: 2026-11-20 04:30:01 AM IST (cutoff passed)
-    const mockNowClosed = new Date('2026-11-20T04:30:01+05:30')
+    // Cutoff: 2026-11-20 02:30 AM IST
+    // Now: 2026-11-20 02:30:01 AM IST (cutoff passed)
+    const mockNowClosed = new Date('2026-11-20T02:30:01+05:30')
     const tlClosed = calculateCancellationTimeline({
       travelDate: '2026-11-20',
       departureTime: '06:30',
@@ -197,13 +197,15 @@ describe('Cancellation Screen & Ticket Details (High Priority)', () => {
     expect(html).toContain('border-red-400')
   })
 
-  // 6. Refund Breakdown 25% / 75% calculation
-  it('correctly calculates 25% refund to original method and 75% to Uday Travels wallet', () => {
+  // 6. Refund Breakdown 25% cancellation charge / 75% wallet credit calculation
+  it('correctly calculates 25% non-refundable cancellation charge and 75% to Uday Travels wallet', () => {
     // Total Paid: ₹400.00 (40,000 paise)
     const split = compute2575Refund(40000)
-    expect(split.sourceRefundPaise).toBe(10000) // ₹100.00 (25%)
+    expect(split.cancellationFeePaise).toBe(10000) // ₹100.00 (25% cancelled, not refunded)
+    expect(split.sourceRefundPaise).toBe(0) // ₹0.00 (not refunded to source)
     expect(split.walletCreditPaise).toBe(30000) // ₹300.00 (75%)
-    expect(split.sourceRefundFormatted).toBe('₹100.00')
+    expect(split.cancellationFeeFormatted).toBe('₹100.00')
+    expect(split.sourceRefundFormatted).toBe('₹0.00')
     expect(split.walletCreditFormatted).toBe('₹300.00')
 
     const html = renderToString(
@@ -217,7 +219,7 @@ describe('Cancellation Screen & Ticket Details (High Priority)', () => {
 
     expect(html).toContain('₹100.00')
     expect(html).toContain('₹300.00')
-    expect(html).toContain('25% Refund to Source Method')
+    expect(html).toContain('25% Cancellation Charge (Not Refunded)')
     expect(html).toContain('75% Credited to Uday Wallet')
   })
 
@@ -243,20 +245,21 @@ describe('Cancellation Screen & Ticket Details (High Priority)', () => {
     expect(notif.dateWithDay).toBe('Friday, 20 Nov 2026')
     expect(notif.departureTime).toBe('06:30 AM')
     expect(notif.busNumber).toBe('MH-12-UT-2026')
-    expect(notif.refundAmount).toBe('₹100.00')
+    expect(notif.cancellationFee).toBe('₹100.00')
+    expect(notif.refundAmount).toBe('₹0.00')
     expect(notif.walletCredit).toBe('₹300.00')
 
     // Notification SMS text verification
     expect(notif.smsText).toContain('Ticket UT25354 for Friday, 20 Nov 2026 at 06:30 AM (Bus MH-12-UT-2026) has been cancelled')
-    expect(notif.smsText).toContain('Refund: ₹100.00 to your payment source')
-    expect(notif.smsText).toContain('₹300.00 credited to your Uday Travels wallet')
+    expect(notif.smsText).toContain('₹300.00 (75%) credited to your Uday Travels wallet')
+    expect(notif.smsText).toContain('₹100.00 (25% cancellation charge) is non-refundable')
 
     // Email Body verification
     expect(notif.emailBody).toContain('Friday, 20 Nov 2026')
     expect(notif.emailBody).toContain('06:30 AM (IST)')
     expect(notif.emailBody).toContain('MH-12-UT-2026')
-    expect(notif.emailBody).toContain('₹100.00')
-    expect(notif.emailBody).toContain('₹300.00')
+    expect(notif.emailBody).toContain('25% Cancellation Charge (Non-Refundable): ₹100.00')
+    expect(notif.emailBody).toContain('75% Credited to Wallet: ₹300.00')
   })
 
   // 9. Standalone Cancellation Page Boarding Pass UI + Yes/No Pre-Cancel Confirmation

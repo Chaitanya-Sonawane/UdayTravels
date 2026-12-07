@@ -1,16 +1,26 @@
 export const runtime = 'nodejs'
 import { NextResponse } from 'next/server'
+import { withApiGateway } from '@/lib/server/gateway'
+import { requireUser } from '@/lib/server/guard'
 import { getAdminDb } from '@/lib/firebase/admin'
 import { firestoreMeter } from '@/lib/firebase/meter'
 import { getRoute, RouteId } from '@/lib/config/routes'
 import { BASE_FARE_INR, SEATS_PER_BUS } from '@/lib/config/rules'
 import { SeatsRepository } from '@/lib/data/seats.repo'
 import { TripsRepository } from '@/lib/data/trips.repo'
+import { RouteDefaultsRepository } from '@/lib/data/route-defaults.repo'
 import { AvailabilityDoc } from '@/lib/schema/availability'
 import { ALL_SEAT_IDS } from '@/lib/domain/seats/rules'
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url)
+export const GET = withApiGateway(
+  {
+    name: 'seats.get',
+    auth: 'PUBLIC_READ',
+    rateLimit: { bucket: 'seats_get', max: 120, windowMs: 60_000, keyBy: 'ip' },
+    cacheControl: 'no-store',
+  },
+  async ({ req }) => {
+    const { searchParams } = new URL(req.url)
   const route = searchParams.get('route') as RouteId
   const date = searchParams.get('date')
   const tripId = searchParams.get('tripId')
@@ -45,6 +55,7 @@ export async function GET(req: Request) {
     // Availability doc lookup safe catch
   }
 
+  await RouteDefaultsRepository.getDefaults()
   // Look up matching daily default trip metadata so partial availability docs preserve true timing and bus capacity
   const defaultTrip = TripsRepository.generateDefaultTrips(date, route).find(
     (d) => d.tripId === tripId
@@ -157,21 +168,12 @@ export async function GET(req: Request) {
     }
   }
 
-  // Check if caller holds any active seats on this trip
+  // Check if authenticated caller holds any active seats on this trip
   const myHeldSeats: string[] = []
   try {
-    const authHeader = req.headers.get('authorization')
-    if (authHeader?.startsWith('Bearer ')) {
-      const idToken = authHeader.substring(7).trim()
-      const parts = idToken.split('.')
-      let callerUid: string | null = null
-      if (parts.length === 3 && parts[1]) {
-        const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'))
-        callerUid = payload.user_id || payload.sub || payload.uid
-      } else if (idToken) {
-        callerUid = idToken
-      }
-
+    const authCheck = await requireUser(req)
+    const callerUid = authCheck.success ? authCheck.uid : null
+    if (callerUid) {
       const busDoc = await SeatsRepository.getBusSeats(tripId, date)
       const now = Date.now()
       for (const [sId, entry] of Object.entries(busDoc.seats || {})) {
@@ -179,7 +181,7 @@ export async function GET(req: Request) {
           entry.state === 'HELD' &&
           entry.holdExpiresAt &&
           entry.holdExpiresAt > now &&
-          ((callerUid && entry.heldBy === callerUid) || (queryGrp && entry.grp === queryGrp))
+          (entry.heldBy === callerUid || (queryGrp && entry.grp === queryGrp && entry.heldBy === callerUid))
 
         if (isMyHold) {
           myHeldSeats.push(sId)
@@ -196,7 +198,12 @@ export async function GET(req: Request) {
       date,
       tripId,
       busName: tripData.busName && !tripData.busName.includes('Uday Express') ? tripData.busName : 'Uday Bus',
-      busType: tripData.busType || '3+2 Seater Coach',
+      busType: tripData.busType || tripData.coachLabel || '3+2 Seater Coach',
+      busNumber: tripData.busNumber || defaultTrip?.busNumber || 'MH 16 DP 4951',
+      templateId:
+        tripData.templateId ||
+        defaultTrip?.templateId ||
+        (totalSeats === 44 ? 'BUS_44' : totalSeats === 33 ? 'BUS_33' : 'BUS_55'),
       departureTime: tripData.departureTime || '06:00',
       arrivalTime: tripData.arrivalTime || '08:45',
       fare: tripData.fare || BASE_FARE_INR,
@@ -214,4 +221,4 @@ export async function GET(req: Request) {
       },
     }
   )
-}
+})

@@ -89,8 +89,8 @@ export async function getRouteWithCache(
         return data.route
       }
     }
-  } catch (err) {
-    console.warn(`[getRouteWithCache] Network error for ${canonicalId}, using fallback:`, err)
+  } catch {
+    // Fallback to local cache / authoritative seed routes quietly
   }
 
   if (cachedEntry?.route && cachedEntry.route.pickupPoints && cachedEntry.route.pickupPoints.length > 0) {

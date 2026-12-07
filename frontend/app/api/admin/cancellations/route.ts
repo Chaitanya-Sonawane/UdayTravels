@@ -7,13 +7,27 @@ import { cancelBooking } from '@/lib/payments/cancel'
 import { RouteId, ROUTES } from '@/lib/config/routes'
 import { AppError } from '@/lib/errors/app-error'
 
+export interface CancellationPassengerDetail {
+  name: string
+  age: number
+  gender: string
+  seat: string
+}
+
 export interface CancellationAuditRecord {
   ticketNo: string
   bookingId: string
   passengerName: string
   passengerMobile: string
+  passengersDetail: CancellationPassengerDetail[]
+  seatCount: number
+  seatNos: string[]
   routeId: RouteId
   routeName: string
+  busNumber: string
+  busName: string
+  pickupStop: string
+  dropStop: string
   travelDate: string
   departureTime: string
   seatNo: string
@@ -23,12 +37,20 @@ export interface CancellationAuditRecord {
   farePaid: number
   cancellationFee: number
   netRefundAmount: number
+  walletRefundAmount: number
+  sourceRefundAmount: number
+  counterCashAmount: number
   refundDestination: 'Razorpay Source Refund' | 'User Wallet Balance' | 'Counter Cash Return'
   refundStatus: 'PROCESSED' | 'PENDING' | 'FAILED'
+  paymentMethod: string
+  razorpayPaymentId?: string
   razorpayRefundId?: string
+  bookedAt?: string
+  bookedAtFormatted?: string
   cancelledAt: string
   cancelledAtFormatted: string
   relativeTime: string
+  isPartialCancellation: boolean
   inventoryReleased: boolean
 }
 
@@ -139,52 +161,140 @@ export async function GET(req: Request) {
 
       const cancellationReason = t.cancellationReason || defaultReason
 
+      const cancelledPaxRaw: any[] =
+        Array.isArray((t as any).cancelledPassengers) && (t as any).cancelledPassengers.length > 0
+          ? (t as any).cancelledPassengers
+          : t.passengers || []
+
+      const isPartialCancellation =
+        t.status !== 'CANCELLED' &&
+        Array.isArray((t as any).cancelledPassengers) &&
+        (t as any).cancelledPassengers.length > 0 &&
+        (t.passengers || []).length > 0
+
+      const passengersDetail: CancellationPassengerDetail[] = cancelledPaxRaw.map((p: any) => ({
+        name: p.name || 'Passenger',
+        age: Number(p.age) || 0,
+        gender: p.gender || 'male',
+        seat: p.seat || 'A1',
+      }))
+
       // Passenger info
-      const firstPassenger = t.passengers?.[0] || (t as any).cancelledPassengers?.[0]
-      const passengerName = firstPassenger?.name || 'Passenger'
+      const firstPassenger = passengersDetail[0]
+      const passengerName =
+        passengersDetail.length > 1
+          ? `${firstPassenger?.name || 'Passenger'} +${passengersDetail.length - 1}`
+          : firstPassenger?.name || 'Passenger'
       const mobile = t.contactMobile || ''
 
-      const cancelledSeats =
-        (t as any).cancelledPassengers?.map((p: any) => p.seat).filter(Boolean).join(', ') ||
-        t.passengers?.map((p) => p.seat).filter(Boolean).join(', ') ||
-        'A1'
+      const seatNos = passengersDetail.map((p) => p.seat).filter(Boolean)
+      const cancelledSeats = seatNos.join(', ') || 'A1'
+      const seatCount = seatNos.length || 1
 
-      // Financials
-      const feePaise = t.cancellationFeePaise ?? 5000 // default 50 rupees if not stored
-      const refundPaise = t.refundPaise ?? Math.max(0, (t.fare?.totalPaise || 20000) - feePaise)
-      const fee = feePaise / 100
-      const netRefund = refundPaise / 100
-      const farePaid = (t.fare?.totalPaise ? t.fare.totalPaise / 100 : 0) || fee + netRefund || 200
+      const refundDoc = refundsByTicket.get(t.ticketNo)
 
-      // Refund Destination
+      // Financials (prefer authoritative refundDoc when present)
+      const defaultFeeIfMissing =
+        t.payment?.method === 'WALLET' || refundDoc?.walletRefundPaise === t.fare?.totalPaise
+          ? 0
+          : 5000
+      const feePaise = refundDoc?.feePaise ?? t.cancellationFeePaise ?? defaultFeeIfMissing
+      const refundPaise =
+        refundDoc?.netRefundPaise ??
+        t.refundPaise ??
+        Math.max(0, (t.fare?.totalPaise || 20000) - feePaise)
+
+      const fee = Math.round(feePaise) / 100
+      const netRefund = Math.round(refundPaise) / 100
+      const totalTicketFare = t.fare?.totalPaise ? t.fare.totalPaise / 100 : 0
+      const farePaid =
+        (refundDoc?.totalPaidPaise ? refundDoc.totalPaidPaise / 100 : 0) ||
+        (isPartialCancellation ? fee + netRefund : totalTicketFare) ||
+        fee + netRefund ||
+        200
+
+      // Refund Destination & Exact Channel Split
+      const isCounterCash =
+        t.payment?.method?.toUpperCase().includes('CASH') ||
+        t.payment?.method?.toUpperCase().includes('COUNTER') ||
+        origin === 'MANUAL_ADMIN_OVERRIDE'
+
+      let walletRefundPaise = refundDoc?.walletRefundPaise ?? 0
+      let sourceRefundPaise = refundDoc?.sourceRefundPaise ?? 0
+      let counterCashPaise = 0
+
+      if (!refundDoc) {
+        if (isCounterCash && t.payment?.walletDebitPaise === 0) {
+          counterCashPaise = refundPaise
+        } else if (t.payment?.razorpayPaise > 0 && t.payment?.walletDebitPaise === 0) {
+          walletRefundPaise = refundPaise
+        } else if (t.payment?.walletDebitPaise > 0) {
+          walletRefundPaise = refundPaise
+        } else {
+          walletRefundPaise = refundPaise
+        }
+      }
+
       let refundDestination: CancellationAuditRecord['refundDestination'] = 'User Wallet Balance'
-      if (t.payment?.method?.includes('CASH') || origin === 'MANUAL_ADMIN_OVERRIDE') {
+      if (counterCashPaise > 0 && walletRefundPaise === 0 && sourceRefundPaise === 0) {
         refundDestination = 'Counter Cash Return'
-      } else if (t.payment?.razorpayPaymentId || t.payment?.razorpayPaise > 0) {
+      } else if (sourceRefundPaise > 0 && sourceRefundPaise >= walletRefundPaise) {
+        refundDestination = 'Razorpay Source Refund'
+      } else if (
+        !refundDoc &&
+        !isCounterCash &&
+        (t.payment?.razorpayPaymentId || (t.payment?.razorpayPaise || 0) > 0) &&
+        walletRefundPaise === 0
+      ) {
         refundDestination = 'Razorpay Source Refund'
       }
 
-      const refundDoc = refundsByTicket.get(t.ticketNo)
-      const refundStatus = refundDoc?.status === 'PROCESSED' ? 'PROCESSED' : 'PROCESSED'
+      const rawRefundStatus = String(refundDoc?.status || '').toUpperCase()
+      const refundStatus: CancellationAuditRecord['refundStatus'] =
+        rawRefundStatus === 'PENDING'
+          ? 'PENDING'
+          : rawRefundStatus === 'FAILED'
+          ? 'FAILED'
+          : 'PROCESSED'
       const rzpRefundId = refundDoc?.razorpayRefundId || undefined
 
       const cancelledAtIso = t.cancelledAt || t.updatedAt || t.bookedAt || new Date().toISOString()
       const cancelledAtFormatted = formatIST(cancelledAtIso)
       const relativeTime = getRelativeTime(cancelledAtIso)
+      const bookedAtIso = t.bookedAt || t.createdAt
+      const bookedAtFormatted = bookedAtIso ? formatIST(bookedAtIso) : undefined
 
-      const timeMatch = t.tripId?.match(/\d{4}/)?.[0]
-      const departureTime = timeMatch
-        ? `${timeMatch.slice(0, 2)}:${timeMatch.slice(2, 4)}`
-        : '06:00'
+      const timeMatch = t.tripId?.match(/(?:^|_)(\d{4})(?:_|$)/)?.[1]
+      const departureTime =
+        t.pickup?.pickupTime ||
+        (timeMatch ? `${timeMatch.slice(0, 2)}:${timeMatch.slice(2, 4)}` : '06:00')
+
+      const busNumber = t.busNumber || 'MH 16 DP 4951'
+      const busName =
+        t.busName && !t.busName.includes('Uday Express') ? t.busName : 'Uday Bus'
+      const pickupStop = t.pickup?.name || (isAhmPun ? 'Office' : 'Wakadewadi')
+      const dropStop = t.drop?.name || (isAhmPun ? 'Wakadewadi' : 'Delhigate')
 
       // Search filter
       if (searchQ) {
-        const matchesName = passengerName.toLowerCase().includes(searchQ)
+        const matchesName =
+          passengerName.toLowerCase().includes(searchQ) ||
+          passengersDetail.some((p) => p.name.toLowerCase().includes(searchQ))
         const matchesMobile = mobile.includes(searchQ)
         const matchesTicket = t.ticketNo.toLowerCase().includes(searchQ)
         const matchesSeat = cancelledSeats.toLowerCase().includes(searchQ)
         const matchesReason = cancellationReason.toLowerCase().includes(searchQ)
-        if (!matchesName && !matchesMobile && !matchesTicket && !matchesSeat && !matchesReason) {
+        const matchesStop =
+          pickupStop.toLowerCase().includes(searchQ) ||
+          dropStop.toLowerCase().includes(searchQ)
+        if (
+          !matchesName &&
+          !matchesMobile &&
+          !matchesTicket &&
+          !matchesSeat &&
+          !matchesReason &&
+          !matchesStop
+        ) {
           continue
         }
       }
@@ -194,8 +304,15 @@ export async function GET(req: Request) {
         bookingId: t.grp,
         passengerName,
         passengerMobile: mobile,
+        passengersDetail,
+        seatCount,
+        seatNos,
         routeId,
         routeName,
+        busNumber,
+        busName,
+        pickupStop,
+        dropStop,
         travelDate: t.travelDate,
         departureTime,
         seatNo: cancelledSeats,
@@ -205,12 +322,20 @@ export async function GET(req: Request) {
         farePaid,
         cancellationFee: fee,
         netRefundAmount: netRefund,
+        walletRefundAmount: Math.round(walletRefundPaise) / 100,
+        sourceRefundAmount: Math.round(sourceRefundPaise) / 100,
+        counterCashAmount: Math.round(counterCashPaise) / 100,
         refundDestination,
         refundStatus,
+        paymentMethod: t.payment?.method || 'WALLET',
+        razorpayPaymentId: t.payment?.razorpayPaymentId,
         razorpayRefundId: rzpRefundId,
+        bookedAt: bookedAtIso,
+        bookedAtFormatted,
         cancelledAt: cancelledAtIso,
         cancelledAtFormatted,
         relativeTime,
+        isPartialCancellation,
         inventoryReleased: true,
       })
     }
@@ -220,29 +345,62 @@ export async function GET(req: Request) {
       (a, b) => new Date(b.cancelledAt).getTime() - new Date(a.cancelledAt).getTime()
     )
 
-    // Aggregate statistics
+    // Aggregate statistics & per-route breakdown
     let totalRefunded = 0
     let totalFeeCollected = 0
     let webAppCount = 0
     let manualCount = 0
+    let totalSeatsCancelled = 0
+    let walletRefundTotal = 0
+    let razorpayRefundTotal = 0
+    let counterCashTotal = 0
+    let pendingRefundCount = 0
+    let pendingRefundAmount = 0
+
+    const routeBreakdown = {
+      AHM_PUN: { count: 0, seatsCount: 0, refundedInr: 0, feeInr: 0 },
+      PUN_AHM: { count: 0, seatsCount: 0, refundedInr: 0, feeInr: 0 },
+    }
 
     for (const c of cancelledList) {
       totalRefunded += c.netRefundAmount
       totalFeeCollected += c.cancellationFee
+      totalSeatsCancelled += c.seatCount
+      walletRefundTotal += c.walletRefundAmount
+      razorpayRefundTotal += c.sourceRefundAmount
+      counterCashTotal += c.counterCashAmount
+      if (c.refundStatus === 'PENDING') {
+        pendingRefundCount += 1
+        pendingRefundAmount += c.netRefundAmount
+      }
       if (c.cancellationOrigin === 'WEBAPP_USER_SELF_SERVICE') {
         webAppCount += 1
       } else {
         manualCount += 1
+      }
+      const rb = routeBreakdown[c.routeId]
+      if (rb) {
+        rb.count += 1
+        rb.seatsCount += c.seatCount
+        rb.refundedInr += c.netRefundAmount
+        rb.feeInr += c.cancellationFee
       }
     }
 
     return NextResponse.json({
       success: true,
       totalCancelledCount: cancelledList.length,
+      totalSeatsCancelled,
       webAppCount,
       manualCount,
       totalRefunded,
       totalFeeCollected,
+      walletRefundTotal,
+      razorpayRefundTotal,
+      counterCashTotal,
+      pendingRefundCount,
+      pendingRefundAmount,
+      routeBreakdown,
       cancellations: cancelledList,
     })
   } catch (err: any) {

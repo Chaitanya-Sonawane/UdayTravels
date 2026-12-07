@@ -26,6 +26,7 @@ import { subscribeToTripSeats } from '@/lib/firebase/rtdb-client'
 import { todayIST } from '@/lib/time/ist'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
 import NavDrawer from '@/components/navigation/NavDrawer'
+import { BookingProgress } from '@/components/booking/BookingProgress'
 import {
   ALL_SEAT_ROWS,
   ALL_SEAT_COLS,
@@ -47,38 +48,48 @@ import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { SeatPublicDoc } from '@/lib/data/seats.repo'
 import { HOLD_TTL_MS } from '@/lib/config/seat-rules'
 import { BUS_TEMPLATES, BusTemplateId, getTemplateForBus } from '@/lib/domain/seats/bus-templates'
-
-const steps = ['Bus', 'Passengers', 'Seats', 'Review', 'Payment']
+import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { useUserLanguage } from '@/lib/i18n/user-language'
 
 function BookingHeader({ onMenu }: { onMenu?: () => void }) {
+  const { isMr } = useUserLanguage()
   return (
     <>
       <header className="availability-header account-header sticky top-0 z-50 bg-white border-b border-gray-200 shadow-xs flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/passengers" className="account-back" aria-label="Back to passenger details">
+          <Link href="/passengers" className="account-back" aria-label={isMr ? 'प्रवासी माहितीकडे परत जा' : 'Back to passenger details'}>
             <ArrowLeft size={18} />
           </Link>
         </div>
 
-        <div className="flex items-center gap-4">
-          <nav className="hidden items-center gap-6 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
-            <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">Book a seat</Link>
-            <Link href="/about" className="hover:text-[#D97706] transition-colors">About Us</Link>
-            <Link href="/policies" className="hover:text-[#D97706] transition-colors">Policies</Link>
-            <Link href="/contact" className="hover:text-[#D97706] transition-colors">Contact Us</Link>
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
+            <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
+              {isMr ? 'सीट बुक करा' : 'Book a seat'}
+            </Link>
+            <Link href="/about" className="hover:text-[#D97706] transition-colors">
+              {isMr ? 'आमची माहिती' : 'About Us'}
+            </Link>
+            <Link href="/policies" className="hover:text-[#D97706] transition-colors">
+              {isMr ? 'नियम' : 'Policies'}
+            </Link>
+            <Link href="/contact" className="hover:text-[#D97706] transition-colors">
+              {isMr ? 'संपर्क' : 'Contact Us'}
+            </Link>
             <Link
               href="/account"
               className="!flex items-center gap-2 px-3.5 py-1.5 rounded-none bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-sm cursor-pointer"
             >
               <UserRound size={14} className="stroke-[2.2]" />
-              <span>Account</span>
+              <span>{isMr ? 'खाते' : 'Account'}</span>
             </Link>
           </nav>
+          <LanguageToggle variant="light" compact />
           {onMenu && (
             <button
               type="button"
               onClick={onMenu}
-              aria-label="Open menu"
+              aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}
               className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
             >
               <Menu size={24} />
@@ -86,14 +97,7 @@ function BookingHeader({ onMenu }: { onMenu?: () => void }) {
           )}
         </div>
       </header>
-      <nav className="booking-progress" aria-label="Booking progress">
-        {steps.map((step, index) => (
-          <span key={step} className={index <= 2 ? 'active' : ''}>
-            <b>{index + 1}</b>
-            {step}
-          </span>
-        ))}
-      </nav>
+      <BookingProgress currentStep={2} />
     </>
   )
 }
@@ -130,153 +134,125 @@ function BusSeatGraphic({
   isLadiesOnly?: boolean
   isGenderBlocked?: boolean
 }) {
-  // 1. User selected seat: Golden Yellow (#F8B018)
+  const isLadiesOrFemale =
+    !isSelected && ((isLadiesOnly && !isOccupied) || (isOccupied && bookedGender === 'F'))
+
+  let bodyFill = '#FFFFFF'
+  let bodyStroke = '#5A6474'
+  let bolsterFill: string | null = null
+  let bolsterStroke = '#5A6474'
+  let armFill = '#FFFFFF'
+  let armStroke = '#5A6474'
+  let textFill = '#1E293B'
+  let svgClass = 'hover:scale-105 transition-transform duration-100'
+
   if (isSelected) {
-    return (
-      <svg width="34" height="40" viewBox="0 0 36 42" fill="none" className="transition-transform duration-150">
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-          fill="#F8B018"
-          stroke="#0B0F19"
-          strokeWidth="1.8"
-        />
-        <line x1="7" y1="31" x2="29" y2="31" stroke="#B45309" strokeWidth="1.8" />
-        <rect x="2" y="14" width="6" height="24" rx="2" fill="#F8B018" stroke="#0B0F19" strokeWidth="1.8" />
-        <rect x="28" y="14" width="6" height="24" rx="2" fill="#F8B018" stroke="#0B0F19" strokeWidth="1.8" />
-        {seatId && (
-          <text
-            x="18"
-            y="17"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#0B0F19"
-          >
-            {seatId}
-          </text>
-        )}
-      </svg>
-    )
+    bodyFill = '#F8B018'
+    bodyStroke = '#0B0F19'
+    bolsterStroke = '#B45309'
+    armFill = '#F8B018'
+    armStroke = '#0B0F19'
+    textFill = '#0B0F19'
+    svgClass = 'transition-transform duration-150'
+  } else if (isLadiesOrFemale) {
+    const isBookedFemale = Boolean(isOccupied && bookedGender === 'F')
+    bodyFill = isBookedFemale ? '#FCE7F3' : '#FFFFFF'
+    bodyStroke = '#5A6474'
+    bolsterFill = '#E879F9'
+    bolsterStroke = '#A855F7'
+    armFill = '#E879F9'
+    armStroke = '#A855F7'
+    textFill = '#A855F7'
+    svgClass = ''
+  } else if (isOccupied) {
+    bodyFill = '#D8DAE0'
+    bodyStroke = '#5A6474'
+    bolsterStroke = '#5A6474'
+    armFill = '#D8DAE0'
+    armStroke = '#5A6474'
+    textFill = '#5A6474'
+    svgClass = ''
+  } else if (isGenderBlocked) {
+    bodyFill = '#F1F5F9'
+    bodyStroke = '#94A3B8'
+    bolsterStroke = '#94A3B8'
+    armFill = '#F1F5F9'
+    armStroke = '#94A3B8'
+    textFill = '#94A3B8'
+    svgClass = 'opacity-40'
   }
 
-  // 2. Ladies Reserved or Booked by Female: White backrest with vibrant Pink Armrests & Front Band
-  if ((isLadiesOnly && !isOccupied) || (isOccupied && bookedGender === 'F')) {
-    const isBooked = isOccupied && bookedGender === 'F'
-    return (
-      <svg width="34" height="40" viewBox="0 0 36 42" fill="none">
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V31H7V4Z"
-          fill={isBooked ? '#FCE7F3' : '#FFFFFF'}
-          stroke="#5A6474"
-          strokeWidth="1.6"
-        />
-        <rect x="7" y="31" width="22" height="9" fill="#E879F9" stroke="#A855F7" strokeWidth="1.6" />
-        <rect x="2" y="14" width="6" height="26" rx="2" fill="#E879F9" stroke="#A855F7" strokeWidth="1.6" />
-        <rect x="28" y="14" width="6" height="26" rx="2" fill="#E879F9" stroke="#A855F7" strokeWidth="1.6" />
-        {seatId && (
-          <text
-            x="18"
-            y="17"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#A855F7"
-          >
-            {seatId}
-          </text>
-        )}
-      </svg>
-    )
-  }
-
-  // 3. Booked Seat: Muted Grey fill
-  if (isOccupied) {
-    return (
-      <svg width="34" height="40" viewBox="0 0 36 42" fill="none">
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-          fill="#D8DAE0"
-          stroke="#5A6474"
-          strokeWidth="1.6"
-        />
-        <line x1="7" y1="31" x2="29" y2="31" stroke="#5A6474" strokeWidth="1.6" />
-        <rect x="2" y="14" width="6" height="24" rx="2" fill="#D8DAE0" stroke="#5A6474" strokeWidth="1.6" />
-        <rect x="28" y="14" width="6" height="24" rx="2" fill="#D8DAE0" stroke="#5A6474" strokeWidth="1.6" />
-        {seatId && (
-          <text
-            x="18"
-            y="17"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#5A6474"
-          >
-            {seatId}
-          </text>
-        )}
-      </svg>
-    )
-  }
-
-  // 4. Opposite Gender Blocked
-  if (isGenderBlocked) {
-    return (
-      <svg width="34" height="40" viewBox="0 0 36 42" fill="none" className="opacity-40">
-        <path
-          d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-          fill="#F1F5F9"
-          stroke="#94A3B8"
-          strokeWidth="1.6"
-        />
-        <line x1="7" y1="31" x2="29" y2="31" stroke="#94A3B8" strokeWidth="1.6" />
-        <rect x="2" y="14" width="6" height="24" rx="2" fill="#F1F5F9" stroke="#94A3B8" strokeWidth="1.6" />
-        <rect x="28" y="14" width="6" height="24" rx="2" fill="#F1F5F9" stroke="#94A3B8" strokeWidth="1.6" />
-        {seatId && (
-          <text
-            x="18"
-            y="17"
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize="10"
-            fontFamily="ui-monospace, monospace"
-            fontWeight="900"
-            fill="#94A3B8"
-          >
-            {seatId}
-          </text>
-        )}
-      </svg>
-    )
-  }
-
-  // 5. Available Seat: Clean White
   return (
-    <svg width="34" height="40" viewBox="0 0 36 42" fill="none" className="hover:scale-105 transition-transform duration-100">
-      <path
-        d="M7 4C7 2.89543 7.89543 2 9 2H27C28.1046 2 29 2.89543 29 4V38C29 39.1046 28.1046 40 27 40H9C7.89543 40 7 39.1046 7 38V4Z"
-        fill="#FFFFFF"
-        stroke="#5A6474"
-        strokeWidth="1.6"
-      />
-      <line x1="7" y1="31" x2="29" y2="31" stroke="#5A6474" strokeWidth="1.6" />
-      <rect x="2" y="14" width="6" height="24" rx="2" fill="#FFFFFF" stroke="#5A6474" strokeWidth="1.6" />
-      <rect x="28" y="14" width="6" height="24" rx="2" fill="#FFFFFF" stroke="#5A6474" strokeWidth="1.6" />
+    <svg width="38" height="38" viewBox="0 0 42 42" fill="none" className={svgClass}>
+      <g className="flow-seat-chassis">
+        {bolsterFill ? (
+          <>
+            <path
+              d="M10 5C10 3.89543 10.8954 3 12 3H30C31.1046 3 32 3.89543 32 5V30H10V5Z"
+              fill={bodyFill}
+              stroke={bodyStroke}
+              strokeWidth="1.6"
+            />
+            <rect
+              x="10"
+              y="30"
+              width="22"
+              height="9"
+              fill={bolsterFill}
+              stroke={bolsterStroke}
+              strokeWidth="1.6"
+            />
+          </>
+        ) : (
+          <>
+            <path
+              d="M10 5C10 3.89543 10.8954 3 12 3H30C31.1046 3 32 3.89543 32 5V37C32 38.1046 31.1046 39 30 39H12C10.8954 39 10 38.1046 10 37V5Z"
+              fill={bodyFill}
+              stroke={bodyStroke}
+              strokeWidth={isSelected ? '1.8' : '1.6'}
+            />
+            <line
+              x1="10"
+              y1="30"
+              x2="32"
+              y2="30"
+              stroke={bolsterStroke}
+              strokeWidth={isSelected ? '1.8' : '1.6'}
+            />
+          </>
+        )}
+        <rect
+          x="5"
+          y="14"
+          width="6"
+          height="24"
+          rx="2"
+          fill={armFill}
+          stroke={armStroke}
+          strokeWidth={isSelected ? '1.8' : '1.6'}
+        />
+        <rect
+          x="31"
+          y="14"
+          width="6"
+          height="24"
+          rx="2"
+          fill={armFill}
+          stroke={armStroke}
+          strokeWidth={isSelected ? '1.8' : '1.6'}
+        />
+      </g>
       {seatId && (
         <text
-          x="18"
+          x="21"
           y="17"
           textAnchor="middle"
           dominantBaseline="central"
           fontSize="10"
           fontFamily="ui-monospace, monospace"
           fontWeight="900"
-          fill="#1E293B"
+          fill={textFill}
+          className="flow-seat-label"
         >
           {seatId}
         </text>
@@ -287,6 +263,7 @@ function BusSeatGraphic({
 
 export default function SeatsPage() {
   const router = useRouter()
+  const { isMr } = useUserLanguage()
   const rawStore = useBookingStore()
   const {
     toggleFamily,
@@ -458,23 +435,36 @@ export default function SeatsPage() {
     let unsubscribeFn: (() => void) | null = null
     let pollInterval: NodeJS.Timeout | null = null
 
-    // Resilient fallback polling keeps seat map perfectly live if client stream drops or errors
-    const startFallbackPolling = () => {
-      if (pollInterval) return
-      pollInterval = setInterval(async () => {
-        if (!active) return
-        try {
-          const res = await fetch(`/api/seats?route=${route}&date=${date}&tripId=${tripId}`)
-          if (res.ok) {
-            const data = await res.json()
-            if (active && data?.publicMap) {
-              setPublicDoc(data.publicMap)
-            }
+    const fetchFreshSeatsSnapshot = async () => {
+      if (!active) return
+      try {
+        const headers = await getApiAuthHeaders()
+        const currentGrp = rawStore.grp ? `&grp=${encodeURIComponent(rawStore.grp)}` : ''
+        const res = await fetch(
+          `/api/seats?route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}&tripId=${encodeURIComponent(tripId)}${currentGrp}`,
+          { headers, cache: 'no-store' }
+        )
+        if (!res.ok) return
+        const data = await res.json()
+        if (active && data?.publicMap) {
+          setPublicDoc(data.publicMap)
+          if (Array.isArray(data.myHeldSeats)) {
+            setMyHeldSeatIds(data.myHeldSeats)
           }
-        } catch {
-          // ignore transient background poll failure
+          setLoadingPublicMap(false)
         }
-      }, 8000)
+      } catch {
+        // ignore transient background poll failure
+      }
+    }
+
+    // Always keep lightweight background polling active alongside onSnapshot + RTDB
+    // so new phone accounts / mobile networks never miss live seat changes
+    const startLivePolling = () => {
+      if (pollInterval) return
+      pollInterval = setInterval(() => {
+        void fetchFreshSeatsSnapshot()
+      }, 3500)
     }
 
     // Fetch trip metadata from /api/seats
@@ -482,9 +472,13 @@ export default function SeatsPage() {
       try {
         const headers = await getApiAuthHeaders()
         const currentGrp = rawStore.grp ? `&grp=${encodeURIComponent(rawStore.grp)}` : ''
-        const res = await fetch(`/api/seats?route=${route}&date=${date}&tripId=${tripId}${currentGrp}`, {
-          headers,
-        })
+        const res = await fetch(
+          `/api/seats?route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}&tripId=${encodeURIComponent(tripId)}${currentGrp}`,
+          {
+            headers,
+            cache: 'no-store',
+          }
+        )
         if (!res.ok) return
         const data = await res.json()
         if (active && data) {
@@ -500,8 +494,9 @@ export default function SeatsPage() {
           if (data.publicMap) {
             setPublicDoc(data.publicMap)
           }
-          const incomingHeld = Array.isArray(data.myHeldSeats) ? data.myHeldSeats : []
-          setMyHeldSeatIds((prev) => Array.from(new Set([...prev, ...incomingHeld])))
+          if (Array.isArray(data.myHeldSeats)) {
+            setMyHeldSeatIds(data.myHeldSeats)
+          }
         }
       } catch {
         // Safe catch for trip metadata
@@ -511,13 +506,21 @@ export default function SeatsPage() {
     }
 
     loadTripMeta()
+    startLivePolling()
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      void fetchFreshSeatsSnapshot()
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleVisibilityOrFocus)
+      document.addEventListener('visibilitychange', handleVisibilityOrFocus)
+    }
 
     // Subscribe directly to seat_public/{tripId}_{date} with onSnapshot (cloud or live emulator)
     // If in offline / mock dev mode, rely purely on internal /api/seats polling to avoid browser WebChannel errors
     const isOffline = isClientOfflineMode()
-    if (isOffline) {
-      startFallbackPolling()
-    } else if (tripId && date) {
+    if (!isOffline && tripId && date) {
       const docId = `${tripId}_${date}`
       try {
         const db = getClientDb()
@@ -534,15 +537,12 @@ export default function SeatsPage() {
             }
           },
           (_err) => {
-            // Silently fallback without logging uncaught console errors
-            startFallbackPolling()
+            // Polling is already active as backup
           }
         )
       } catch {
-        startFallbackPolling()
+        // Polling is already active as backup
       }
-    } else {
-      startFallbackPolling()
     }
 
     // 2. Realtime Database High-Frequency Seat Synchronization
@@ -557,15 +557,23 @@ export default function SeatsPage() {
 
           for (const [sId, sData] of Object.entries(rtdbSeats)) {
             if (sData.status === 'booked') {
-              updatedTaken[sId] = sData.gender?.startsWith('F') || sData.gender === 'woman' ? 'F' : 'M'
+              const explicitGender = sData.gender
+                ? sData.gender.startsWith('F') || sData.gender === 'woman'
+                  ? 'F'
+                  : 'M'
+                : prev.taken?.[sId] || 'M'
+              updatedTaken[sId] = prev.taken?.[sId] || explicitGender
               delete updatedHeld[sId]
             } else if (sData.status === 'held' && sData.holdUntil && sData.holdUntil > now) {
-              updatedHeld[sId] = {
-                gender: sData.gender?.startsWith('F') || sData.gender === 'woman' ? 'F' : 'M',
-                expiresAt: sData.holdUntil,
+              if (!updatedTaken[sId]) {
+                updatedHeld[sId] = {
+                  gender: sData.gender?.startsWith('F') || sData.gender === 'woman' ? 'F' : 'M',
+                  expiresAt: sData.holdUntil,
+                }
               }
             } else if (sData.status === 'available') {
               delete updatedHeld[sId]
+              delete updatedTaken[sId]
             }
           }
 
@@ -592,7 +600,7 @@ export default function SeatsPage() {
       ) {
         event.preventDefault()
         event.stopPropagation()
-        startFallbackPolling()
+        startLivePolling()
       }
     }
 
@@ -607,7 +615,7 @@ export default function SeatsPage() {
       ) {
         event.preventDefault()
         event.stopPropagation()
-        startFallbackPolling()
+        startLivePolling()
       }
     }
 
@@ -620,6 +628,8 @@ export default function SeatsPage() {
       active = false
       if (pollInterval) clearInterval(pollInterval)
       if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleVisibilityOrFocus)
+        document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
         window.removeEventListener('error', handleGlobalError)
         window.removeEventListener('unhandledrejection', handleUnhandledRejection)
       }
@@ -1318,21 +1328,30 @@ export default function SeatsPage() {
       <BookingHeader onMenu={() => setSheet((prev) => !prev)} />
 
       {/* Cityscape Hero Banner with CHOOSE YOUR JOURNEY matching Availability Page */}
-      <section className="seats-hero availability-hero relative" aria-label="Seat Selection Hero">
+      <section className="seats-hero availability-hero relative" aria-label={isMr ? 'सीट निवड' : 'Seat Selection Hero'}>
         <div className="seats-hero-overlay availability-hero-overlay" />
         <div className="availability-hero-copy">
-          <h1>
-            CHOOSE YOUR
-            <br />
-            <span>JOURNEY.</span>
-          </h1>
+          {isMr ? (
+            <h1>
+              तुमची सीट
+              <br />
+              <span>निवडा.</span>
+            </h1>
+          ) : (
+            <h1>
+              CHOOSE YOUR
+              <br />
+              <span>JOURNEY.</span>
+            </h1>
+          )}
         </div>
 
         {/* Hold Timer Pill positioned cleanly in the hero banner without displacing h1 */}
         <div className="absolute right-4 sm:right-6 top-6 sm:top-8 z-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-gray-950 bg-[#F8B018] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full shadow-[0_2px_12px_rgba(0,0,0,0.45)] border border-yellow-300 shrink-0">
           <Clock size={14} className="text-gray-950 stroke-[2.5]" />
           <span>
-            Hold expires in {Math.floor((holdTimerSeconds ?? 300) / 60)}:
+            {isMr ? 'सीट राखून ठेवण्याची वेळ: ' : 'Hold expires in '}
+            {Math.floor((holdTimerSeconds ?? 300) / 60)}:
             {((holdTimerSeconds ?? 300) % 60).toString().padStart(2, '0')}
           </span>
         </div>
@@ -1352,7 +1371,7 @@ export default function SeatsPage() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <strong className="text-xs sm:text-sm font-extrabold text-amber-950 block">
-                      Recommended Seating Option
+                      {isMr ? 'तुमच्यासाठी योग्य सीटची सूचना' : 'Recommended Seating Option'}
                     </strong>
                   </div>
                 </div>
@@ -1363,8 +1382,8 @@ export default function SeatsPage() {
                 type="button"
                 onClick={() => setDismissedSuggestion(true)}
                 className="p-1.5 -mr-1 -mt-1 text-amber-800/70 hover:text-amber-950 hover:bg-amber-200/50 rounded-lg transition-colors cursor-pointer shrink-0"
-                aria-label="Dismiss suggestion"
-                title="Dismiss suggestion"
+                aria-label={isMr ? 'सूचना बंद करा' : 'Dismiss suggestion'}
+                title={isMr ? 'सूचना बंद करा' : 'Dismiss suggestion'}
               >
                 <X size={16} />
               </button>
@@ -1381,20 +1400,20 @@ export default function SeatsPage() {
                     <div>
                       <div className="flex items-center gap-1.5 mb-1">
                         <span className="text-[10px] font-black uppercase tracking-wider text-amber-950">
-                          Top Pick
+                          {isMr ? 'उत्तम निवड' : 'Top Pick'}
                         </span>
                         <span className="text-[9px] font-extrabold uppercase tracking-wider text-amber-950 bg-[#F8B018] px-1.5 py-0.5 rounded-full shadow-2xs">
-                          Recommended
+                          {isMr ? 'शिफारस केलेली' : 'Recommended'}
                         </span>
                       </div>
                       <strong className="text-sm sm:text-base font-black text-amber-950 block">
-                        {sug.seatIds.length > 1 ? 'Seats' : 'Seat'} {sug.seatIds.join(', ')}
+                        {isMr ? `सीट ${sug.seatIds.join(', ')}` : `${sug.seatIds.length > 1 ? 'Seats' : 'Seat'} ${sug.seatIds.join(', ')}`}
                       </strong>
                       <p className="text-[11px] font-medium text-amber-900/85 mt-0.5 leading-snug">
-                        {sug.reason === 'NEXT_TO_SAME_GENDER' && 'Seated directly next to same-gender passengers'}
-                        {sug.reason === 'FAMILY_BLOCK' && 'Aisle-split / gender-safe bench'}
-                        {sug.reason === 'SAME_ZONE' && 'Seated together in coach zone'}
-                        {sug.reason === 'FRESH_ZONE' && 'Fresh open zone matching preferences'}
+                        {sug.reason === 'NEXT_TO_SAME_GENDER' && (isMr ? 'जवळच्या सीटवर तुमच्याच गटातील प्रवासी आहेत' : 'Seated directly next to same-gender passengers')}
+                        {sug.reason === 'FAMILY_BLOCK' && (isMr ? 'कुटुंबासाठी सोयीस्कर आणि सुरक्षित आसन व्यवस्था' : 'Aisle-split / gender-safe bench')}
+                        {sug.reason === 'SAME_ZONE' && (isMr ? 'बसमध्ये एकाच रांगेत जवळजवळ सीट' : 'Seated together in coach zone')}
+                        {sug.reason === 'FRESH_ZONE' && (isMr ? 'मोकळी आणि पसंतीनुसार आरामदायी सीट' : 'Fresh open zone matching preferences')}
                       </p>
                     </div>
 
@@ -1404,7 +1423,7 @@ export default function SeatsPage() {
                       className="py-2.5 px-4 text-xs font-black rounded-lg shadow-2xs transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 border bg-gradient-to-r from-amber-500 via-[#F8B018] to-orange-500 hover:from-amber-600 hover:to-orange-600 text-gray-950 border-amber-300 shrink-0"
                     >
                       <Sparkles size={13} className="text-gray-950" />
-                      <span>Use suggestion ({sug.seatIds.join(', ')})</span>
+                      <span>{isMr ? `ही सीट निवडा (${sug.seatIds.join(', ')})` : `Use suggestion (${sug.seatIds.join(', ')})`}</span>
                     </button>
                   </div>
                 )
@@ -1417,9 +1436,9 @@ export default function SeatsPage() {
           {/* Passenger Chip Bar */}
           <div className="flow-passengers">
             <div className="flow-passengers-title">
-              <h2>Active Passenger</h2>
+              <h2>{isMr ? 'सक्रिय प्रवासी' : 'Active Passenger'}</h2>
               <span>
-                {selectedSeats.length} of {passengerCount} seats selected
+                {isMr ? `${passengerCount} पैकी ${selectedSeats.length} सीट निवडल्या` : `${selectedSeats.length} of ${passengerCount} seats selected`}
               </span>
             </div>
 
@@ -1429,7 +1448,7 @@ export default function SeatsPage() {
                 const isFem =
                   (passenger.gender || '').toLowerCase().startsWith('w') ||
                   (passenger.gender || '').toLowerCase().startsWith('f')
-                const genderLabel = isFem ? 'F' : 'M'
+                const genderLabel = isMr ? (isFem ? 'स्त्री' : 'पु.') : (isFem ? 'F' : 'M')
                 return (
                   <button
                     key={passenger.id}
@@ -1439,7 +1458,7 @@ export default function SeatsPage() {
                     aria-pressed={isActive}
                   >
                     <span>
-                      {passenger.name || `Passenger ${index + 1}`}{' '}
+                      {passenger.name || (isMr ? `प्रवासी ${index + 1}` : `Passenger ${index + 1}`)}{' '}
                       <span
                         className={`text-[10px] font-black uppercase px-1.5 py-0.5 rounded ${
                           isFem ? 'bg-pink-100 text-pink-700' : 'bg-blue-100 text-blue-700'
@@ -1448,7 +1467,11 @@ export default function SeatsPage() {
                         {genderLabel}
                       </span>
                     </span>
-                    <strong>{passenger.seatId ? `Seat ${passenger.seatId}` : 'Choose seat'}</strong>
+                    <strong>
+                      {passenger.seatId
+                        ? (isMr ? `सीट ${passenger.seatId}` : `Seat ${passenger.seatId}`)
+                        : (isMr ? 'सीट निवडा' : 'Choose seat')}
+                    </strong>
                   </button>
                 )
               })}
@@ -1458,11 +1481,19 @@ export default function SeatsPage() {
               {activePassenger ? (
                 <div className="flex items-center gap-2 flex-wrap w-full justify-between">
                   <span>
-                    Select seat for <b>{activePassenger.name || 'Passenger'}</b>
+                    {isMr ? (
+                      <>
+                        <b>{activePassenger.name || 'प्रवाशा'}</b> साठी खालील नकाशातून सीट निवडा
+                      </>
+                    ) : (
+                      <>
+                        Select seat for <b>{activePassenger.name || 'Passenger'}</b>
+                      </>
+                    )}
                   </span>
                 </div>
               ) : (
-                <span>Select a passenger chip above to assign their seat.</span>
+                <span>{isMr ? 'सीट देण्यासाठी वरच्या प्रवाशाच्या नावावर क्लिक करा.' : 'Select a passenger chip above to assign their seat.'}</span>
               )}
             </div>
           </div>
@@ -1470,22 +1501,22 @@ export default function SeatsPage() {
           {loadingPublicMap && (
             <div className="flex items-center justify-center gap-1.5 text-xs text-amber-600 font-bold mb-3">
               <Loader2 size={12} className="animate-spin text-amber-600" />
-              <span>Syncing live seat map...</span>
+              <span>{isMr ? 'सीट नकाशा अपडेट होत आहे...' : 'Syncing live seat map...'}</span>
             </div>
           )}
 
-          {/* Coach Cabin Container matching PDF structure */}
-          <div className="flow-bus-shell flow-seat-map" role="group" aria-label="Choose bus seats">
-            {/* Front of Bus Header matching PDF */}
-            <div className="flex items-center justify-between pb-3 mb-3 border-b-2 border-slate-200">
+          {/* Coach Cabin Container (Vertical on Mobile, Horizontal on Laptop >=960px) */}
+          <div className="flow-bus-shell flow-seat-map" role="group" aria-label={isMr ? 'बसची सीट निवडा' : 'Choose bus seats'}>
+            {/* Front of Bus Header */}
+            <div className="flow-bus-front-header">
               <span className="text-xs sm:text-sm font-bold text-slate-600">
-                Entrance
+                {isMr ? 'प्रवेशद्वार' : 'Entrance'}
               </span>
-              <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
-                FRONT OF BUS
+              <span className="flow-bus-front-label">
+                {isMr ? 'बसचा पुढचा भाग' : 'FRONT OF BUS'}
               </span>
               <div
-                className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs"
+                className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs shrink-0"
                 title="Driver's Steering Wheel"
               >
                 <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
@@ -1498,48 +1529,64 @@ export default function SeatsPage() {
               </div>
             </div>
 
-            {/* Front Row (Seat 1 on left, Seats 2, 3, 4 or 2, 3 on right) matching PDF */}
-            {busTemplate.frontRow && (
-              <div className="flow-seat-row mb-2">
-                <div className="flow-seat-col-left">
-                  {busTemplate.frontRow.leftSeats.map((sId) => renderSeatButton(sId))}
-                  {busTemplate.frontRow.leftSeats.length < 2 && (
-                    <div className="w-[34px] h-[40px] invisible pointer-events-none" aria-hidden="true" />
-                  )}
-                </div>
-                <div className="flow-seat-aisle" aria-hidden="true" />
-                <div className="flow-seat-col-right">
-                  {busTemplate.frontRow.rightSeats.map((sId) => renderSeatButton(sId))}
-                </div>
-              </div>
-            )}
-
-            {/* Main Passenger Rows */}
-            <div className="flow-seat-rows">
-              {busTemplate.rows.map((row) => (
-                <div className="flow-seat-row" key={row.rowLabel}>
+            {/* Front Row + Main Passenger Rows */}
+            <div className="flow-bus-decks">
+              {busTemplate.frontRow && (
+                <div className="flow-seat-row">
                   <div className="flow-seat-col-left">
-                    {row.leftSeats.map((sId) => renderSeatButton(sId))}
+                    {busTemplate.frontRow.leftSeats.map((sId) => renderSeatButton(sId))}
+                    {busTemplate.frontRow.leftSeats.length < 2 && (
+                      <div className="flow-seat-spacer" aria-hidden="true" />
+                    )}
                   </div>
-                  <div className="flow-seat-aisle" aria-hidden="true" />
+                  <div className="flow-seat-aisle" aria-hidden="true">
+                    <span className="hidden lg:inline-block relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400">
+                      FR
+                    </span>
+                  </div>
                   <div className="flow-seat-col-right">
-                    {row.rightSeats.map((sId) => renderSeatButton(sId))}
+                    {busTemplate.frontRow.rightSeats.map((sId) => renderSeatButton(sId))}
                   </div>
                 </div>
-              ))}
+              )}
+
+              <div className="flow-seat-rows">
+                {busTemplate.rows.map((row) => (
+                  <div className="flow-seat-row" key={row.rowLabel}>
+                    <div className="flow-seat-col-left">
+                      {row.leftSeats.map((sId) => renderSeatButton(sId))}
+                    </div>
+                    <div className="flow-seat-aisle" aria-hidden="true">
+                      <span className="hidden lg:inline-block relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400">
+                        {row.rowLabel}
+                      </span>
+                    </div>
+                    <div className="flow-seat-col-right">
+                      {row.rightSeats.map((sId) => renderSeatButton(sId))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
             {/* Rear Bench */}
             {busTemplate.rearBench.length > 0 && (
-              <div className="flow-seat-row-rear">
-                {busTemplate.rearBench.map((sId) => renderSeatButton(sId))}
-              </div>
+              <>
+                <div className="flow-seat-row-rear">
+                  {busTemplate.rearBench.map((sId) => renderSeatButton(sId))}
+                </div>
+                <p className="text-[11px] font-semibold text-slate-500 text-center mt-1.5">
+                  {isMr
+                    ? 'मागची रांग (J1–J6) · पुरुष व एकत्र प्रवास करणाऱ्या कुटुंबांसाठी'
+                    : 'Back Row (J1–J6) · Preferred for Men & Families Travelling Together'}
+                </p>
+              </>
             )}
 
-            {/* Back of Bus Footer matching PDF */}
-            <div className="pt-3 mt-3 border-t-2 border-slate-200 text-center">
+            {/* Back of Bus Footer */}
+            <div className="flow-bus-back-footer">
               <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
-                BACK OF BUS
+                {isMr ? 'बसचा मागचा भाग' : 'BACK OF BUS'}
               </span>
             </div>
           </div>
@@ -1548,33 +1595,33 @@ export default function SeatsPage() {
           <div className="flow-seat-legend">
             <span>
               <i style={{ background: '#FFFFFF', borderColor: '#5A6474' }} />
-              Available
+              {isMr ? 'रिकामी सीट' : 'Available'}
             </span>
             <span>
               <i style={{ background: '#F8B018', borderColor: '#0B0F19' }} />
-              Selected
+              {isMr ? 'निवडलेली सीट' : 'Selected'}
             </span>
             <span>
               <i style={{ background: '#D8DAE0', borderColor: '#5A6474' }} />
-              Booked
+              {isMr ? 'बुक झालेली' : 'Booked'}
             </span>
             <span>
               <i style={{ background: '#FDF2F8', borderColor: '#A855F7' }} />
-              Ladies Reserved
+              {isMr ? 'महिला राखीव' : 'Ladies Reserved'}
             </span>
             <span>
               <i style={{ background: '#F1F5F9', borderColor: '#94A3B8', opacity: 0.5 }} />
-              Opposite Blocked
+              {isMr ? 'वेगळ्या गटासाठी बंद' : 'Opposite Blocked'}
             </span>
           </div>
 
           <div className="flow-seat-summary">
             <div>
-              <span>Selected seats</span>
-              <strong>{selectedSeats.join(', ') || 'None'}</strong>
+              <span>{isMr ? 'निवडलेल्या सीट्स' : 'Selected seats'}</span>
+              <strong>{selectedSeats.join(', ') || (isMr ? 'कोणतीही नाही' : 'None')}</strong>
             </div>
             <span>
-              {selectedSeats.length} / {passengerCount} seats
+              {isMr ? `${selectedSeats.length} / ${passengerCount} सीट` : `${selectedSeats.length} / ${passengerCount} seats`}
             </span>
           </div>
 
@@ -1585,11 +1632,11 @@ export default function SeatsPage() {
           >
             {holding ? (
               <>
-                <Loader2 size={17} className="animate-spin" /> Holding seats...
+                <Loader2 size={17} className="animate-spin" /> {isMr ? 'सीट राखून ठेवत आहे...' : 'Holding seats...'}
               </>
             ) : (
               <>
-                Continue <ArrowRight size={17} />
+                {isMr ? 'पुढे जा' : 'Continue'} <ArrowRight size={17} />
               </>
             )}
           </button>
@@ -1597,7 +1644,7 @@ export default function SeatsPage() {
           {error && (
             <div className="my-2">
               <ThemedErrorBanner
-                title="Seat Selection Notice"
+                title={isMr ? 'सीट निवडीची सूचना' : 'Seat Selection Notice'}
                 message={error}
                 onDismiss={() => setError('')}
                 variant="warning"
