@@ -1505,91 +1505,120 @@ export default function SeatsPage() {
             </div>
           )}
 
-          {/* Coach Cabin Container (Vertical on Mobile, Horizontal on Laptop >=960px) */}
-          <div className="flow-bus-shell flow-seat-map" role="group" aria-label={isMr ? 'बसची सीट निवडा' : 'Choose bus seats'}>
-            {/* Front of Bus Header */}
-            <div className="flow-bus-front-header">
-              <span className="text-xs sm:text-sm font-bold text-slate-600">
-                {isMr ? 'प्रवेशद्वार' : 'Entrance'}
-              </span>
-              <span className="flow-bus-front-label">
-                {isMr ? 'बसचा पुढचा भाग' : 'FRONT OF BUS'}
-              </span>
-              <div
-                className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs shrink-0"
-                title="Driver's Steering Wheel"
-              >
-                <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
-                  <circle cx="16" cy="16" r="13" stroke="currentColor" strokeWidth="2.5" />
-                  <circle cx="16" cy="16" r="3.5" fill="currentColor" />
-                  <line x1="16" y1="3" x2="16" y2="12.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                  <line x1="6.8" y1="21.3" x2="13.5" y2="17.8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                  <line x1="25.2" y1="21.3" x2="18.5" y2="17.8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                </svg>
+          {/* Reference coach: preserve the canonical seat IDs and live seat buttons. */}
+          {busTemplate.id === 'BUS_55' ? (
+            <div className="w-full overflow-x-auto py-4" role="group" aria-label={isMr ? 'बसची सीट निवडा' : 'Choose bus seats'}>
+              <div className="relative mx-auto grid min-w-[920px] max-w-[1500px] gap-2 rounded-[48px] border-[5px] border-purple-800 bg-white px-5 py-4 shadow-lg"
+                style={{ gridTemplateColumns: '76px repeat(11, minmax(0, 1fr))', gridTemplateRows: 'repeat(3, 48px) 30px repeat(2, 48px)' }}>
+                <div aria-hidden="true" className="absolute -left-2 top-0 bottom-0 w-5 rounded-l-[40px] border-l-[9px] border-slate-800 bg-slate-200" />
+                <div aria-hidden="true" className="absolute -left-1 -top-3 h-5 w-9 -rotate-12 rounded-lg border-2 border-slate-800 bg-purple-700" />
+                <div aria-hidden="true" className="absolute -left-1 -bottom-3 h-5 w-9 rotate-12 rounded-lg border-2 border-slate-800 bg-purple-700" />
+                <div className="flex items-center justify-center text-slate-700" style={{gridColumn: 1, gridRow: '1 / 3'}} title="Driver">
+                  <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="13" stroke="currentColor" strokeWidth="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 3V16L5 23M16 16L27 23" stroke="currentColor" strokeWidth="3"/></svg>
+                </div>
+                <div className="flex items-center justify-center text-[10px] font-bold text-purple-950" style={{gridColumn: 1, gridRow: '3 / 5', writingMode: 'vertical-rl', transform: 'rotate(180deg)'}}>{isMr ? 'बसचा पुढचा भाग' : 'FRONT OF BUS'}</div>
+                <div className="flex items-center justify-center rounded-bl-3xl rounded-tr-3xl border border-slate-300 bg-slate-50 text-[10px] font-bold text-purple-950" style={{gridColumn: 1, gridRow: '5 / 7'}}>{isMr ? 'प्रवेशद्वार' : 'Entrance'}</div>
+                {[
+                  ...['4','3','2','1'].map((id, i) => ({id, col: 2, row: [1,2,3,6][i]})),
+                  ...busTemplate.rows.flatMap((r, i) => [...r.rightSeats.slice().reverse(), ...r.leftSeats.slice().reverse()].map((id, j) => ({id, col: i+3, row: [1,2,3,5,6][j]}))),
+                  ...busTemplate.rearBench.slice().reverse().map((id, i) => ({id, col: 12, row: i+1})),
+                ].map(({id,col,row}) => (
+                  <div key={id} className="flex items-center justify-center [&_.flow-seat]:!h-[46px] [&_.flow-seat]:!w-[54px] [&_.flow-seat-chassis]:!rotate-[-90deg] [&_.flow-seat-label]:![transform:translate(-4.5px,4px)]" style={{gridColumn:col,gridRow:row}}>
+                    {renderSeatButton(id)}
+                  </div>
+                ))}
+                {busTemplate.rows.map((r,i) => <div key={r.rowLabel} className="flex items-center justify-center text-xs font-bold text-purple-950" style={{gridColumn:i+3,gridRow:4}}><span className="flex-1 border-t border-dashed border-purple-300"/><span className="px-1">{r.rowLabel}</span><span className="flex-1 border-t border-dashed border-purple-300"/></div>)}
               </div>
             </div>
-
-            {/* Front Row + Main Passenger Rows */}
-            <div className="flow-bus-decks">
-              {busTemplate.frontRow && (
-                <div className="flow-seat-row">
-                  <div className="flow-seat-col-left">
-                    {busTemplate.frontRow.leftSeats.map((sId) => renderSeatButton(sId))}
-                    {busTemplate.frontRow.leftSeats.length < 2 && (
-                      <div className="flow-seat-spacer" aria-hidden="true" />
-                    )}
-                  </div>
-                  <div className="flow-seat-aisle" aria-hidden="true">
-                    <span className="hidden lg:inline-block relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400">
-                      FR
-                    </span>
-                  </div>
-                  <div className="flow-seat-col-right">
-                    {busTemplate.frontRow.rightSeats.map((sId) => renderSeatButton(sId))}
-                  </div>
+          ) : (
+            <>
+            {/* Coach Cabin Container (Vertical on Mobile, Horizontal on Laptop >=960px) */}
+            <div className="flow-bus-shell flow-seat-map" role="group" aria-label={isMr ? 'बसची सीट निवडा' : 'Choose bus seats'}>
+              {/* Front of Bus Header */}
+              <div className="flow-bus-front-header">
+                <span className="text-xs sm:text-sm font-bold text-slate-600">
+                  {isMr ? 'प्रवेशद्वार' : 'Entrance'}
+                </span>
+                <span className="flow-bus-front-label">
+                  {isMr ? 'बसचा पुढचा भाग' : 'FRONT OF BUS'}
+                </span>
+                <div
+                  className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs shrink-0"
+                  title="Driver's Steering Wheel"
+                >
+                  <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
+                    <circle cx="16" cy="16" r="13" stroke="currentColor" strokeWidth="2.5" />
+                    <circle cx="16" cy="16" r="3.5" fill="currentColor" />
+                    <line x1="16" y1="3" x2="16" y2="12.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                    <line x1="6.8" y1="21.3" x2="13.5" y2="17.8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                    <line x1="25.2" y1="21.3" x2="18.5" y2="17.8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                  </svg>
                 </div>
-              )}
-
-              <div className="flow-seat-rows">
-                {busTemplate.rows.map((row) => (
-                  <div className="flow-seat-row" key={row.rowLabel}>
+              </div>
+  
+              {/* Front Row + Main Passenger Rows */}
+              <div className="flow-bus-decks">
+                {busTemplate.frontRow && (
+                  <div className="flow-seat-row">
                     <div className="flow-seat-col-left">
-                      {row.leftSeats.map((sId) => renderSeatButton(sId))}
+                      {busTemplate.frontRow.leftSeats.map((sId) => renderSeatButton(sId))}
+                      {busTemplate.frontRow.leftSeats.length < 2 && (
+                        <div className="flow-seat-spacer" aria-hidden="true" />
+                      )}
                     </div>
                     <div className="flow-seat-aisle" aria-hidden="true">
                       <span className="hidden lg:inline-block relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400">
-                        {row.rowLabel}
+                        FR
                       </span>
                     </div>
                     <div className="flow-seat-col-right">
-                      {row.rightSeats.map((sId) => renderSeatButton(sId))}
+                      {busTemplate.frontRow.rightSeats.map((sId) => renderSeatButton(sId))}
                     </div>
                   </div>
-                ))}
+                )}
+  
+                <div className="flow-seat-rows">
+                  {busTemplate.rows.map((row) => (
+                    <div className="flow-seat-row" key={row.rowLabel}>
+                      <div className="flow-seat-col-left">
+                        {row.leftSeats.map((sId) => renderSeatButton(sId))}
+                      </div>
+                      <div className="flow-seat-aisle" aria-hidden="true">
+                        <span className="hidden lg:inline-block relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400">
+                          {row.rowLabel}
+                        </span>
+                      </div>
+                      <div className="flow-seat-col-right">
+                        {row.rightSeats.map((sId) => renderSeatButton(sId))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+  
+              {/* Rear Bench */}
+              {busTemplate.rearBench.length > 0 && (
+                <>
+                  <div className="flow-seat-row-rear">
+                    {busTemplate.rearBench.map((sId) => renderSeatButton(sId))}
+                  </div>
+                  <p className="text-[11px] font-semibold text-slate-500 text-center mt-1.5">
+                    {isMr
+                      ? 'मागची रांग (J1–J6) · पुरुष व एकत्र प्रवास करणाऱ्या कुटुंबांसाठी'
+                      : 'Back Row (J1–J6) · Preferred for Men & Families Travelling Together'}
+                  </p>
+                </>
+              )}
+  
+              {/* Back of Bus Footer */}
+              <div className="flow-bus-back-footer">
+                <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
+                  {isMr ? 'बसचा मागचा भाग' : 'BACK OF BUS'}
+                </span>
               </div>
             </div>
-
-            {/* Rear Bench */}
-            {busTemplate.rearBench.length > 0 && (
-              <>
-                <div className="flow-seat-row-rear">
-                  {busTemplate.rearBench.map((sId) => renderSeatButton(sId))}
-                </div>
-                <p className="text-[11px] font-semibold text-slate-500 text-center mt-1.5">
-                  {isMr
-                    ? 'मागची रांग (J1–J6) · पुरुष व एकत्र प्रवास करणाऱ्या कुटुंबांसाठी'
-                    : 'Back Row (J1–J6) · Preferred for Men & Families Travelling Together'}
-                </p>
-              </>
-            )}
-
-            {/* Back of Bus Footer */}
-            <div className="flow-bus-back-footer">
-              <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
-                {isMr ? 'बसचा मागचा भाग' : 'BACK OF BUS'}
-              </span>
-            </div>
-          </div>
+            </>
+          )}
 
           {/* Rules Legend */}
           <div className="flow-seat-legend">
