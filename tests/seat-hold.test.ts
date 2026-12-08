@@ -1,3 +1,4 @@
+import { suggestAdminOfficeSeats } from '../lib/domain/seats/admin-preferences'
 import { describe, it, expect } from 'vitest'
 import {
   placeSeatHold,
@@ -122,6 +123,38 @@ describe('Seat Hold & State Machine', () => {
       const params = { uid: 'user_configured', routeId: 'AHM_PUN' as const, date, tripId: configuredTripId }
       await expect(placeSeatHold({ ...params, seatIds: [valid] })).resolves.toMatchObject({ seatIds: [valid] })
       await expect(placeSeatHold({ ...params, seatIds: [invalid] })).rejects.toThrow(AppError)
+    })
+
+    it.each([33, 44])('holds a preferred rear aisle seat on the %i-seat coach', async (totalSeats) => {
+      const db = (await import('../lib/firebase/admin')).getAdminDb()
+      const assignedTripId = `preference_${totalSeats}`
+      const templateId = `BUS_${totalSeats}`
+      await db.collection('availability').doc(`AHM_PUN_${date}`).set({
+        trips: { [assignedTripId]: { templateId, totalSeats, departureTime: '06:00' } },
+      }, { merge: true })
+
+      const [recommendation] = suggestAdminOfficeSeats({
+        templateId, seatStates: {}, count: 1, genders: ['F'],
+        passengerPreferences: [{ area: 'rear', seatType: 'aisle' }],
+      })
+      const seatId = recommendation!.seatIds[0]!
+      const params = { uid: 'user_preferred', routeId: 'AHM_PUN' as const, date, tripId: assignedTripId }
+      await expect(placeSeatHold({
+        ...params, passengers: [{ seatId, gender: 'F', age: 25 }],
+      })).resolves.toMatchObject({ seatIds: [seatId] })
+      await expect(placeSeatHold({ ...params, uid: 'other_preferred_user', seatIds: [seatId] }))
+        .rejects.toThrow(AppError)
+    })
+
+    it('rejects mismatched passenger and seat lists before creating a hold', async () => {
+      const params = { uid: 'user_seat_list', routeId: 'AHM_PUN' as const, date, tripId }
+      await expect(placeSeatHold({
+        ...params,
+        seatIds: ['G1'],
+        passengers: [{ seatId: 'G2', gender: 'F', age: 25 }],
+      })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+      const result = await placeSeatHold({ ...params, uid: 'user_other_list', seatIds: ['G2'] })
+      expect(result.seatIds).toEqual(['G2'])
     })
 
     it('allows a new hold when prior hold has expired (lazy-expiry)', async () => {

@@ -131,6 +131,14 @@ export async function placeSeatHold(params: PlaceSeatHoldParams): Promise<PlaceS
     )
   }
 
+  if (params.passengers && (
+    params.passengers.length !== seatIds.length ||
+    new Set(params.passengers.map((passenger) => passenger.seatId)).size !== seatIds.length ||
+    params.passengers.some((passenger) => !seatIds.includes(passenger.seatId))
+  )) {
+    throw new AppError(ErrorCodes.INVALID_INPUT, 'Passenger seats must match the requested seat IDs')
+  }
+
   const routeConfig = getRoute(routeId)
   if (!routeConfig) {
     throw new AppError(ErrorCodes.INVALID_INPUT, `Route '${routeId}' is not supported`)

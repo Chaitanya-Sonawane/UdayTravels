@@ -488,7 +488,8 @@ export function suggestSeats(
     pax: { gender: Gender; age: number; prefs?: Prefs }[]
   },
   now: number,
-  departureAt: number
+  departureAt: number,
+  template?: BusLayoutTemplate
 ): Suggestion[] {
   const normalized = normalizeSeats(seats)
   const nPax = group.pax.length
@@ -513,7 +514,7 @@ export function suggestSeats(
     reason: Suggestion['reason'],
     opts?: { allowMixedRearFamily?: boolean }
   ) => {
-    if (seatIds.length !== nPax) return
+    if (seatIds.length !== nPax || (template && seatIds.some((seat) => !template.allSeatIds.includes(seat)))) return
     const key = [...seatIds].sort().join(',')
 
     const usesRearBench = seatIds.some((s) => REAR_BENCH_SET.has(s))
@@ -573,7 +574,7 @@ export function suggestSeats(
 
     const evalRes = evaluate(
       normalized,
-      { family: useFamilyCoPax, acceptAdjacent: false, pax: evalPax },
+      { family: useFamilyCoPax, acceptAdjacent: false, pax: evalPax, template },
       now,
       departureAt
     )

@@ -3,7 +3,7 @@ import {
   type BusLayoutTemplate,
   type BusTemplateId,
 } from './bus-templates'
-import type { SeatState } from './rules'
+import type { Prefs, SeatState } from './rules'
 
 export type AdminSeatGenderInput = 'M' | 'F' | 'optional'
 
@@ -56,7 +56,7 @@ function hasStrangerGenderConflict(
   const adjSeats = template.adjacentSeatsOf(seatId)
   for (const adj of adjSeats) {
     const existing = seatStates[adj]
-    if (!existing) continue
+    if (!existing || isSeatAvailable(seatStates, adj)) continue
     if (existing.state === 'CONFIRMED' || existing.state === 'HELD') {
       if (existing.gender && existing.gender !== gender) {
         return true
@@ -117,6 +117,7 @@ export function suggestAdminOfficeSeats(params: {
   genders?: AdminSeatGenderInput[]
   isFamily?: boolean
   preference?: AdminPreferenceMode
+  passengerPreferences?: (Prefs | undefined)[]
 }): AdminSeatSuggestion[] {
   const count = Math.max(1, Math.min(10, Math.floor(params.count)))
   const template = getBusTemplate(params.templateId)
@@ -127,6 +128,29 @@ export function suggestAdminOfficeSeats(params: {
   const genders: AdminSeatGenderInput[] = Array.from({ length: count }, (_, idx) => {
     return params.genders?.[idx] ?? (isFamily ? 'optional' : 'M')
   })
+
+  const positions = new Map<string, { area: Prefs['area']; window: boolean; aisle: boolean }>()
+  if (params.passengerPreferences?.some(Boolean)) {
+    const frontRows = Math.ceil(template.rows.length / 3)
+    const rearRows = Math.floor(template.rows.length / 3)
+    const addRow = (left: string[], right: string[], area: Prefs['area']) => {
+      left.forEach((seat, index) => {
+        positions.set(seat, { area, window: index === 0, aisle: index === left.length - 1 && left.length > 1 })
+      })
+      right.forEach((seat, index) => {
+        positions.set(seat, { area, window: index === right.length - 1, aisle: index === 0 })
+      })
+    }
+    if (template.frontRow) addRow(template.frontRow.leftSeats, template.frontRow.rightSeats, 'front')
+    template.rows.forEach((row, index) => addRow(
+      row.leftSeats,
+      row.rightSeats,
+      index < frontRows ? 'front' : index >= template.rows.length - rearRows ? 'rear' : 'middle'
+    ))
+    template.rearBench.forEach((seat, index) => positions.set(seat, {
+      area: 'rear', window: index === 0 || index === template.rearBench.length - 1, aisle: false,
+    }))
+  }
 
   const results: AdminSeatSuggestion[] = []
   const seen = new Map<string, number>()
@@ -168,7 +192,15 @@ export function suggestAdminOfficeSeats(params: {
       bonus += 100
     }
 
-    const score = baseScore + bonus
+    const passengerBonus = seatIds.reduce((total, seat, index) => {
+      const wanted = params.passengerPreferences?.[index]
+      const position = positions.get(seat)
+      if (!wanted || !position) return total
+      const matchesType = (wanted.seatType === 'window' && position.window) ||
+        (wanted.seatType === 'aisle' && position.aisle)
+      return total + (matchesType ? 100 : 0) + (wanted.area === position.area ? 100 : 0)
+    }, 0)
+    const score = baseScore + bonus + passengerBonus
     const key = [...seatIds].sort().join(',')
     const prevIdx = seen.get(key)
     if (prevIdx !== undefined) {
@@ -192,7 +224,7 @@ export function suggestAdminOfficeSeats(params: {
       const adj = template.adjacentSeatsOf(sId)
       const sameGenderAdj =
         g !== 'optional' &&
-        adj.some((a) => params.seatStates[a]?.gender === g)
+        adj.some((a) => !isSeatAvailable(params.seatStates, a) && params.seatStates[a]?.gender === g)
       pushCandidate(
         [sId],
         sameGenderAdj ? 300 : 220,

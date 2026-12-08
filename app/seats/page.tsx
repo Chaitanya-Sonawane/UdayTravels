@@ -530,8 +530,7 @@ export default function SeatsPage() {
       })),
     }
     if (busTemplate.id === 'BUS_55') {
-      return suggestSeats(normalizedSeatsMap, group, Date.now(), departureTimestamp)
-        .filter(({ seatIds }) => seatIds.every((seat) => busTemplate.allSeatIds.includes(seat)))
+      return suggestSeats(normalizedSeatsMap, group, Date.now(), departureTimestamp, busTemplate)
     }
 
     return suggestAdminOfficeSeats({
@@ -539,6 +538,7 @@ export default function SeatsPage() {
       seatStates: normalizedSeatsMap,
       count: group.pax.length,
       genders: group.pax.map((passenger) => passenger.gender),
+      passengerPreferences: group.pax.map((passenger) => passenger.prefs),
       isFamily: family,
     }).slice(0, 3).map((suggestion): Suggestion => ({
       seatIds: suggestion.seatIds,

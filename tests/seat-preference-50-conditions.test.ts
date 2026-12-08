@@ -1,3 +1,5 @@
+import { BUS_33_TEMPLATE, BUS_44_TEMPLATE, BUS_55_TEMPLATE } from '@/lib/domain/seats/bus-templates'
+import { suggestAdminOfficeSeats } from '@/lib/domain/seats/admin-preferences'
 import { describe, expect, it } from 'vitest'
 import {
   ALL_SEAT_ROWS,
@@ -552,5 +554,48 @@ describe('50 Condition-Based User Preference Seat Selection Tests', () => {
         expect(res[i - 1]!.score).toBeGreaterThanOrEqual(res[i]!.score)
       }
     }
+  })
+})
+
+describe('Passenger preferences on the assigned coach', () => {
+  it.each([
+    { template: BUS_33_TEMPLATE, expected: ['21', '24', '25', '28'], aisle: ['22', '23', '26', '27'], frontAisle: '2', neighbour: '1' },
+    { template: BUS_44_TEMPLATE, expected: ['G1', 'G4', 'H1', 'H4', 'I1', 'I4', 'J1', 'J5'], aisle: ['G2', 'G3', 'H2', 'H3', 'I2', 'I3'], frontAisle: 'A2', neighbour: 'A1' },
+  ])('prioritizes window and aisle preferences on $template.id', ({ template, expected, aisle, frontAisle, neighbour }) => {
+    const find = (prefs: Prefs, seatStates: Record<string, SeatState> = {}) => suggestAdminOfficeSeats({
+      templateId: template.id,
+      seatStates,
+      count: 1,
+      genders: ['M'],
+      passengerPreferences: [prefs],
+    })
+
+    const rearWindow = find({ area: 'rear', seatType: 'window' })
+    const rearAisle = find({ area: 'rear', seatType: 'aisle' })
+    expect(expected).toContain(rearWindow[0]?.seatIds[0])
+    expect(aisle).toContain(rearAisle[0]?.seatIds[0])
+
+    // An expired hold neither blocks a neighbouring seat nor counts as a live neighbour.
+    const seatStates: Record<string, SeatState> = Object.fromEntries(
+      template.allSeatIds.filter((seat) => seat !== frontAisle)
+        .map((seat) => [seat, { state: 'BLOCKED' as const }])
+    )
+    seatStates[neighbour] = { state: 'HELD', gender: 'F', holdExpiresAt: Date.now() - 1000 }
+    const front = find({ area: 'front', seatType: 'aisle' }, seatStates)
+    expect(front[0]?.seatIds).toEqual([frontAisle])
+    expect(evaluate(seatStates, {
+      template, pax: [{ seatId: frontAisle, gender: 'M', age: 30 }],
+    }, Date.now()).ok).toBe(true)
+  })
+
+  it('keeps 55-seat suggestions within the assigned seat map before ranking', () => {
+    const now = Date.now()
+    const onlyFree = 'A1'
+    const seatStates = Object.fromEntries(BUS_55_TEMPLATE.allSeatIds
+      .filter((seat) => seat !== onlyFree)
+      .map((seat) => [seat, { state: 'BLOCKED' as const }]))
+    const results = suggestSeats(seatStates, { family: false, pax: [{ gender: 'F', age: 25 }] },
+      now, now + 86400000, BUS_55_TEMPLATE)
+    expect(results.map(({ seatIds }) => seatIds)).toEqual([[onlyFree]])
   })
 })
