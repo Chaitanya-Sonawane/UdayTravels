@@ -387,6 +387,8 @@ class DevTransaction {
 }
 
 class DevFirestoreProxy {
+  private transactionQueue: Promise<unknown> = Promise.resolve()
+
   collection(colName: string) {
     return new DevCollectionRef(colName)
   }
@@ -444,8 +446,9 @@ class DevFirestoreProxy {
   async runTransaction<T>(
     updateFunction: (transaction: DevTransaction) => Promise<T>
   ): Promise<T> {
-    const transaction = new DevTransaction()
-    return updateFunction(transaction)
+    const result = this.transactionQueue.then(() => updateFunction(new DevTransaction()))
+    this.transactionQueue = result.catch(() => undefined)
+    return result
   }
 }
 

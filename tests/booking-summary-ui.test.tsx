@@ -36,13 +36,13 @@ describe('Booking Summary Page UI/UX Consistency', () => {
     expect(html).toContain('Payment')
   })
 
-  it('3. Renders the luxury bus interior hero banner with BOOKING SUMMARY and hold timer pill', () => {
+  it('3. Renders the luxury bus interior hero banner without a hold timer before a hold', () => {
     const html = renderToString(<BookingSummaryPage />)
     expect(html).toContain('seats-hero')
     expect(html).toContain('seats-hero-overlay')
     expect(html).toContain('BOOKING')
     expect(html).toContain('SUMMARY.')
-    expect(html).toContain('Hold expires in')
+    expect(html).not.toContain('Hold expires in')
   })
 
   it('4. TripTimeline renders departure, arrival, duration pill, and boarding/drop details', () => {

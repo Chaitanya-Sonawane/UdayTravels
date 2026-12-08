@@ -96,7 +96,7 @@ describe('Uday Travels Wallet Booking & Split Payment Flow', () => {
     expect(bookingPaymentEntry?.referenceId).toBe(confirmResult.ticketNo)
   })
 
-  it('splits refund proportionally between Wallet and Razorpay on cancellation', async () => {
+  it('credits 75% of the fare to the wallet on mixed-payment cancellation', async () => {
     const uid = 'traveler_split_refund_user'
     const ticketNo = 'UT999111'
     const grp = 'grp_split_cancel_001'
@@ -165,16 +165,13 @@ describe('Uday Travels Wallet Booking & Split Payment Flow', () => {
     // Cancel booking
     const cancelResult = await cancelBooking({ ticketNo, callerUid: uid })
 
-    // Fee: ₹50 (5000 paise). Net refund: ₹450 (45000 paise)
-    expect(cancelResult.refund.netRefundPaise).toBe(45000)
-    // Razorpay portion: 200/500 * 450 = ₹180 (18000 paise)
-    expect(cancelResult.refund.sourceRefundPaise).toBe(18000)
-    // Wallet portion: 450 - 180 = ₹270 (27000 paise)
-    expect(cancelResult.refund.walletRefundPaise).toBe(27000)
+    expect(cancelResult.refund.feePaise).toBe(12500)
+    expect(cancelResult.refund.netRefundPaise).toBe(37500)
+    expect(cancelResult.refund.sourceRefundPaise).toBe(0)
+    expect(cancelResult.refund.walletRefundPaise).toBe(37500)
 
-    // Verify wallet received ₹270 back instantly
     const wallet = await WalletsRepository.getWallet(uid)
-    expect(wallet.balancePaise).toBe(27000)
+    expect(wallet.balancePaise).toBe(37500)
 
     // Verify ticket is cancelled
     expect(cancelResult.ticket.status).toBe('CANCELLED')

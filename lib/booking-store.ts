@@ -48,6 +48,7 @@ type BookingState = {
   holdExpiresAt?: number
   grp?: string
   holdToken?: string
+  heldSeatIds?: string[]
   loadedSeats: Seat[]
   setJourney: (journey: Partial<BookingJourney>) => void
   setPassengerCount: (count: number) => void
@@ -65,8 +66,8 @@ type BookingState = {
     dropSnapshot?: BookingDropPoint | null
   ) => void
   setLoadedSeats: (seats: Seat[]) => void
-  startHold: () => void
-  setHold: (grp: string, holdToken: string, expiresAt: number) => void
+  clearHold: () => void
+  setHold: (grp: string, holdToken: string, expiresAt: number, seatIds?: string[]) => void
   clear: () => void
 }
 
@@ -216,8 +217,14 @@ export const useBookingStore = create<BookingState>()(
           dropSnapshot: dropSnapshot !== undefined ? dropSnapshot : state.dropSnapshot,
         })),
       setLoadedSeats: (loadedSeats) => set({ loadedSeats }),
-      startHold: () => set({ holdExpiresAt: Date.now() + 300000 }),
-      setHold: (grp, holdToken, expiresAt) => set({ grp, holdToken, holdExpiresAt: expiresAt }),
+      clearHold: () => set({ grp: undefined, holdToken: undefined, holdExpiresAt: undefined, heldSeatIds: undefined }),
+      setHold: (grp, holdToken, expiresAt, seatIds) =>
+        set((state) => ({
+          grp,
+          holdToken,
+          holdExpiresAt: expiresAt,
+          heldSeatIds: seatIds ?? (state.grp === grp ? state.heldSeatIds : undefined),
+        })),
       clear: () =>
         set({
           passengerCount: 1,
@@ -230,6 +237,7 @@ export const useBookingStore = create<BookingState>()(
           holdExpiresAt: undefined,
           grp: undefined,
           holdToken: undefined,
+          heldSeatIds: undefined,
           family: false,
           acceptAdjacent: false,
           loadedSeats: defaultSeats,

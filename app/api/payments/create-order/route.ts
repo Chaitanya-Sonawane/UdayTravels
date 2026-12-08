@@ -6,6 +6,7 @@ import { CreateOrderRequestSchema } from '@/lib/schemas/payment.schema'
 import { OrdersRepository } from '@/lib/data/orders.repo'
 import { SeatsRepository } from '@/lib/data/seats.repo'
 import { WalletsRepository } from '@/lib/data/wallets.repo'
+import { HOLD_TTL_MS } from '@/lib/config/rules'
 import { verifyHoldToken } from '@/lib/domain/seats/hold'
 import { splitPayment, computeBookingTotal, rupeesToPaise } from '@/lib/money'
 import { createRazorpayOrder } from '@/lib/payments/razorpay'
@@ -47,7 +48,11 @@ export const POST = withApiGateway(
   try {
     const now = Date.now()
     const grpTimestamp = Number(grp.split('_')[1])
-    const initialExpiresAt = grpTimestamp ? grpTimestamp + 300000 : now + 300000
+    const currentHoldExpiry = (grpTimestamp || now) + HOLD_TTL_MS
+    const legacyHoldExpiry = (grpTimestamp || now) + 300000
+    const initialExpiresAt = Number(holdToken.split('.')[0]) === legacyHoldExpiry
+      ? legacyHoldExpiry
+      : currentHoldExpiry
 
     // 1. Check if an order already exists for this grp
     const existingOrder = await OrdersRepository.getOrder(grp)
@@ -74,6 +79,10 @@ export const POST = withApiGateway(
           ErrorCodes.ORDER_ALREADY_CONFIRMED,
           'Order is already confirmed'
         )
+      }
+
+      if (existingOrder.holdExpiresAt <= now) {
+        throw new AppError(ErrorCodes.INVALID_SIGNATURE, 'Seat hold session expired. Please reselect your seats.')
       }
 
       // If order already has an order ID (live or test mode), return it idempotently
@@ -126,7 +135,7 @@ export const POST = withApiGateway(
     }
 
     // 2. Validate hold token against requested seats
-    const isTokenValid = verifyHoldToken(holdToken, grp, auth.uid, seatIds, initialExpiresAt)
+    const isTokenValid = initialExpiresAt > now && verifyHoldToken(holdToken, grp, auth.uid, seatIds, initialExpiresAt)
     if (!isTokenValid) {
       // Authoritatively verify whether seats are legitimately held in bus_seats
       let isHeldInDb = false
@@ -155,8 +164,9 @@ export const POST = withApiGateway(
               const entry = busDoc.seats?.[sId]
               return (
                 entry &&
-                (entry.state === 'HELD' || entry.state === 'CONFIRMED') &&
-                (entry.heldBy === auth.uid || entry.grp === grp || !entry.heldBy)
+                entry.state === 'HELD' &&
+                (entry.holdExpiresAt ?? 0) > now &&
+                entry.heldBy === auth.uid && entry.grp === grp
               )
             })
             if (matched) {
@@ -175,8 +185,8 @@ export const POST = withApiGateway(
       }
     }
 
-    // 3. One-time 5-minute hold extension (300,000 ms)
-    const extendedExpiresAt = now + 300000
+    // Keep checkout within the authoritative seat hold window.
+    const orderExpiresAt = initialExpiresAt
 
     // 4. Authoritative calculation of fare
     const finalRouteId = routeId || 'AHM_PUN'
@@ -230,7 +240,7 @@ export const POST = withApiGateway(
             auth.uid,
             grp,
             walletDebitPaise,
-            extendedExpiresAt,
+            orderExpiresAt,
             wDoc
           )
         }
@@ -283,8 +293,8 @@ export const POST = withApiGateway(
       razorpayPaise,
       status: 'CREATED',
       razorpayOrderId,
-      holdExpiresAt: extendedExpiresAt,
-      holdExtended: true,
+      holdExpiresAt: orderExpiresAt,
+      holdExtended: false,
       createdAt: nowIso,
       updatedAt: nowIso,
       schemaVersion: 1,
@@ -301,7 +311,7 @@ export const POST = withApiGateway(
       walletDebitPaise,
       razorpayPaise,
       totalPaise,
-      expiresAt: extendedExpiresAt,
+      expiresAt: orderExpiresAt,
     })
   } catch (err: unknown) {
     return AppError.fromUnknown(err).toResponse()

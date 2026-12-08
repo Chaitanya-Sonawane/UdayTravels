@@ -12,13 +12,12 @@ describe('Cancellation & Refund Transactional Flow', () => {
   const uid = 'traveler_cancel_test'
   const tripId = 'AHM_PUN_0600'
   // Far future travel date to ensure cancellation window is open
-  const travelDate = '2026-12-15'
+  const travelDate = '2099-12-15'
   const seatIds = ['F1']
 
-  it('cancels confirmed ticket, releases seat, and creates refund/wallet credit', async () => {
-    // 1. Setup confirmed ticket in DB
+  function makeTicket(): TicketDoc {
     const nowIso = new Date().toISOString()
-    const ticketDoc: TicketDoc = {
+    return {
       ticketNo,
       grp: 'grp_cancel_001',
       uid,
@@ -55,6 +54,10 @@ describe('Cancellation & Refund Transactional Flow', () => {
       updatedAt: nowIso,
       schemaVersion: 1,
     }
+  }
+
+  it('cancels confirmed ticket, releases seat, and creates refund/wallet credit', async () => {
+    const ticketDoc = makeTicket()
 
     // Persist ticket and seat in test store
     await TicketsRepository.getTicket(ticketNo) // ensure initialized
@@ -90,9 +93,9 @@ describe('Cancellation & Refund Transactional Flow', () => {
     })
 
     expect(cancelResult.ticket.status).toBe('CANCELLED')
-    expect(cancelResult.refund.feePaise).toBe(0) // WALLET bookings carry 0 fee under full wallet store credit policy
-    expect(cancelResult.refund.netRefundPaise).toBe(20000) // ₹200 full wallet refund
-    expect(cancelResult.refund.walletRefundPaise).toBe(20000)
+    expect(cancelResult.refund.feePaise).toBe(5000)
+    expect(cancelResult.refund.netRefundPaise).toBe(15000)
+    expect(cancelResult.refund.walletRefundPaise).toBe(15000)
 
     // 3. Verify seat is released back to AVAILABLE
     const busSeats = await SeatsRepository.getBusSeats(tripId, travelDate)
@@ -100,7 +103,7 @@ describe('Cancellation & Refund Transactional Flow', () => {
 
     // 4. Verify wallet received store credit
     const wallet = await WalletsRepository.getWallet(uid)
-    expect(wallet.balancePaise).toBe(20000)
+    expect(wallet.balancePaise).toBe(15000)
 
     // 5. Verify double cancellation is rejected
     await expect(
@@ -114,7 +117,7 @@ describe('Cancellation & Refund Transactional Flow', () => {
   it('retains 25% cancellation charge (not refunded) and credits 75% to wallet for online Razorpay bookings', async () => {
     const rzpTicketNo = 'UT999888'
     const rzpUid = 'traveler_rzp_25_75_test'
-    const rzpTravelDate = '2026-12-20'
+    const rzpTravelDate = '2099-12-20'
     const nowIso = new Date().toISOString()
 
     const rzpTicketDoc: TicketDoc = {
@@ -192,4 +195,62 @@ describe('Cancellation & Refund Transactional Flow', () => {
     const wallet = await WalletsRepository.getWallet(rzpUid)
     expect(wallet.balancePaise).toBe(30000)
   })
+  it('credits ₹150 exactly once in each of four mixed-payment rebookings', async () => {
+    const db = (await import('../lib/firebase/admin')).getAdminDb()
+    const original = makeTicket()
+    const mixedUid = 'traveler_mixed_refund'
+    await db.runTransaction(async (tx) => {
+      const wallet = await WalletsRepository.getWalletDocInTx(tx, mixedUid)
+      WalletsRepository.creditInTx(tx, mixedUid, 15000, 'REFUND', 'opening_balance', 'Opening balance', wallet)
+    })
+
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      const nextTicketNo = `UT77700${attempt}`
+      const grp = `grp_mixed_${attempt}`
+      await db.runTransaction(async (tx) => {
+        const wallet = await WalletsRepository.getWalletDocInTx(tx, mixedUid)
+        WalletsRepository.debitInTx(tx, mixedUid, 15000, 'SPEND', grp, 'Ticket purchase', wallet)
+      })
+      await db.collection('tickets').doc(nextTicketNo).set({
+        ...original,
+        ticketNo: nextTicketNo,
+        grp,
+        uid: mixedUid,
+        status: 'CONFIRMED',
+        cancellationFeePaise: 0,
+        refundPaise: 0,
+        payment: { method: 'SPLIT', walletDebitPaise: 15000, razorpayPaise: 5000, paidAt: original.bookedAt },
+      })
+      await SeatsRepository.placeHold(tripId, travelDate, seatIds, mixedUid, grp, Date.now() + 600000)
+      await db.runTransaction(async (tx) => {
+        SeatsRepository.confirmSeatsInTx(tx, tripId, travelDate, seatIds, grp, nextTicketNo, [
+          { seat: 'F1', gender: 'female' },
+        ])
+      })
+
+      const cancellations = await Promise.allSettled([
+        cancelBooking({ ticketNo: nextTicketNo, callerUid: mixedUid }),
+        cancelBooking({ ticketNo: nextTicketNo, callerUid: mixedUid }),
+      ])
+      const successful = cancellations.filter((cancellation) => cancellation.status === 'fulfilled')
+      expect(successful).toHaveLength(1)
+      const result = successful[0]!.value
+      expect(result.refund).toMatchObject({
+        totalPaidPaise: 20000,
+        feePaise: 5000,
+        walletRefundPaise: 15000,
+        sourceRefundPaise: 0,
+      })
+      await expect(cancelBooking({ ticketNo: nextTicketNo, callerUid: mixedUid })).rejects.toThrow(AppError)
+      expect((await WalletsRepository.getWallet(mixedUid)).balancePaise).toBe(15000)
+    }
+
+    const ledger = await WalletsRepository.getLedger(mixedUid)
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      expect(ledger.filter((entry) => entry.referenceId === `UT77700${attempt}`)).toMatchObject([
+        { type: 'REFUND', amountPaise: 15000, balanceAfterPaise: 15000 },
+      ])
+    }
+  })
+
 })

@@ -247,3 +247,17 @@ export function getTemplateForBus(busNumberOrId?: string | null): BusLayoutTempl
   }
   return BUS_55_TEMPLATE
 }
+
+export function resolveBusTemplate(trip?: {
+  templateId?: string | null
+  busNumber?: string | null
+  totalSeats?: number
+} | null): BusLayoutTemplate {
+  if (trip?.templateId && Object.hasOwn(BUS_TEMPLATES, trip.templateId)) {
+    return getBusTemplate(trip.templateId)
+  }
+  if (trip?.totalSeats === 33) return BUS_33_TEMPLATE
+  if (trip?.totalSeats === 44) return BUS_44_TEMPLATE
+  if (trip?.totalSeats === 55) return BUS_55_TEMPLATE
+  return getTemplateForBus(trip?.busNumber)
+}

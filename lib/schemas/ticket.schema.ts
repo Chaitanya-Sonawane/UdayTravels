@@ -72,6 +72,7 @@ export const TicketDocSchema = z.object({
   cancelledAt: z.string().optional(),
   cancelledPassengers: z.array(TicketPassengerSchema).optional(),
   cancellationFeePaise: z.number().int().nonnegative().optional(),
+  cancellationRefundDestination: z.literal('WALLET').optional(),
   refundPaise: z.number().int().nonnegative().optional(),
   cancellationSource: z
     .enum(['WEBAPP_USER_SELF_SERVICE', 'MANUAL_ADMIN_OVERRIDE'])

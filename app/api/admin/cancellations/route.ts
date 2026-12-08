@@ -231,7 +231,9 @@ export const GET = withApiGateway(
       let counterCashPaise = 0
 
       if (!refundDoc) {
-        if (isCounterCash && t.payment?.walletDebitPaise === 0) {
+        if (t.cancellationRefundDestination === 'WALLET') {
+          walletRefundPaise = refundPaise
+        } else if (isCounterCash && t.payment?.walletDebitPaise === 0) {
           counterCashPaise = refundPaise
         } else if (t.payment?.razorpayPaise > 0 && t.payment?.walletDebitPaise === 0) {
           walletRefundPaise = refundPaise

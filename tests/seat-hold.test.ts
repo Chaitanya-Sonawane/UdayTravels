@@ -62,6 +62,7 @@ describe('Seat Hold & State Machine', () => {
 
       expect(result.grp).toBeDefined()
       expect(result.holdToken).toBeDefined()
+      expect(result.holdExpiresAt - Number(result.grp.split('_')[1])).toBe(10 * 60 * 1000)
       expect(result.seatIds).toEqual(['B1', 'B2'])
       expect(result.perSeatPaise).toBe(20000)
       expect(result.totalPaise).toBe(40000)
@@ -94,6 +95,33 @@ describe('Seat Hold & State Machine', () => {
           seatIds: ['C1'],
         })
       ).rejects.toThrow(AppError)
+    })
+
+    it('only grants a contested seat to one concurrent booking', async () => {
+      const attempts = await Promise.allSettled(
+        ['user_concurrent_1', 'user_concurrent_2'].map((uid) =>
+          placeSeatHold({ uid, routeId: 'AHM_PUN', date, tripId, seatIds: ['I1'] })
+        )
+      )
+      expect(attempts.filter((attempt) => attempt.status === 'fulfilled')).toHaveLength(1)
+    })
+
+    it.each([
+      [55, 'A5', '25'],
+      [44, 'A4', 'A5'],
+      [33, '25', 'A1'],
+    ])('holds only seats on the configured %i-seat coach', async (totalSeats, valid, invalid) => {
+      const db = (await import('../lib/firebase/admin')).getAdminDb()
+      const configuredTripId = `configured_${totalSeats}`
+      await db.collection('availability').doc(`AHM_PUN_${date}`).set({
+        trips: {
+          [configuredTripId]: { totalSeats, departureTime: '06:00' },
+        },
+      }, { merge: true })
+
+      const params = { uid: 'user_configured', routeId: 'AHM_PUN' as const, date, tripId: configuredTripId }
+      await expect(placeSeatHold({ ...params, seatIds: [valid] })).resolves.toMatchObject({ seatIds: [valid] })
+      await expect(placeSeatHold({ ...params, seatIds: [invalid] })).rejects.toThrow(AppError)
     })
 
     it('allows a new hold when prior hold has expired (lazy-expiry)', async () => {

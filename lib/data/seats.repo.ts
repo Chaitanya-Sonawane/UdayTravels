@@ -1,3 +1,4 @@
+import type { BusLayoutTemplate } from '../domain/seats/bus-templates'
 import { getAdminDb } from '../firebase/admin'
 import { AppError, ErrorCodes } from '../errors/app-error'
 import { firestoreMeter } from '../firebase/meter'
@@ -8,7 +9,7 @@ import {
   SeatState,
   normalizeSeats,
 } from '../domain/seats/rules'
-import { HOLD_TTL_MS, FAMILY_MAX } from '../config/seat-rules'
+import { FAMILY_MAX } from '../config/seat-rules'
 
 export type SeatLifecycleState = 'AVAILABLE' | 'HELD' | 'CONFIRMED' | 'BLOCKED'
 
@@ -81,6 +82,7 @@ export function buildPublicDoc(
 }
 
 export interface PlaceHoldOptions {
+  template?: BusLayoutTemplate
   passengers?: Array<{ seatId: string; gender: Gender; age: number }>
   family?: boolean
   acceptAdjacent?: boolean
@@ -249,6 +251,7 @@ export class SeatsRepository {
           family: !!options?.family,
           acceptAdjacent: !!options?.acceptAdjacent,
           pax: evalPassengers,
+          template: options?.template,
         },
         now,
         departureAt
@@ -346,7 +349,7 @@ export class SeatsRepository {
 
       for (const sId of seatIds) {
         const entry = updatedSeats[sId]
-        if (entry && entry.state === 'HELD' && (entry.heldBy === uid || entry.grp === grp)) {
+        if (entry && entry.state === 'HELD' && entry.heldBy === uid && entry.grp === grp) {
           updatedSeats[sId] = {
             state: 'AVAILABLE',
             updatedAt: isoNow,

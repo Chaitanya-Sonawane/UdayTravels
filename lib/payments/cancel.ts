@@ -4,15 +4,13 @@ import { TicketsRepository } from '../data/tickets.repo'
 import { SeatsRepository, BusSeatsDoc } from '../data/seats.repo'
 import { AvailabilityRepository } from '../data/availability.repo'
 import { WalletsRepository } from '../data/wallets.repo'
-import { RefundsRepository } from '../data/refunds.repo'
 import { BookingsRepository } from '../data/bookings.repo'
 import { TripsRepository } from '../data/trips.repo'
 import { cancelSeatsInRtdb } from '../firebase/rtdb'
-import { isCancellationAllowed, computeRefund, RefundBreakdown } from '../money/refund'
+import { isCancellationAllowed, RefundBreakdown } from '../money/refund'
 import { compute2575Refund } from '../time/cancellation-format'
 import { RefundDoc, TicketDoc } from '../schemas/ticket.schema'
 import { notifySeatChartUpdate } from '../server/realtime-bus'
-import { issueRefund } from './refund'
 
 export interface CancelBookingParams {
   ticketNo: string
@@ -21,7 +19,6 @@ export interface CancelBookingParams {
   reason?: string
   selectedSeats?: string[]
   idempotencyKey?: string
-  walletOnly?: boolean
 }
 
 export interface CancelBookingResult {
@@ -90,75 +87,31 @@ export async function cancelBooking(
     )
   }
 
-  // Determine which seats are being cancelled (partial vs full)
-  const allPassengerSeats = ticket.passengers.map((p) => p.seat)
-  const isPartial =
-    Array.isArray(params.selectedSeats) &&
-    params.selectedSeats.length > 0 &&
-    params.selectedSeats.length < allPassengerSeats.length
-
-  const seatsToCancel = isPartial
-    ? params.selectedSeats!.filter((s) => allPassengerSeats.includes(s))
+  const allPassengerSeats = ticket.passengers.map((passenger) => passenger.seat)
+  const seatsToCancel = params.selectedSeats?.length
+    ? [...new Set(params.selectedSeats)]
     : allPassengerSeats
 
-  if (seatsToCancel.length === 0) {
-    throw new AppError(ErrorCodes.INVALID_INPUT, 'No valid seats selected for cancellation')
+  if (!seatsToCancel.length || seatsToCancel.some((seat) => !allPassengerSeats.includes(seat))) {
+    throw new AppError(ErrorCodes.INVALID_INPUT, 'Some selected seats are no longer on this ticket')
   }
 
+  const isPartial = seatsToCancel.length < allPassengerSeats.length
   const fraction = seatsToCancel.length / allPassengerSeats.length
   const proratedTotalPaidPaise = Math.round(ticket.fare.totalPaise * fraction)
-
-  // Compute refund (Support Wallet-Only refund policy)
-  const isWalletOnly =
-    process.env.CANCELLATION_REFUND_POLICY === 'WALLET_ONLY' ||
-    params.walletOnly === true ||
-    ticket.payment?.method === 'WALLET'
-
-  const isCounterBooking =
-    ticket.uid === 'admin_manual_booking' ||
-    ticket.payment?.method?.toLowerCase().includes('counter') ||
-    ticket.payment?.method?.toLowerCase().includes('cash')
-
-  let refundBreakdown: RefundBreakdown
-  if (isWalletOnly) {
-    refundBreakdown = {
-      totalPaidPaise: proratedTotalPaidPaise,
-      feePaise: 0,
-      netRefundPaise: proratedTotalPaidPaise,
-      sourceRefundPaise: 0,
-      walletRefundPaise: proratedTotalPaidPaise,
-      seatCount: seatsToCancel.length,
-    }
-  } else if (isCounterBooking) {
-    refundBreakdown = {
-      totalPaidPaise: proratedTotalPaidPaise,
-      feePaise: 0,
-      netRefundPaise: proratedTotalPaidPaise,
-      sourceRefundPaise: proratedTotalPaidPaise,
-      walletRefundPaise: 0,
-      seatCount: seatsToCancel.length,
-    }
-  } else if (ticket.payment.walletDebitPaise === 0 && ticket.payment.razorpayPaise > 0) {
-    const split = compute2575Refund(proratedTotalPaidPaise)
-    refundBreakdown = {
-      totalPaidPaise: proratedTotalPaidPaise,
-      feePaise: split.cancellationFeePaise,
-      netRefundPaise: split.walletCreditPaise,
-      sourceRefundPaise: 0,
-      walletRefundPaise: split.walletCreditPaise,
-      seatCount: seatsToCancel.length,
-    }
-  } else {
-    refundBreakdown = computeRefund({
-      totalPaidPaise: proratedTotalPaidPaise,
-      seatCount: seatsToCancel.length,
-      sourcePaidPaise: Math.round(ticket.payment.razorpayPaise * fraction),
-      walletPaidPaise: Math.round(ticket.payment.walletDebitPaise * fraction),
-    })
+  const split = compute2575Refund(proratedTotalPaidPaise)
+  // Walk-in counter tickets use a shared staff UID and have no customer wallet.
+  const isWalkInTicket = ticket.uid === 'admin_manual_booking'
+  const walletCreditPaise = isWalkInTicket ? 0 : split.walletCreditPaise
+  const refundBreakdown: RefundBreakdown = {
+    totalPaidPaise: proratedTotalPaidPaise,
+    feePaise: isWalkInTicket ? 0 : split.cancellationFeePaise,
+    netRefundPaise: isWalkInTicket ? proratedTotalPaidPaise : walletCreditPaise,
+    sourceRefundPaise: isWalkInTicket ? proratedTotalPaidPaise : 0,
+    walletRefundPaise: walletCreditPaise,
+    seatCount: seatsToCancel.length,
   }
-
   const nowIso = new Date().toISOString()
-  let createdRefundDoc: RefundDoc | undefined
 
   // If ticket was created under an anonymous/guest UID without a users doc, credit the matching registered profile wallet if one exists
   let walletCreditUid = ticket.uid
@@ -186,7 +139,13 @@ export async function cancelBooking(
   await db.runTransaction(async (t) => {
     // Phase 1: Execute ALL transaction reads before ANY writes (required by Cloud Firestore)
     const txTicket = await TicketsRepository.getTicketInTx(t, ticketNo)
-    if (!txTicket || txTicket.status !== 'CONFIRMED') {
+    if (
+      !txTicket ||
+      txTicket.status !== 'CONFIRMED' ||
+      txTicket.fare.totalPaise !== ticket.fare.totalPaise ||
+      txTicket.passengers.length !== allPassengerSeats.length ||
+      seatsToCancel.some((seat) => !txTicket.passengers.some((passenger) => passenger.seat === seat))
+    ) {
       throw new AppError(ErrorCodes.CONFLICT, 'Ticket status changed concurrently')
     }
 
@@ -234,26 +193,6 @@ export async function cancelBooking(
       )
     }
 
-    // 4. Create Refund record for Razorpay payment refund if applicable
-    if (refundBreakdown.sourceRefundPaise > 0) {
-      createdRefundDoc = {
-        ticketNo,
-        uid: txTicket.uid,
-        grp: txTicket.grp,
-        totalPaidPaise: refundBreakdown.totalPaidPaise,
-        feePaise: refundBreakdown.feePaise,
-        netRefundPaise: refundBreakdown.netRefundPaise,
-        sourceRefundPaise: refundBreakdown.sourceRefundPaise,
-        walletRefundPaise: refundBreakdown.walletRefundPaise,
-        status: 'PENDING',
-        createdAt: nowIso,
-        updatedAt: nowIso,
-        schemaVersion: 1,
-      }
-      RefundsRepository.createRefundInTx(t, createdRefundDoc)
-    }
-
-    // 5. Update Ticket status (CANCELLED if all seats cancelled, remaining CONFIRMED if partial)
     const defaultCancelReason =
       callerUid === 'driver'
         ? 'Cancelled by Driver (Passenger not coming)'
@@ -264,8 +203,9 @@ export async function cancelBooking(
     if (!isPartial) {
       TicketsRepository.updateTicketInTx(t, ticketNo, {
         status: 'CANCELLED',
-        cancellationFeePaise: refundBreakdown.feePaise,
-        refundPaise: refundBreakdown.netRefundPaise,
+        cancellationFeePaise: (txTicket.cancellationFeePaise || 0) + refundBreakdown.feePaise,
+        refundPaise: (txTicket.refundPaise || 0) + refundBreakdown.netRefundPaise,
+        ...(!isWalkInTicket && { cancellationRefundDestination: 'WALLET' as const }),
         cancellationSource: isOperatorOverride ? 'MANUAL_ADMIN_OVERRIDE' : 'WEBAPP_USER_SELF_SERVICE',
         cancellationReason: reason || defaultCancelReason,
         cancelledAt: nowIso,
@@ -284,6 +224,7 @@ export async function cancelBooking(
         },
         cancellationFeePaise: (txTicket.cancellationFeePaise || 0) + refundBreakdown.feePaise,
         refundPaise: (txTicket.refundPaise || 0) + refundBreakdown.netRefundPaise,
+        ...(!isWalkInTicket && { cancellationRefundDestination: 'WALLET' as const }),
         cancellationSource: isOperatorOverride ? 'MANUAL_ADMIN_OVERRIDE' : 'WEBAPP_USER_SELF_SERVICE',
         cancellationReason: reason || defaultCancelReason,
         cancelledPassengers: [...((txTicket as any).cancelledPassengers || []), ...cancelledPassengers],
@@ -315,16 +256,6 @@ export async function cancelBooking(
     // Non-blocking secondary mirror update
   }
 
-  // Post-transaction external calls:
-  // If external source refund is pending and payment ID exists, trigger external Razorpay refund
-  if (createdRefundDoc && ticket.payment.razorpayPaymentId) {
-    try {
-      await issueRefund(ticketNo)
-    } catch {
-      // Refund already recorded as PENDING for retry
-    }
-  }
-
   // Notify real-time seat chart stream
   notifySeatChartUpdate({
     tripId: ticket.tripId,
@@ -336,6 +267,5 @@ export async function cancelBooking(
   return {
     ticket: updatedTicket,
     refund: refundBreakdown,
-    refundDoc: createdRefundDoc,
   }
 }

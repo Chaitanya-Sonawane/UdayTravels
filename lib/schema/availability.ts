@@ -55,6 +55,8 @@ export interface TripScheduleData {
   tripId: string
   busName: string
   busType?: string
+  busNumber?: string
+  templateId?: string
   departureTime: string // HH:mm
   arrivalTime: string // HH:mm
   durationMin?: number

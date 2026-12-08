@@ -1,3 +1,4 @@
+import type { BusLayoutTemplate } from './bus-templates'
 import {
   T_ADJACENT_MS,
   FULLNESS_ADJACENT,
@@ -334,7 +335,7 @@ export function lowestAvailableLevel(
  */
 export function evaluate(
   seats: Record<string, SeatState>,
-  req: { family?: boolean; acceptAdjacent?: boolean; pax: Pax[] },
+  req: { family?: boolean; acceptAdjacent?: boolean; pax: Pax[]; template?: BusLayoutTemplate },
   now: number,
   _departureAt?: number
 ): { ok: true; levels: Record<string, 0 | 1 | 2 | 'OPEN'> } | { ok: false; code: ErrorCode; seatId?: string } {
@@ -347,7 +348,7 @@ export function evaluate(
   // Unique seat selection check and valid seat ID check
   const seatIdSet = new Set<string>()
   for (const p of req.pax) {
-    if (!ALL_SEAT_IDS.includes(p.seatId)) {
+    if (!(req.template?.allSeatIds ?? ALL_SEAT_IDS).includes(p.seatId)) {
       return { ok: false, code: 'SEAT_UNAVAILABLE', seatId: p.seatId }
     }
     if (seatIdSet.has(p.seatId)) {
@@ -366,7 +367,7 @@ export function evaluate(
   // Enforce Gender Rule: Male and Female must NEVER be neighbours
   for (const p of req.pax) {
     const pGender: Gender = p.gender === 'F' ? 'F' : 'M'
-    const adjSeats = neighbours(p.seatId)
+    const adjSeats = req.template?.adjacentSeatsOf(p.seatId) ?? neighbours(p.seatId)
 
     for (const adj of adjSeats) {
       // 1. Check existing confirmed or held seat on the bus
@@ -400,7 +401,7 @@ export function evaluate(
 
     // 3-Seat Bench Rule: On the 3-seat side (3, 4, 5), if one seat is for male/female,
     // the other 2 seats must be of the same gender.
-    if (isThreeSeatSide(p.seatId)) {
+    if ((!req.template || req.template.id === 'BUS_55') && isThreeSeatSide(p.seatId)) {
       const benchSeats = threeSeatBenchOf(p.seatId)
       for (const bSeat of benchSeats) {
         if (bSeat !== p.seatId) {

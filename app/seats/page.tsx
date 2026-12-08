@@ -46,7 +46,7 @@ import {
 } from '@/lib/domain/seats/rules'
 import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { SeatPublicDoc } from '@/lib/data/seats.repo'
-import { HOLD_TTL_MS } from '@/lib/config/seat-rules'
+import { suggestAdminOfficeSeats } from '@/lib/domain/seats/admin-preferences'
 import { BUS_TEMPLATES, BusTemplateId, getTemplateForBus } from '@/lib/domain/seats/bus-templates'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage } from '@/lib/i18n/user-language'
@@ -119,148 +119,6 @@ function formatHumanSeatDate(dateStr: string) {
   return dateStr
 }
 
-function BusSeatGraphic({
-  seatId,
-  isSelected,
-  isOccupied,
-  bookedGender,
-  isLadiesOnly,
-  isGenderBlocked,
-}: {
-  seatId?: string
-  isSelected?: boolean
-  isOccupied?: boolean
-  bookedGender?: 'F' | 'M' | null
-  isLadiesOnly?: boolean
-  isGenderBlocked?: boolean
-}) {
-  const isLadiesOrFemale =
-    !isSelected && ((isLadiesOnly && !isOccupied) || (isOccupied && bookedGender === 'F'))
-
-  let bodyFill = '#FFFFFF'
-  let bodyStroke = '#5A6474'
-  let bolsterFill: string | null = null
-  let bolsterStroke = '#5A6474'
-  let armFill = '#FFFFFF'
-  let armStroke = '#5A6474'
-  let textFill = '#1E293B'
-  let svgClass = 'hover:scale-105 transition-transform duration-100'
-
-  if (isSelected) {
-    bodyFill = '#F8B018'
-    bodyStroke = '#0B0F19'
-    bolsterStroke = '#B45309'
-    armFill = '#F8B018'
-    armStroke = '#0B0F19'
-    textFill = '#0B0F19'
-    svgClass = 'transition-transform duration-150'
-  } else if (isLadiesOrFemale) {
-    const isBookedFemale = Boolean(isOccupied && bookedGender === 'F')
-    bodyFill = isBookedFemale ? '#FCE7F3' : '#FFFFFF'
-    bodyStroke = '#5A6474'
-    bolsterFill = '#E879F9'
-    bolsterStroke = '#A855F7'
-    armFill = '#E879F9'
-    armStroke = '#A855F7'
-    textFill = '#A855F7'
-    svgClass = ''
-  } else if (isOccupied) {
-    bodyFill = '#D8DAE0'
-    bodyStroke = '#5A6474'
-    bolsterStroke = '#5A6474'
-    armFill = '#D8DAE0'
-    armStroke = '#5A6474'
-    textFill = '#5A6474'
-    svgClass = ''
-  } else if (isGenderBlocked) {
-    bodyFill = '#F1F5F9'
-    bodyStroke = '#94A3B8'
-    bolsterStroke = '#94A3B8'
-    armFill = '#F1F5F9'
-    armStroke = '#94A3B8'
-    textFill = '#94A3B8'
-    svgClass = 'opacity-40'
-  }
-
-  return (
-    <svg width="38" height="38" viewBox="0 0 42 42" fill="none" className={svgClass}>
-      <g className="flow-seat-chassis">
-        {bolsterFill ? (
-          <>
-            <path
-              d="M10 5C10 3.89543 10.8954 3 12 3H30C31.1046 3 32 3.89543 32 5V30H10V5Z"
-              fill={bodyFill}
-              stroke={bodyStroke}
-              strokeWidth="1.6"
-            />
-            <rect
-              x="10"
-              y="30"
-              width="22"
-              height="9"
-              fill={bolsterFill}
-              stroke={bolsterStroke}
-              strokeWidth="1.6"
-            />
-          </>
-        ) : (
-          <>
-            <path
-              d="M10 5C10 3.89543 10.8954 3 12 3H30C31.1046 3 32 3.89543 32 5V37C32 38.1046 31.1046 39 30 39H12C10.8954 39 10 38.1046 10 37V5Z"
-              fill={bodyFill}
-              stroke={bodyStroke}
-              strokeWidth={isSelected ? '1.8' : '1.6'}
-            />
-            <line
-              x1="10"
-              y1="30"
-              x2="32"
-              y2="30"
-              stroke={bolsterStroke}
-              strokeWidth={isSelected ? '1.8' : '1.6'}
-            />
-          </>
-        )}
-        <rect
-          x="5"
-          y="14"
-          width="6"
-          height="24"
-          rx="2"
-          fill={armFill}
-          stroke={armStroke}
-          strokeWidth={isSelected ? '1.8' : '1.6'}
-        />
-        <rect
-          x="31"
-          y="14"
-          width="6"
-          height="24"
-          rx="2"
-          fill={armFill}
-          stroke={armStroke}
-          strokeWidth={isSelected ? '1.8' : '1.6'}
-        />
-      </g>
-      {seatId && (
-        <text
-          x="21"
-          y="17"
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize="10"
-          fontFamily="ui-monospace, monospace"
-          fontWeight="900"
-          fill={textFill}
-          className="flow-seat-label"
-        >
-          {seatId}
-        </text>
-      )}
-    </svg>
-  )
-}
-
 export default function SeatsPage() {
   const router = useRouter()
   const { isMr } = useUserLanguage()
@@ -271,7 +129,7 @@ export default function SeatsPage() {
     setAcceptAdjacent,
     assignSeat,
     clearSeat,
-    startHold,
+    clearHold,
     setHold,
     setJourney,
   } = rawStore
@@ -340,11 +198,9 @@ export default function SeatsPage() {
 
   // Hold Timer state
   const [holdTimerSeconds, setHoldTimerSeconds] = useState<number | null>(null)
-  const [myHeldSeatIds, setMyHeldSeatIds] = useState<string[]>(() => {
-    const raw = rawStore.selected || []
-    const paxSeats = (rawStore.passengers || []).map((p) => p.seatId).filter(Boolean) as string[]
-    return Array.from(new Set([...raw, ...paxSeats]))
-  })
+  const [serverHeldSeatIds, setMyHeldSeatIds] = useState<string[]>([])
+  const activeHoldSeats = rawStore.holdToken ? rawStore.heldSeatIds ?? rawStore.selected : []
+  const myHeldSeatIds = [...activeHoldSeats, ...serverHeldSeatIds]
   const [sheet, setSheet] = useState(false)
   const [currentUser, setCurrentUser] = useState<any>(null)
   const [userName, setUserName] = useState('')
@@ -393,11 +249,11 @@ export default function SeatsPage() {
     tripId: 'AHM_PUN_0600',
   })
 
-  const [selectedTemplateOverride, setSelectedTemplateOverride] = useState<BusTemplateId | null>(null)
+  const [tripTemplateId, setTripTemplateId] = useState<BusTemplateId | null>(null)
 
   const busTemplate = useMemo(() => {
-    if (selectedTemplateOverride && selectedTemplateOverride in BUS_TEMPLATES) {
-      return BUS_TEMPLATES[selectedTemplateOverride]
+    if (tripTemplateId && tripTemplateId in BUS_TEMPLATES) {
+      return BUS_TEMPLATES[tripTemplateId]
     }
     let paramTemplate: string | null = null
     if (typeof window !== 'undefined') {
@@ -410,7 +266,7 @@ export default function SeatsPage() {
     return getTemplateForBus(
       journey.busName || journey.busId || journey.tripId || searchParamsRef.current.tripId
     )
-  }, [selectedTemplateOverride, journey.busName, journey.busId, journey.tripId])
+  }, [tripTemplateId, journey.busName, journey.busId, journey.tripId])
 
   // 1. Initial metadata fetch & Firestore Realtime Subscription (onSnapshot on seat_public)
   const routeProp = journey.routeId || 'AHM_PUN'
@@ -438,7 +294,7 @@ export default function SeatsPage() {
     const fetchFreshSeatsSnapshot = async () => {
       if (!active) return
       try {
-        const headers = await getApiAuthHeaders()
+        const headers = await getApiAuthHeaders().catch(() => undefined)
         const currentGrp = rawStore.grp ? `&grp=${encodeURIComponent(rawStore.grp)}` : ''
         const res = await fetch(
           `/api/seats?route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}&tripId=${encodeURIComponent(tripId)}${currentGrp}`,
@@ -470,7 +326,7 @@ export default function SeatsPage() {
     // Fetch trip metadata from /api/seats
     async function loadTripMeta() {
       try {
-        const headers = await getApiAuthHeaders()
+        const headers = await getApiAuthHeaders().catch(() => undefined)
         const currentGrp = rawStore.grp ? `&grp=${encodeURIComponent(rawStore.grp)}` : ''
         const res = await fetch(
           `/api/seats?route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}&tripId=${encodeURIComponent(tripId)}${currentGrp}`,
@@ -482,6 +338,11 @@ export default function SeatsPage() {
         if (!res.ok) return
         const data = await res.json()
         if (active && data) {
+          setTripTemplateId(
+            data.templateId && Object.hasOwn(BUS_TEMPLATES, data.templateId)
+              ? data.templateId as BusTemplateId
+              : getTemplateForBus(data.busNumber).id
+          )
           setJourney({
             routeId: route,
             date,
@@ -668,8 +529,23 @@ export default function SeatsPage() {
         prefs: p.prefs,
       })),
     }
-    return suggestSeats(normalizedSeatsMap, group, Date.now(), departureTimestamp)
-  }, [normalizedSeatsMap, family, passengers, departureTimestamp, dismissedSuggestion])
+    if (busTemplate.id === 'BUS_55') {
+      return suggestSeats(normalizedSeatsMap, group, Date.now(), departureTimestamp)
+        .filter(({ seatIds }) => seatIds.every((seat) => busTemplate.allSeatIds.includes(seat)))
+    }
+
+    return suggestAdminOfficeSeats({
+      templateId: busTemplate.id,
+      seatStates: normalizedSeatsMap,
+      count: group.pax.length,
+      genders: group.pax.map((passenger) => passenger.gender),
+      isFamily: family,
+    }).slice(0, 3).map((suggestion): Suggestion => ({
+      seatIds: suggestion.seatIds,
+      score: suggestion.score,
+      reason: family ? 'FAMILY_BLOCK' : 'FRESH_ZONE',
+    }))
+  }, [normalizedSeatsMap, family, passengers, departureTimestamp, dismissedSuggestion, busTemplate])
 
   const topSuggestion: Suggestion | undefined = suggestions[0]
 
@@ -689,33 +565,26 @@ export default function SeatsPage() {
     }
   }, [topSuggestion, normalizedSeatsMap])
 
-  // 3. Hold countdown timer (5 minutes for seat selection)
   useEffect(() => {
-    // If no hold active or hold expired, start a fresh 5-minute countdown for seat selection
-    if (!storeHoldExpiresAt || storeHoldExpiresAt <= Date.now()) {
-      startHold()
-    }
-  }, [storeHoldExpiresAt, startHold])
-
-  useEffect(() => {
-    const calcRemaining = () => {
-      if (!storeHoldExpiresAt) return 300
-      return Math.max(0, Math.floor((storeHoldExpiresAt - Date.now()) / 1000))
+    if (!rawStore.holdToken || !storeHoldExpiresAt) {
+      setHoldTimerSeconds(null)
+      return
     }
 
-    setHoldTimerSeconds(calcRemaining())
-
-    const interval = setInterval(() => {
-      const remaining = calcRemaining()
-      setHoldTimerSeconds(remaining)
-      if (remaining <= 0) {
-        clearInterval(interval)
+    const updateCountdown = () => {
+      const remaining = Math.max(0, Math.ceil((storeHoldExpiresAt - Date.now()) / 1000))
+      setHoldTimerSeconds(remaining || null)
+      if (remaining === 0) {
+        clearHold()
+        setMyHeldSeatIds([])
         setError('Seat hold expired. Please re-select your seats.')
       }
-    }, 1000)
+    }
 
+    updateCountdown()
+    const interval = setInterval(updateCountdown, 1000)
     return () => clearInterval(interval)
-  }, [storeHoldExpiresAt])
+  }, [rawStore.holdToken, storeHoldExpiresAt, clearHold])
 
   const showToast = (msg: string) => {
     setToastMessage(msg)
@@ -725,10 +594,32 @@ export default function SeatsPage() {
   }
 
   // Handle seat click
-  const chooseSeat = (seatId: string) => {
+  const chooseSeat = async (seatId: string) => {
     // If seat is already assigned to a passenger in this booking, toggle/unassign it
     const existingAssignee = passengers.find((p) => p.seatId === seatId)
     if (existingAssignee) {
+      const { grp, journey: heldJourney, selected } = useBookingStore.getState()
+      if (grp && selected.length === 1) {
+        try {
+          const headers = await getApiAuthHeaders()
+          const response = await fetch('/api/seats/release', {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              grp,
+              tripId: heldJourney.tripId,
+              date: heldJourney.date,
+              seatIds: activeHoldSeats.length ? activeHoldSeats : selected,
+            }),
+          })
+          if (!response.ok) throw new Error('Could not release your seats. Please try again.')
+          clearHold()
+          setMyHeldSeatIds([])
+        } catch {
+          setError('Could not release your seats. Please try again.')
+          return
+        }
+      }
       clearSeat(existingAssignee.id)
       setActivePassengerId(existingAssignee.id)
       setError('')
@@ -814,7 +705,7 @@ export default function SeatsPage() {
 
     // 3. Strict 3-Seat Bench Gender Rule: For seats 3, 4, 5 in any row,
     // if one seat is for female/male, all other seats in that 3-seat bench must be the same gender.
-    if (isThreeSeatSide(seatId)) {
+    if (busTemplate.id === 'BUS_55' && isThreeSeatSide(seatId)) {
       const bench = threeSeatBenchOf(seatId)
       for (const bSeat of bench) {
         if (bSeat !== seatId) {
@@ -893,7 +784,7 @@ export default function SeatsPage() {
 
     // Function to check if a candidate block of seat IDs is completely free and gender safe against strangers
     const isValidFamilyBlock = (candidateSeats: string[]) => {
-      if (candidateSeats.length !== nPax) return false
+      if (candidateSeats.length !== nPax || candidateSeats.some((seat) => !busTemplate.allSeatIds.includes(seat))) return false
       // 1. All seats must be free or held/selected by this booking
       for (const s of candidateSeats) {
         const state = customMap[s]
@@ -1150,10 +1041,7 @@ export default function SeatsPage() {
         throw new Error(data.error?.message || 'Seat just taken, please re-pick.')
       }
 
-      if (Array.isArray(data.seatIds)) {
-        setMyHeldSeatIds(data.seatIds)
-      }
-      setHold(data.grp, data.holdToken, data.holdExpiresAt)
+      setHold(data.grp, data.holdToken, data.holdExpiresAt, data.seatIds)
       setJourney({
         routeId: currentRoute,
         date: currentDate,
@@ -1161,7 +1049,6 @@ export default function SeatsPage() {
         busName: data.busName || journey.busName || 'Uday Bus',
         fare: data.perSeatPaise ? Math.round(data.perSeatPaise / 100) : journey.fare || 200,
       })
-      startHold()
       router.push(
         `/booking/summary?route=${encodeURIComponent(currentRoute)}&date=${encodeURIComponent(
           currentDate
@@ -1228,7 +1115,7 @@ export default function SeatsPage() {
     // Check neighbour genders for active passenger
     // 3-Seat Bench Rule: On columns 3, 4, 5 (the 3-seat bench), if ANY seat on that bench is occupied
     // or selected by male/female, ALL other seats on that bench share that gender restriction.
-    const adjSeats = isThreeSeatSide(seatId)
+    const adjSeats = busTemplate.id === 'BUS_55' && isThreeSeatSide(seatId)
       ? threeSeatBenchOf(seatId).filter((s) => s !== seatId)
       : busTemplate?.adjacentSeatsOf
       ? busTemplate.adjacentSeatsOf(seatId)
@@ -1311,14 +1198,7 @@ export default function SeatsPage() {
         title={titleLabel}
         aria-pressed={isSelected}
       >
-        <BusSeatGraphic
-          seatId={seatId}
-          isSelected={isSelected}
-          isOccupied={Boolean(isOccupied)}
-          bookedGender={bookedGender}
-          isLadiesOnly={Boolean(isLadiesOnly)}
-          isGenderBlocked={Boolean(isGenderBlocked)}
-        />
+        {seatId}
       </button>
     )
   }
@@ -1346,15 +1226,16 @@ export default function SeatsPage() {
           )}
         </div>
 
-        {/* Hold Timer Pill positioned cleanly in the hero banner without displacing h1 */}
-        <div className="absolute right-4 sm:right-6 top-6 sm:top-8 z-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-gray-950 bg-[#F8B018] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full shadow-[0_2px_12px_rgba(0,0,0,0.45)] border border-yellow-300 shrink-0">
-          <Clock size={14} className="text-gray-950 stroke-[2.5]" />
-          <span>
-            {isMr ? 'सीट राखून ठेवण्याची वेळ: ' : 'Hold expires in '}
-            {Math.floor((holdTimerSeconds ?? 300) / 60)}:
-            {((holdTimerSeconds ?? 300) % 60).toString().padStart(2, '0')}
-          </span>
-        </div>
+        {holdTimerSeconds !== null && (
+          <div className="absolute right-4 sm:right-6 top-6 sm:top-8 z-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-gray-950 bg-[#F8B018] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full shadow-[0_2px_12px_rgba(0,0,0,0.45)] border border-yellow-300 shrink-0">
+            <Clock size={14} className="text-gray-950 stroke-[2.5]" />
+            <span>
+              {isMr ? 'सीट राखून ठेवण्याची वेळ: ' : 'Hold expires in '}
+              {Math.floor(holdTimerSeconds / 60)}:
+              {(holdTimerSeconds % 60).toString().padStart(2, '0')}
+            </span>
+          </div>
+        )}
       </section>
 
       <section className="booking-shell">
@@ -1505,120 +1386,50 @@ export default function SeatsPage() {
             </div>
           )}
 
-          {/* Reference coach: preserve the canonical seat IDs and live seat buttons. */}
-          {busTemplate.id === 'BUS_55' ? (
-            <div className="w-full overflow-x-auto py-4" role="group" aria-label={isMr ? 'बसची सीट निवडा' : 'Choose bus seats'}>
-              <div className="relative mx-auto grid min-w-[920px] max-w-[1500px] gap-2 rounded-[48px] border-[5px] border-purple-800 bg-white px-5 py-4 shadow-lg"
-                style={{ gridTemplateColumns: '76px repeat(11, minmax(0, 1fr))', gridTemplateRows: 'repeat(3, 48px) 30px repeat(2, 48px)' }}>
-                <div aria-hidden="true" className="absolute -left-2 top-0 bottom-0 w-5 rounded-l-[40px] border-l-[9px] border-slate-800 bg-slate-200" />
-                <div aria-hidden="true" className="absolute -left-1 -top-3 h-5 w-9 -rotate-12 rounded-lg border-2 border-slate-800 bg-purple-700" />
-                <div aria-hidden="true" className="absolute -left-1 -bottom-3 h-5 w-9 rotate-12 rounded-lg border-2 border-slate-800 bg-purple-700" />
-                <div className="flex items-center justify-center text-slate-700" style={{gridColumn: 1, gridRow: '1 / 3'}} title="Driver">
-                  <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="13" stroke="currentColor" strokeWidth="3"/><circle cx="16" cy="16" r="4" fill="currentColor"/><path d="M16 3V16L5 23M16 16L27 23" stroke="currentColor" strokeWidth="3"/></svg>
-                </div>
-                <div className="flex items-center justify-center text-[10px] font-bold text-purple-950" style={{gridColumn: 1, gridRow: '3 / 5', writingMode: 'vertical-rl', transform: 'rotate(180deg)'}}>{isMr ? 'बसचा पुढचा भाग' : 'FRONT OF BUS'}</div>
-                <div className="flex items-center justify-center rounded-bl-3xl rounded-tr-3xl border border-slate-300 bg-slate-50 text-[10px] font-bold text-purple-950" style={{gridColumn: 1, gridRow: '5 / 7'}}>{isMr ? 'प्रवेशद्वार' : 'Entrance'}</div>
-                {[
-                  ...['4','3','2','1'].map((id, i) => ({id, col: 2, row: [1,2,3,6][i]})),
-                  ...busTemplate.rows.flatMap((r, i) => [...r.rightSeats.slice().reverse(), ...r.leftSeats.slice().reverse()].map((id, j) => ({id, col: i+3, row: [1,2,3,5,6][j]}))),
-                  ...busTemplate.rearBench.slice().reverse().map((id, i) => ({id, col: 12, row: i+1})),
-                ].map(({id,col,row}) => (
-                  <div key={id} className="flex items-center justify-center [&_.flow-seat]:!h-[46px] [&_.flow-seat]:!w-[54px] [&_.flow-seat-chassis]:!rotate-[-90deg] [&_.flow-seat-label]:![transform:translate(-4.5px,4px)]" style={{gridColumn:col,gridRow:row}}>
-                    {renderSeatButton(id)}
-                  </div>
-                ))}
-                {busTemplate.rows.map((r,i) => <div key={r.rowLabel} className="flex items-center justify-center text-xs font-bold text-purple-950" style={{gridColumn:i+3,gridRow:4}}><span className="flex-1 border-t border-dashed border-purple-300"/><span className="px-1">{r.rowLabel}</span><span className="flex-1 border-t border-dashed border-purple-300"/></div>)}
-              </div>
+          <div
+            className="flow-bus-shell flow-seat-map"
+            data-template={busTemplate.id}
+            role="group"
+            aria-label={isMr ? 'बसची सीट निवडा' : 'Choose bus seats'}
+          >
+            <div className="flow-bus-front-header">
+              <span>{isMr ? 'प्रवेशद्वार' : 'Entrance'}</span>
+              <strong>{isMr ? 'बसचा पुढचा भाग' : 'Front'}</strong>
+              <span>{isMr ? 'चालक' : 'Driver'}</span>
             </div>
-          ) : (
-            <>
-            {/* Coach Cabin Container (Vertical on Mobile, Horizontal on Laptop >=960px) */}
-            <div className="flow-bus-shell flow-seat-map" role="group" aria-label={isMr ? 'बसची सीट निवडा' : 'Choose bus seats'}>
-              {/* Front of Bus Header */}
-              <div className="flow-bus-front-header">
-                <span className="text-xs sm:text-sm font-bold text-slate-600">
-                  {isMr ? 'प्रवेशद्वार' : 'Entrance'}
-                </span>
-                <span className="flow-bus-front-label">
-                  {isMr ? 'बसचा पुढचा भाग' : 'FRONT OF BUS'}
-                </span>
-                <div
-                  className="w-8 h-8 rounded-full bg-slate-100 border border-slate-300 flex items-center justify-center text-slate-500 shadow-2xs shrink-0"
-                  title="Driver's Steering Wheel"
-                >
-                  <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
-                    <circle cx="16" cy="16" r="13" stroke="currentColor" strokeWidth="2.5" />
-                    <circle cx="16" cy="16" r="3.5" fill="currentColor" />
-                    <line x1="16" y1="3" x2="16" y2="12.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                    <line x1="6.8" y1="21.3" x2="13.5" y2="17.8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                    <line x1="25.2" y1="21.3" x2="18.5" y2="17.8" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                  </svg>
-                </div>
-              </div>
-  
-              {/* Front Row + Main Passenger Rows */}
-              <div className="flow-bus-decks">
-                {busTemplate.frontRow && (
-                  <div className="flow-seat-row">
-                    <div className="flow-seat-col-left">
-                      {busTemplate.frontRow.leftSeats.map((sId) => renderSeatButton(sId))}
-                      {busTemplate.frontRow.leftSeats.length < 2 && (
-                        <div className="flow-seat-spacer" aria-hidden="true" />
-                      )}
-                    </div>
-                    <div className="flow-seat-aisle" aria-hidden="true">
-                      <span className="hidden lg:inline-block relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400">
-                        FR
-                      </span>
-                    </div>
-                    <div className="flow-seat-col-right">
-                      {busTemplate.frontRow.rightSeats.map((sId) => renderSeatButton(sId))}
-                    </div>
+
+            <div className="flow-seat-rows">
+              {[
+                ...(busTemplate.frontRow ? [{ rowLabel: 'FR', ...busTemplate.frontRow }] : []),
+                ...busTemplate.rows,
+              ].map((row) => (
+                <div className="flow-seat-row" key={row.rowLabel} data-row={row.rowLabel}>
+                  <div className="flow-seat-col-left">
+                    {row.leftSeats.map(renderSeatButton)}
                   </div>
-                )}
-  
-                <div className="flow-seat-rows">
-                  {busTemplate.rows.map((row) => (
-                    <div className="flow-seat-row" key={row.rowLabel}>
-                      <div className="flow-seat-col-left">
-                        {row.leftSeats.map((sId) => renderSeatButton(sId))}
-                      </div>
-                      <div className="flow-seat-aisle" aria-hidden="true">
-                        <span className="hidden lg:inline-block relative z-10 bg-white px-1 text-[9px] font-mono font-bold text-slate-400">
-                          {row.rowLabel}
-                        </span>
-                      </div>
-                      <div className="flow-seat-col-right">
-                        {row.rightSeats.map((sId) => renderSeatButton(sId))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-  
-              {/* Rear Bench */}
-              {busTemplate.rearBench.length > 0 && (
-                <>
-                  <div className="flow-seat-row-rear">
-                    {busTemplate.rearBench.map((sId) => renderSeatButton(sId))}
+                  <div className="flow-seat-aisle" aria-hidden="true">
+                    {row.rowLabel}
                   </div>
-                  <p className="text-[11px] font-semibold text-slate-500 text-center mt-1.5">
-                    {isMr
-                      ? 'मागची रांग (J1–J6) · पुरुष व एकत्र प्रवास करणाऱ्या कुटुंबांसाठी'
-                      : 'Back Row (J1–J6) · Preferred for Men & Families Travelling Together'}
-                  </p>
-                </>
-              )}
-  
-              {/* Back of Bus Footer */}
-              <div className="flow-bus-back-footer">
-                <span className="text-xs sm:text-sm font-black text-slate-700 uppercase tracking-wider font-mono">
-                  {isMr ? 'बसचा मागचा भाग' : 'BACK OF BUS'}
-                </span>
-              </div>
+                  <div className="flow-seat-col-right">
+                    {row.rightSeats.map(renderSeatButton)}
+                  </div>
+                </div>
+              ))}
             </div>
-            </>
-          )}
+
+            <div className="flow-seat-row-rear" aria-label={isMr ? 'मागची रांग' : 'Rear bench'}>
+              {busTemplate.rearBench.map(renderSeatButton)}
+            </div>
+            <div className="flow-bus-back-footer">
+              {isMr ? 'बसचा मागचा भाग' : 'Rear'}
+            </div>
+          </div>
+
+          <p className="flow-seat-rear-title">
+            {isMr
+              ? 'मागची रांग · पुरुष व एकत्र प्रवास करणाऱ्या कुटुंबांसाठी'
+              : 'Back row · Preferred for men and families travelling together'}
+          </p>
 
           {/* Rules Legend */}
           <div className="flow-seat-legend">

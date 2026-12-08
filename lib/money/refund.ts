@@ -56,14 +56,13 @@ export function isCancellationAllowed(params: {
   }
 
   // 2. Legacy fallback when departureTime is omitted
-  const travelDateObj = new Date(`${travelDate}T00:00:00+05:30`)
+  const travelDateObj = new Date(`${travelDate}T20:00:00+05:30`)
   if (isNaN(travelDateObj.getTime())) {
     return { allowed: false, reason: 'Invalid travel date' }
   }
 
   // Cutoff is 20:00 IST the day BEFORE travel date
   const cutoffTime = new Date(travelDateObj.getTime() - 24 * 60 * 60 * 1000)
-  cutoffTime.setHours(20, 0, 0, 0)
 
   // Current time check
   if (now.getTime() >= cutoffTime.getTime()) {

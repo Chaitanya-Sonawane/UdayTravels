@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useReducer, useCallback, useMemo, Suspense } from 'react'
+import React, { useState, useEffect, useReducer, useCallback, Suspense } from 'react'
 import Link from 'next/link'
 import Script from 'next/script'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -72,6 +72,7 @@ function BookingSummaryContent() {
     holdExpiresAt,
     grp,
     holdToken,
+    setHold,
   } = useBookingStore()
 
   const effectiveRouteId = searchParams?.get('route') || journey.routeId || 'AHM_PUN'
@@ -143,43 +144,24 @@ function BookingSummaryContent() {
     }
   }
 
-  // Calculate initial hold seconds
-  const initialSeconds = useMemo(() => {
-    return holdExpiresAt
-      ? Math.max(0, Math.floor((holdExpiresAt - Date.now()) / 1000))
-      : 600
-  }, [holdExpiresAt])
-
-  const [secondsLeft, setSecondsLeft] = useState(initialSeconds)
+  const [secondsLeft, setSecondsLeft] = useState(0)
 
   useEffect(() => {
-    // Never mark expired if payment is underway or confirmed
-    if (isProceeding || paymentState === 'verifying' || paymentState === 'success' || paymentState === 'checkout_open') {
+    if (!grp || !holdToken || !holdExpiresAt) {
+      setSecondsLeft(0)
       return
     }
-    const calc = holdExpiresAt
-      ? Math.max(0, Math.floor((holdExpiresAt - Date.now()) / 1000))
-      : 600
-    setSecondsLeft(calc)
-    if (calc <= 0) {
-      setExpired(true)
+
+    const updateCountdown = () => {
+      const remaining = Math.max(0, Math.ceil((holdExpiresAt - Date.now()) / 1000))
+      setSecondsLeft(remaining)
+      setExpired(remaining === 0)
     }
-  }, [holdExpiresAt, isProceeding, paymentState])
 
-  // Live countdown timer in BookingSummaryPage
-  useEffect(() => {
-    // Freeze countdown if payment is in progress or completed
-    if (isProceeding || paymentState === 'verifying' || paymentState === 'success' || paymentState === 'checkout_open') {
-      return
-    }
-    if (secondsLeft <= 0) return
-
-    const interval = setInterval(() => {
-      setSecondsLeft((prev) => Math.max(0, prev - 1))
-    }, 1000)
-
+    updateCountdown()
+    const interval = setInterval(updateCountdown, 1000)
     return () => clearInterval(interval)
-  }, [secondsLeft, isProceeding, paymentState])
+  }, [grp, holdToken, holdExpiresAt])
 
   // Auto-detect if booking is already confirmed for this group (e.g. user completed payment and refreshed or returned)
   useEffect(() => {
@@ -363,6 +345,9 @@ function BookingSummaryContent() {
       if (!orderRes.ok) {
         throw new Error(orderData.error?.message || 'Failed to prepare payment')
       }
+      if (holdToken && typeof orderData.expiresAt === 'number') {
+        setHold(currentGrp, holdToken, orderData.expiresAt)
+      }
 
       // If fully covered by wallet (payablePaise === 0)
       if (orderData.razorpayPaise === 0 || orderData.orderId === 'INTERNAL_WALLET_ONLY') {
@@ -508,6 +493,9 @@ function BookingSummaryContent() {
       if (!orderRes.ok) {
         throw new Error(orderData.error?.message || 'Failed to prepare payment')
       }
+      if (holdToken && typeof orderData.expiresAt === 'number') {
+        setHold(currentGrp, holdToken, orderData.expiresAt)
+      }
 
       dispatch({ type: 'VERIFY' })
       const verifyHeaders = await getApiAuthHeaders()
@@ -610,16 +598,17 @@ function BookingSummaryContent() {
           <span className="sr-only">BOOKING SUMMARY.</span>
         </div>
 
-        {/* Hold Timer Pill positioned cleanly in the hero banner without displacing h1 */}
-        <div
-          className="absolute right-4 sm:right-6 top-6 sm:top-8 z-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-gray-950 bg-[#F8B018] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full shadow-[0_2px_12px_rgba(0,0,0,0.45)] border border-yellow-300 shrink-0 font-jakarta"
-          role="timer"
-          aria-live="polite"
-          aria-label={isMr ? `वेळ बाकी ${formattedHoldTime}` : `Hold expires in ${formattedHoldTime}`}
-        >
-          <Clock size={14} className="text-gray-950 stroke-[2.5]" />
-          <span>{isMr ? `सीट राखून ठेवण्याची वेळ: ${formattedHoldTime}` : `Hold expires in ${formattedHoldTime}`}</span>
-        </div>
+        {grp && holdToken && secondsLeft > 0 && (
+          <div
+            className="absolute right-4 sm:right-6 top-6 sm:top-8 z-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-gray-950 bg-[#F8B018] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full shadow-[0_2px_12px_rgba(0,0,0,0.45)] border border-yellow-300 shrink-0 font-jakarta"
+            role="timer"
+            aria-live="polite"
+            aria-label={isMr ? `वेळ बाकी ${formattedHoldTime}` : `Hold expires in ${formattedHoldTime}`}
+          >
+            <Clock size={14} className="text-gray-950 stroke-[2.5]" />
+            <span>{isMr ? `सीट राखून ठेवण्याची वेळ: ${formattedHoldTime}` : `Hold expires in ${formattedHoldTime}`}</span>
+          </div>
+        )}
       </section>
 
       {/* Booking Shell overlapping hero */}

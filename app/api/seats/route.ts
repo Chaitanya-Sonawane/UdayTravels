@@ -1,4 +1,5 @@
 export const runtime = 'nodejs'
+import { resolveBusTemplate } from '@/lib/domain/seats/bus-templates'
 import { NextResponse } from 'next/server'
 import { withApiGateway } from '@/lib/server/gateway'
 import { requireUser } from '@/lib/server/guard'
@@ -73,6 +74,11 @@ export const GET = withApiGateway(
       ...tripData,
       busName: tripData.busName || defaultTrip.busName,
       busType: tripData.busType || defaultTrip.coachLabel,
+      templateId: tripData.templateId || (
+        tripData.totalSeats && tripData.totalSeats !== defaultTrip.totalSeats
+          ? undefined
+          : defaultTrip.templateId
+      ),
       departureTime: tripData.departureTime || defaultTrip.departureTime,
       arrivalTime: tripData.arrivalTime || defaultTrip.arrivalTime,
       fare: tripData.fare || defaultTrip.fare || BASE_FARE_INR,
@@ -88,6 +94,8 @@ export const GET = withApiGateway(
         tripData = {
           tripId: repoTrip.tripId || repoTrip.id,
           busName: 'Uday Bus',
+          busNumber: repoTrip.busNumber,
+          templateId: repoTrip.templateId,
           busType: repoTrip.coachLabel || defaultTrip?.coachLabel || '2+3 Coach (55 Seats)',
           departureTime: repoTrip.departureTime || defaultTrip?.departureTime,
           arrivalTime: repoTrip.arrivalTime || defaultTrip?.arrivalTime || '09:45',
@@ -105,6 +113,8 @@ export const GET = withApiGateway(
     tripData = {
       tripId: defaultTrip.tripId,
       busName: defaultTrip.busName || 'Uday Bus',
+      busNumber: defaultTrip.busNumber,
+      templateId: defaultTrip.templateId,
       busType: defaultTrip.coachLabel || '2+3 Coach (55 Seats)',
       departureTime: defaultTrip.departureTime,
       arrivalTime: defaultTrip.arrivalTime,
@@ -141,7 +151,8 @@ export const GET = withApiGateway(
     )
   }
 
-  const totalSeats = tripData.totalSeats || SEATS_PER_BUS
+  const template = resolveBusTemplate(tripData)
+  const totalSeats = tripData.totalSeats || template.capacity
 
   // Read authoritative public map from seat_public ONLY
   const publicMap = await SeatsRepository.getSeatPublic(tripId, date)
@@ -199,11 +210,8 @@ export const GET = withApiGateway(
       tripId,
       busName: tripData.busName && !tripData.busName.includes('Uday Express') ? tripData.busName : 'Uday Bus',
       busType: tripData.busType || tripData.coachLabel || '3+2 Seater Coach',
-      busNumber: tripData.busNumber || defaultTrip?.busNumber || 'MH 16 DP 4951',
-      templateId:
-        tripData.templateId ||
-        defaultTrip?.templateId ||
-        (totalSeats === 44 ? 'BUS_44' : totalSeats === 33 ? 'BUS_33' : 'BUS_55'),
+      busNumber: tripData.busNumber || template.busNumber,
+      templateId: template.id,
       departureTime: tripData.departureTime || '06:00',
       arrivalTime: tripData.arrivalTime || '08:45',
       fare: tripData.fare || BASE_FARE_INR,

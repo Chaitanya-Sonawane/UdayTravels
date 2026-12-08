@@ -4,11 +4,13 @@ import { AppError, ErrorCodes } from '../../errors/app-error'
 import { SeatsRepository } from '../../data/seats.repo'
 import { AvailabilityRepository } from '../../data/availability.repo'
 import { getRoute, RouteId } from '../../config/routes'
-import { BASE_FARE_INR, CLOSE_BEFORE_DEPARTURE_MIN, HOLD_TTL_MS, SEATS_PER_BUS } from '../../config/rules'
+import { BASE_FARE_INR, CLOSE_BEFORE_DEPARTURE_MIN, HOLD_TTL_MS } from '../../config/rules'
 import { rupeesToPaise, computeBookingTotal } from '../../money'
 import { holdSeatInRtdb } from '../../firebase/rtdb'
 import { departureInstant } from '../../time/ist'
 import { TripsRepository } from '../../data/trips.repo'
+import { RouteDefaultsRepository } from '../../data/route-defaults.repo'
+import { resolveBusTemplate } from './bus-templates'
 
 export function getHoldSecret(): string {
   return resolveServerSecret({
@@ -140,30 +142,29 @@ export async function placeSeatHold(params: PlaceSeatHoldParams): Promise<PlaceS
   let busName = 'Uday Bus'
   let departureTime: string | undefined
 
-  if (availDoc?.trips?.[tripId]) {
-    const tr = availDoc.trips[tripId] as any
-    if (tr.fare) fareRupees = tr.fare
-    if (tr.busName) busName = tr.busName
-    if (tr.departureTime) departureTime = tr.departureTime
-  } else if (availDoc?.customTrips && Array.isArray(availDoc.customTrips)) {
-    const ct = availDoc.customTrips.find((t) => t.tripId === tripId) as any
-    if (ct) {
-      if (ct.fare) fareRupees = ct.fare
-      if (ct.busName) busName = ct.busName
-      if (ct.departureTime) departureTime = ct.departureTime
-    }
-  }
-
+  const availabilityTrip = availDoc?.trips?.[tripId] ??
+    availDoc?.customTrips?.find((trip) => trip.tripId === tripId)
+  await RouteDefaultsRepository.getDefaults()
+  const defaultTrip = TripsRepository.generateDefaultTrips(date, routeId).find(
+    (trip) => trip.tripId === tripId
+  )
+  const storedTrip = !availabilityTrip && !defaultTrip
+    ? await TripsRepository.getTripById(tripId)
+    : null
+  const trip = availabilityTrip ?? storedTrip
+  const layout = resolveBusTemplate({
+    templateId: trip?.templateId ?? (
+      trip?.totalSeats && trip.totalSeats !== defaultTrip?.totalSeats ? undefined : defaultTrip?.templateId
+    ),
+    busNumber: trip?.busNumber ?? defaultTrip?.busNumber,
+    totalSeats: trip?.totalSeats ?? defaultTrip?.totalSeats,
+  })
+  fareRupees = availabilityTrip?.fare || fareRupees
+  busName = availabilityTrip?.busName || defaultTrip?.busName || busName
+  departureTime = trip?.departureTime || defaultTrip?.departureTime
   if (!departureTime) {
-    const defaultTrip = TripsRepository.generateDefaultTrips(date, routeId).find(
-      (d) => d.tripId === tripId
-    )
-    if (defaultTrip?.departureTime) {
-      departureTime = defaultTrip.departureTime
-    } else {
-      const m = tripId.match(/(?:^|_)(\d{4})(?:_|$)/)?.[1]
-      if (m) departureTime = `${m.slice(0, 2)}:${m.slice(2, 4)}`
-    }
+    const match = tripId.match(/(?:^|_)(\d{4})(?:_|$)/)?.[1]
+    if (match) departureTime = `${match.slice(0, 2)}:${match.slice(2, 4)}`
   }
 
   // Enforce 1-hour before departure booking cutoff
@@ -186,7 +187,7 @@ export async function placeSeatHold(params: PlaceSeatHoldParams): Promise<PlaceS
     params.grp && (params.grp.startsWith('hold_') || params.grp.startsWith('grp_'))
       ? params.grp
       : `hold_${now}_${Math.random().toString(36).substring(2, 8)}`
-  const holdExpiresAt = now + (HOLD_TTL_MS || 300000)
+  const holdExpiresAt = now + HOLD_TTL_MS
 
   // Place atomic hold in bus_seats repository with gender rule evaluation
   const holdResult = await SeatsRepository.placeHold(
@@ -198,6 +199,7 @@ export async function placeSeatHold(params: PlaceSeatHoldParams): Promise<PlaceS
     holdExpiresAt,
     {
       passengers: params.passengers,
+      template: layout,
       family,
       acceptAdjacent,
       deviceId,
@@ -219,7 +221,7 @@ export async function placeSeatHold(params: PlaceSeatHoldParams): Promise<PlaceS
           seatId,
           userId: uid,
           gender: paxGenderMap.get(seatId) || 'Male',
-          holdTtlMs: HOLD_TTL_MS || 300000,
+          holdTtlMs: HOLD_TTL_MS,
         })
       )
     ).catch(() => {
