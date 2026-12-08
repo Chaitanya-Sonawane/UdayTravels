@@ -31,7 +31,6 @@ import PremiumTravelExperienceSection from '@/components/home/PremiumTravelExper
 import { useSiteSettings } from '@/lib/client/site-settings'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage } from '@/lib/i18n/user-language'
-import { MaskedTextReveal, ScrollParallax, ScrollSnap } from '@/components/animations'
 
 const heroImage =
   'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
@@ -167,30 +166,22 @@ export default function Page() {
 
   return (
     <main className="min-h-screen w-full max-w-full overflow-x-clip bg-[#0B0F19] text-white">
-      <ScrollSnap minWidth={1024} />
+
       {/* ------------------------------------------------------------- */}
       {/* FULL-SCREEN HERO SECTION WITH BLACK FADE & FULL BG IMAGE      */}
       {/* ------------------------------------------------------------- */}
       <section
         id="top"
-        data-scroll-snap-section
         className="hero-section relative isolate min-h-screen w-full overflow-hidden bg-[#0B0F19] flex flex-col justify-between"
       >
-        {/* Full Screen Background Image with Cinematic Scroll Depth Parallax */}
-        <ScrollParallax
-          layer="background"
-          intensity={0.14}
-          scaleRange={[1.04, 1.14]}
-          start="top top"
-          end="bottom top"
-          className="absolute inset-0 pointer-events-none"
-        >
+        {/* Full Screen Background Image */}
+        <div className="absolute inset-0 pointer-events-none">
           <img
             src={heroImage}
             alt="Purple coach travelling along a mountain highway"
             className="hero-image h-full w-full object-cover object-[center_36%] sm:object-center select-none"
           />
-        </ScrollParallax>
+        </div>
 
         {/* Full-screen vertical black fade overlay (top vignette, clear mid bus, deep bottom fade) */}
         <div
@@ -492,8 +483,8 @@ export default function Page() {
         {/* HERO CONTENT: LEFT TYPOGRAPHY + BOTTOM SEARCH COLUMN (FULL IMAGE PAGE) */}
         <div className="relative z-30 pt-20 sm:pt-28 md:pt-32 pb-4 sm:pb-12 md:pb-16 px-4 sm:px-6 md:px-10 lg:px-14 xl:px-20 flex-1 flex flex-col justify-between max-w-[1440px] mx-auto w-full gap-4 sm:gap-10 md:gap-12">
           {/* LEFT SIDE: MAKE THE ROAD YOURS */}
-          <ScrollParallax layer="text" intensity={0.09} reverse start="top top" end="bottom top" className="w-full max-w-xl lg:max-w-2xl pt-1 sm:pt-8 md:pt-10">
-            <MaskedTextReveal immediate duration={0.95} distance={48}>
+          <div className="w-full max-w-xl lg:max-w-2xl pt-1 sm:pt-8 md:pt-10">
+            <div>
               {siteSettings.announcementBanner?.trim() && (
                 <div className="mb-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F8B018]/20 border border-[#F8B018]/50 text-[#FCD34D] text-[11px] sm:text-xs font-bold backdrop-blur-sm">
                   <span className="w-2 h-2 rounded-full bg-[#F8B018] animate-pulse shrink-0" />
@@ -531,20 +522,20 @@ export default function Page() {
                   ? 'वेळेवर सुटणारी, आरामदायी आणि खात्रीशीर बस सेवा.'
                   : (siteSettings.heroSubtitle || 'Thoughtfully timed, quietly comfortable, always moving.')}
               </p>
-            </MaskedTextReveal>
-          </ScrollParallax>
+            </div>
+          </div>
 
           {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - RESPONSIVE & LIFTED 12% UPWARD */}
-          <ScrollParallax layer="foreground" intensity={0.11} reverse start="top top" end="bottom top" className="w-full pt-1 sm:pt-4 pb-1 sm:pb-4 -translate-y-[12%] sm:-translate-y-[12%] md:-translate-y-[12vh] lg:-translate-y-[12vh] xl:-translate-y-[12vh]">
+          <div className="w-full pt-1 sm:pt-4 pb-1 sm:pb-4 -translate-y-[12%] sm:-translate-y-[12%] md:-translate-y-[12vh] lg:-translate-y-[12vh] xl:-translate-y-[12vh]">
             <HomeBookingCard />
-          </ScrollParallax>
+          </div>
         </div>
       </section>
 
       {/* PREMIUM TRAVEL EXPERIENCE SECTION (3 CARDS DIRECTLY BELOW THE HERO BACKGROUND IMAGE) */}
       <PremiumTravelExperienceSection />
 
-      {/* DARK THEME STATS SECTION - Live Network Metrics with Count-up Animation */}
+      {/* DARK THEME STATS SECTION - Live Network Metrics */}
       <DarkThemeStatsSection />
 
       {/* EDITORIAL INFORMATION SECTION - Pure White Theme with Clean Alternating Layout */}

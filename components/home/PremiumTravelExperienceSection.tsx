@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useUserLanguage } from '@/lib/i18n/user-language'
 import { Bus, ShieldCheck, HeartHandshake, Navigation, UserCheck } from 'lucide-react'
 import {
@@ -8,8 +8,6 @@ import {
   getClipPathInsets,
   getPrefersReducedMotion,
 } from '@/lib/animations/config'
-import { ensureGsapRegistered, gsap } from '@/lib/animations/gsap-setup'
-import { MaskedTextReveal, ScrollParallax, SectionTransition } from '@/components/animations'
 
 interface FeatureCardItem {
   id: string
@@ -99,7 +97,6 @@ const FEATURE_CARDS: FeatureCardItem[] = [
 
 export default function PremiumTravelExperienceSection() {
   const { isMr } = useUserLanguage()
-  const sectionRef = useRef<HTMLElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const [activeMobileIndex, setActiveMobileIndex] = useState(0)
 
@@ -127,207 +124,16 @@ export default function PremiumTravelExperienceSection() {
     }
   }
 
-  useLayoutEffect(() => {
-    if (getPrefersReducedMotion()) return
-    const section = sectionRef.current
-    const grid = scrollContainerRef.current
-    if (!section || !grid) return
-
-    ensureGsapRegistered()
-
-    const mm = gsap.matchMedia()
-
-    // Desktop & Tablet (md+): Scroll-linked choreography directly on the exact 5 cards & images
-    mm.add('(min-width: 768px)', () => {
-      const ctx = gsap.context(() => {
-        const cards = Array.from(grid.querySelectorAll<HTMLElement>('[data-card-item]'))
-        const clipDirections = ['up', 'center', 'down', 'left', 'right'] as const
-
-        cards.forEach((card, idx) => {
-          const mediaFrame = card.querySelector<HTMLElement>('[data-card-media]')
-          const img = card.querySelector<HTMLElement>('[data-card-img]')
-          const badge = card.querySelector<HTMLElement>('[data-card-badge]')
-          const textWrap = card.querySelector<HTMLElement>('[data-card-copy]')
-          const dir = clipDirections[idx % clipDirections.length] ?? 'up'
-          const { from: clipFrom, to: clipTo } = getClipPathInsets(dir)
-
-          const colStagger = (idx % 3) * 18
-
-          // 1. Card container scrubbed entrance (smooth scroll-controlled y, scale, opacity)
-          gsap.fromTo(
-            card,
-            {
-              y: 68 + colStagger,
-              scale: 0.94,
-              opacity: 0.2,
-              willChange: 'transform, opacity',
-            },
-            {
-              y: 0,
-              scale: 1,
-              opacity: 1,
-              ease: 'none',
-              scrollTrigger: {
-                trigger: card,
-                start: 'top 95%',
-                end: 'top 48%',
-                scrub: ANIMATION_DEFAULTS.scrub.responsive,
-                invalidateOnRefresh: true,
-              },
-            }
-          )
-
-          // 2. Masked clip-path reveal + 1.10 -> 1.00 image zoom settle tied to scroll
-          if (mediaFrame) {
-            gsap.fromTo(
-              mediaFrame,
-              {
-                clipPath: clipFrom,
-                willChange: 'clip-path',
-              },
-              {
-                clipPath: clipTo,
-                ease: 'none',
-                scrollTrigger: {
-                  trigger: card,
-                  start: 'top 92%',
-                  end: 'top 42%',
-                  scrub: ANIMATION_DEFAULTS.scrub.balanced,
-                  invalidateOnRefresh: true,
-                },
-              }
-            )
-          }
-
-          // 3. Image scale 1.10 -> 1.00 + continuous scroll parallax drift inside container
-          if (img) {
-            gsap.fromTo(
-              img,
-              {
-                scale: 1.12,
-                yPercent: -6,
-                willChange: 'transform',
-              },
-              {
-                scale: 1.0,
-                yPercent: 6,
-                ease: 'none',
-                scrollTrigger: {
-                  trigger: card,
-                  start: 'top bottom',
-                  end: 'bottom top',
-                  scrub: ANIMATION_DEFAULTS.scrub.silky,
-                  invalidateOnRefresh: true,
-                },
-              }
-            )
-          }
-
-          // 4. Foreground badge floats at slightly faster layer speed
-          if (badge) {
-            gsap.fromTo(
-              badge,
-              { y: 18, scale: 0.92, opacity: 0.7 },
-              {
-                y: -6,
-                scale: 1,
-                opacity: 1,
-                ease: 'none',
-                scrollTrigger: {
-                  trigger: card,
-                  start: 'top 90%',
-                  end: 'top 25%',
-                  scrub: ANIMATION_DEFAULTS.scrub.responsive,
-                  invalidateOnRefresh: true,
-                },
-              }
-            )
-          }
-
-          // 5. Card title + copy slide upward smoothly with scroll progress
-          if (textWrap) {
-            gsap.fromTo(
-              textWrap,
-              { y: 28, opacity: 0.15 },
-              {
-                y: 0,
-                opacity: 1,
-                ease: 'none',
-                scrollTrigger: {
-                  trigger: card,
-                  start: 'top 88%',
-                  end: 'top 46%',
-                  scrub: ANIMATION_DEFAULTS.scrub.responsive,
-                  invalidateOnRefresh: true,
-                },
-              }
-            )
-          }
-        })
-      }, sectionRef)
-
-      return () => ctx.revert()
-    })
-
-    // Mobile (<768px): Horizontal swipe strip stays 100% scrollable while revealing smoothly on vertical scroll
-    mm.add('(max-width: 767px)', () => {
-      const ctx = gsap.context(() => {
-        const cards = Array.from(grid.querySelectorAll<HTMLElement>('[data-card-item]'))
-        const imgs = Array.from(grid.querySelectorAll<HTMLElement>('[data-card-img]'))
-
-        gsap.fromTo(
-          cards,
-          { y: 42, scale: 0.96, opacity: 0.35 },
-          {
-            y: 0,
-            scale: 1,
-            opacity: 1,
-            stagger: 0.08,
-            duration: 0.85,
-            ease: ANIMATION_DEFAULTS.easing.reveal,
-            scrollTrigger: {
-              trigger: grid,
-              start: 'top 90%',
-              toggleActions: 'play none none reverse',
-              invalidateOnRefresh: true,
-            },
-          }
-        )
-
-        gsap.fromTo(
-          imgs,
-          { scale: 1.1 },
-          {
-            scale: 1.0,
-            ease: 'none',
-            scrollTrigger: {
-              trigger: grid,
-              start: 'top bottom',
-              end: 'bottom top',
-              scrub: ANIMATION_DEFAULTS.scrub.balanced,
-              invalidateOnRefresh: true,
-            },
-          }
-        )
-      }, sectionRef)
-
-      return () => ctx.revert()
-    })
-
-    return () => mm.revert()
-  }, [])
-
   return (
     <section
-      ref={sectionRef}
       id="premium-experience"
       className="w-full bg-white text-stone-900 py-16 sm:py-20 md:py-24 relative border-t border-stone-200/90 overflow-x-clip font-sans"
     >
-      <SectionTransition scrub={0.9} distance={48} scaleFrom={0.988} opacityFrom={0.92}>
+      <div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 relative z-10">
           {/* SECTION HEADER MATCHING "MAKE THE ROAD YOURS" FONT & DESIGN COLOR SCHEME (ADAPTED FOR WHITE BACKDROP) */}
-          <ScrollParallax layer="text" intensity={0.08} className="text-left max-w-4xl mb-10 sm:mb-14 md:mb-16">
-            <MaskedTextReveal scrub={0.85} distance={54} start="top 92%" end="top 52%">
+          <div className="text-left max-w-4xl mb-10 sm:mb-14 md:mb-16">
+            <div>
               <h2
                 className="font-chakra font-black uppercase text-3xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-[4.75rem] leading-[0.88] tracking-[-0.03em] drop-shadow-xs"
                 style={{ fontFamily: "'Chakra Petch', sans-serif" }}
@@ -350,8 +156,8 @@ export default function PremiumTravelExperienceSection() {
                   )}
                 </span>
               </h2>
-            </MaskedTextReveal>
-          </ScrollParallax>
+            </div>
+          </div>
 
           {/* 5 CARDS IN BALANCED PATTERN (SWIPEABLE HORIZONTAL ROW ON MOBILE, CENTERED 3+2 FLOW ON DESKTOP) */}
           <div
@@ -371,11 +177,11 @@ export default function PremiumTravelExperienceSection() {
                 >
                   {/* TOP 16:9 HORIZONTAL PHOTO WITH SCROLL-CONTROLLED CLIP REVEAL, SCALE & PARALLAX */}
                   <div
-                    data-card-media
+
                     className="relative rounded-xl sm:rounded-2xl overflow-hidden aspect-[16/10] sm:aspect-[16/9] bg-stone-100 shadow-xs mb-4 sm:mb-5"
                   >
                     <img
-                      data-card-img
+
                       src={card.image}
                       alt={card.title}
                       className="w-full h-full object-cover select-none will-change-transform"
@@ -384,7 +190,7 @@ export default function PremiumTravelExperienceSection() {
 
                     {/* BRAND GOLD BADGE OVERLAY (FOREGROUND PARALLAX LAYER) */}
                     <div
-                      data-card-badge
+
                       className="absolute bottom-3 left-3 z-10 px-3 py-1.5 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black text-xs tracking-tight shadow-md flex items-center gap-1.5 border border-amber-300/60 backdrop-blur-xs"
                     >
                       <Icon size={13} className="text-[#0B0F19] stroke-[2.5]" />
@@ -392,7 +198,7 @@ export default function PremiumTravelExperienceSection() {
                     </div>
                   </div>
 
-                  <div data-card-copy>
+                  <div>
                     {/* CARD TITLE */}
                     <h3
                       className="font-chakra font-black uppercase text-lg sm:text-xl md:text-[22px] text-stone-900 group-hover:text-amber-700 transition-colors tracking-tight leading-snug"
@@ -427,7 +233,7 @@ export default function PremiumTravelExperienceSection() {
             ))}
           </div>
         </div>
-      </SectionTransition>
+      </div>
     </section>
   )
 }

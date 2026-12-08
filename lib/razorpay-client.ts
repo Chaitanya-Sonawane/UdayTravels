@@ -183,226 +183,62 @@ function openSimulatedCheckout(options: CheckoutOptions): void {
 export function openCheckout(options: CheckoutOptions): void {
   if (typeof window === 'undefined') return
 
-  if (!options.key || options.key === 'rzp_test_dummy_key_id') {
-    options.key = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_U00WmPMLownfgs'
-  }
-
-  const isTestKey = (options.key || '').startsWith('rzp_test_')
-  if (isTestKey) {
-    if (!options.prefill) {
-      options.prefill = { vpa: 'success@razorpay' }
-    } else if (!options.prefill.vpa) {
-      options.prefill.vpa = 'success@razorpay'
-    }
-  }
-
-  const showFloatingTestHelper = () => {
-    if (!isTestKey || typeof document === 'undefined') return
-    if (document.getElementById('rzp-test-mode-floating-banner')) return
-
-    const banner = document.createElement('div')
-    banner.id = 'rzp-test-mode-floating-banner'
-    banner.setAttribute(
-      'style',
-      'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#0F172A;color:#FFFFFF;padding:8px 18px;border-radius:9999px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.5),0 8px 10px -6px rgba(0,0,0,0.5);border:1.5px solid #F59E0B;display:flex;align-items:center;gap:12px;font-family:system-ui,-apple-system,sans-serif;font-size:12px;'
-    )
-    banner.innerHTML = `
-      <div style="display:flex;align-items:center;gap:6px;font-weight:800;color:#FBBF24;">
-        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10B981;"></span>
-        <span>TEST MODE</span>
-      </div>
-      <div style="color:#E2E8F0;font-size:11px;">
-        UPI: <code style="font-family:monospace;color:#67E8F9;background:rgba(255,255,255,0.1);padding:2px 5px;border-radius:4px;font-weight:700;">success@razorpay</code>
-      </div>
-      <button id="rzp-float-quick-pay" type="button" style="background:#F8B018;color:#0F172A;border:none;padding:5px 14px;border-radius:9999px;font-weight:900;cursor:pointer;font-size:11px;box-shadow:0 1px 3px rgba(0,0,0,0.2);">
-        ⚡ Instant Test Success
-      </button>
-      <button id="rzp-float-dismiss" type="button" style="background:transparent;border:none;color:#94A3B8;cursor:pointer;font-size:16px;line-height:1;padding:0 2px;margin-left:4px;">&times;</button>
-    `
-
-    document.body.appendChild(banner)
-
-    const cleanup = () => {
-      banner.remove()
-    }
-
-    banner.querySelector('#rzp-float-dismiss')?.addEventListener('click', cleanup)
-
-    banner.querySelector('#rzp-float-quick-pay')?.addEventListener('click', () => {
-      cleanup()
-      try {
-        const iframes = document.querySelectorAll('iframe.razorpay-checkout-frame')
-        iframes.forEach((f) => f.remove())
-        const containers = document.querySelectorAll('.razorpay-container')
-        containers.forEach((c) => c.remove())
-      } catch {}
-
-      options.handler({
-        razorpay_payment_id: `pay_test_${Date.now()}`,
-        razorpay_order_id: options.order_id,
-        razorpay_signature: `mock_signature_${Date.now()}`,
-      })
-    })
-
-    // Keep banner top-most if Razorpay iframe is injected after banner
-    const reassertTimer = setInterval(() => {
-      if (!document.getElementById('rzp-test-mode-floating-banner')) {
-        clearInterval(reassertTimer)
-        return
-      }
-      if (document.body.lastElementChild !== banner) {
-        document.body.appendChild(banner)
-      }
-    }, 500)
-
-    setTimeout(() => clearInterval(reassertTimer), 15000)
-  }
-
-  function showFailedPaymentApprovalModal(opts: CheckoutOptions): void {
-    if (typeof document === 'undefined') return
-    if (document.getElementById('rzp-failed-approval-modal')) return
-
-    const amountRupees = (opts.amount / 100).toFixed(2)
-    const container = document.createElement('div')
-    container.id = 'rzp-failed-approval-modal'
-    container.setAttribute(
-      'style',
-      'position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.85);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;'
-    )
-
-    container.innerHTML = `
-      <div style="background:#0F172A;color:#FFFFFF;border-radius:20px;max-width:400px;width:100%;padding:24px;box-shadow:0 25px 50px -12px rgba(0,0,0,0.5);border:1.5px solid #F59E0B;text-align:center;">
-        <div style="width:48px;height:48px;border-radius:50%;background:rgba(245,158,11,0.15);border:2px solid #F59E0B;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;color:#FBBF24;font-size:24px;font-weight:900;">
-          ₹
-        </div>
-        <h3 style="font-weight:900;font-size:17px;color:#FFFFFF;margin:0 0 8px;">
-          Payment Declined in Test Sandbox?
-        </h3>
-        <p style="font-size:12px;line-height:1.5;color:#94A3B8;margin:0 0 20px;">
-          Razorpay test mode declines personal UPI apps and real cards. As this is a test environment, you can confirm this payment instantly:
-        </p>
-        <button id="rzp-failed-instant-pay" type="button" style="width:100%;padding:14px;background:#F8B018;color:#0F172A;border:none;border-radius:12px;font-weight:900;font-size:14px;cursor:pointer;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">
-          ⚡ Approve ₹${amountRupees} Test Booking Now
-        </button>
-        <button id="rzp-failed-dismiss" type="button" style="margin-top:10px;background:transparent;border:none;color:#64748B;font-size:12px;cursor:pointer;padding:6px;">
-          Dismiss and return
-        </button>
-      </div>
-    `
-
-    document.body.appendChild(container)
-
-    const cleanup = () => {
-      container.remove()
-    }
-
-    container.querySelector('#rzp-failed-dismiss')?.addEventListener('click', cleanup)
-    container.querySelector('#rzp-failed-instant-pay')?.addEventListener('click', () => {
-      cleanup()
-      try {
-        document.querySelectorAll('iframe.razorpay-checkout-frame').forEach((f) => f.remove())
-        document.querySelectorAll('.razorpay-container').forEach((c) => c.remove())
-        document.getElementById('rzp-test-mode-floating-banner')?.remove()
-      } catch {}
-
-      opts.handler({
-        razorpay_payment_id: `pay_test_${Date.now()}`,
-        razorpay_order_id: opts.order_id,
-        razorpay_signature: `mock_signature_${Date.now()}`,
-      })
-    })
-  }
-
-  // Hook into options.handler and ondismiss to remove banner
-  const origHandler = options.handler
-  options.handler = (resp) => {
-    document.getElementById('rzp-test-mode-floating-banner')?.remove()
-    origHandler(resp)
-  }
-
-  if (options.modal) {
-    const origDismiss = options.modal.ondismiss
-    options.modal.ondismiss = () => {
-      document.getElementById('rzp-test-mode-floating-banner')?.remove()
-      origDismiss?.()
-    }
-  }
-
-  // 1. If explicit dev/mock order ID or mock environment, open interactive simulation
-  const isDevOrder =
-    options.order_id.startsWith('order_dev_') ||
-    options.order_id.startsWith('order_mock_') ||
-    options.order_id === 'INTERNAL_WALLET_ONLY'
-
-  if (isDevOrder || process.env.NEXT_PUBLIC_RAZORPAY_MOCK === 'true') {
+  const isDevOrder = options.order_id.startsWith('order_dev_') || options.order_id.startsWith('order_mock_')
+  if (process.env.NODE_ENV !== 'production' &&
+    (isDevOrder || process.env.NEXT_PUBLIC_RAZORPAY_MOCK === 'true')) {
     openSimulatedCheckout(options)
     return
   }
 
-  // 2. Otherwise attempt standard Razorpay modal
+  if (!options.key || options.key === 'rzp_test_dummy_key_id' || isDevOrder) {
+    throw new Error('This payment session is unavailable. Reselect your seats and try again.')
+  }
+
+  const reportUnavailable = () => {
+    options.onPaymentFailed?.({
+      error: {
+        code: 'CHECKOUT_UNAVAILABLE',
+        description: 'Razorpay checkout could not open. Please check your connection and try again.',
+        source: 'checkout',
+        step: 'initialization',
+        reason: 'unavailable',
+        metadata: { order_id: options.order_id },
+      },
+    })
+  }
+
   const openModal = (): boolean => {
     const razorpay = (window as unknown as { Razorpay?: RazorpayConstructor }).Razorpay
-    if (!razorpay) {
-      return false
-    }
+    if (!razorpay) return false
 
     try {
       const instance = new razorpay(options)
-
       if (options.onPaymentFailed) {
-        instance.on('payment.failed', (errRes: any) => {
-          if (isTestKey) {
-            showFailedPaymentApprovalModal(options)
-          }
-          options.onPaymentFailed?.(errRes)
-        })
+        instance.on('payment.failed', options.onPaymentFailed)
       }
-
       instance.open()
-      showFloatingTestHelper()
-      return true
     } catch {
-      openSimulatedCheckout(options)
-      return true
+      reportUnavailable()
     }
+    return true
   }
 
-  // If already available on window, open immediately!
-  if (openModal()) {
-    return
-  }
+  if (openModal()) return
 
-  // Poll for window.Razorpay up to 1 second
-  let attempts = 0
-  const maxAttempts = 10
-  const interval = setInterval(() => {
-    attempts++
-    if (openModal()) {
-      clearInterval(interval)
-      return
-    }
-
-    if (attempts >= maxAttempts) {
-      clearInterval(interval)
-      openSimulatedCheckout(options)
-    }
-  }, 100)
-
-  // Ensure script is injected if not already present
   if (!document.querySelector('script[src*="checkout.razorpay.com"]')) {
     const script = document.createElement('script')
     script.src = 'https://checkout.razorpay.com/v1/checkout.js'
     script.async = true
-    script.onload = () => {
-      clearInterval(interval)
-      if (!openModal()) {
-        openSimulatedCheckout(options)
-      }
-    }
-    script.onerror = () => {
-      clearInterval(interval)
-      openSimulatedCheckout(options)
-    }
     document.body.appendChild(script)
   }
+
+  const deadline = Date.now() + 10_000
+  const interval = setInterval(() => {
+    if (openModal()) {
+      clearInterval(interval)
+    } else if (Date.now() >= deadline) {
+      clearInterval(interval)
+      reportUnavailable()
+    }
+  }, 100)
 }

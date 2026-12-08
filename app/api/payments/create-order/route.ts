@@ -9,7 +9,7 @@ import { WalletsRepository } from '@/lib/data/wallets.repo'
 import { HOLD_TTL_MS } from '@/lib/config/rules'
 import { verifyHoldToken } from '@/lib/domain/seats/hold'
 import { splitPayment, computeBookingTotal, rupeesToPaise } from '@/lib/money'
-import { createRazorpayOrder } from '@/lib/payments/razorpay'
+import { createRazorpayOrder, getRazorpayKeyId } from '@/lib/payments/razorpay'
 import { AppError, ErrorCodes } from '@/lib/errors/app-error'
 import { OrderDoc } from '@/lib/schemas/booking.schema'
 import { getAdminDb } from '@/lib/firebase/admin'
@@ -92,10 +92,7 @@ export const POST = withApiGateway(
           orderId: existingOrder.razorpayOrderId || 'INTERNAL_WALLET_ONLY',
           amount: existingOrder.razorpayPaise,
           currency: 'INR',
-          keyId:
-            process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
-            process.env.RAZORPAY_KEY_ID ||
-            'rzp_test_U00WmPMLownfgs',
+          keyId: existingOrder.razorpayPaise > 0 ? getRazorpayKeyId() : undefined,
           walletDebitPaise: existingOrder.walletDebitPaise,
           razorpayPaise: existingOrder.razorpayPaise,
           totalPaise: existingOrder.totalPaise,
@@ -122,10 +119,7 @@ export const POST = withApiGateway(
           orderId: rzpOrder.id,
           amount: existingOrder.razorpayPaise,
           currency: 'INR',
-          keyId:
-            process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
-            process.env.RAZORPAY_KEY_ID ||
-            'rzp_test_U00WmPMLownfgs',
+          keyId: getRazorpayKeyId(),
           walletDebitPaise: existingOrder.walletDebitPaise,
           razorpayPaise: existingOrder.razorpayPaise,
           totalPaise: existingOrder.totalPaise,
@@ -307,7 +301,7 @@ export const POST = withApiGateway(
       orderId: razorpayOrderId || 'INTERNAL_WALLET_ONLY',
       amount: razorpayPaise,
       currency: 'INR',
-      keyId: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID || 'rzp_test_U00WmPMLownfgs',
+      keyId: razorpayPaise > 0 ? getRazorpayKeyId() : undefined,
       walletDebitPaise,
       razorpayPaise,
       totalPaise,

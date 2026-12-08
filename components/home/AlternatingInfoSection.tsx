@@ -5,13 +5,6 @@ import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
 import { normalizeTelHref, useSiteSettings } from '@/lib/client/site-settings'
 import { useUserLanguage } from '@/lib/i18n/user-language'
-import {
-  ImageReveal,
-  MaskedTextReveal,
-  ScrollParallax,
-  SectionTransition,
-  StaggeredCards,
-} from '@/components/animations'
 
 export default function AlternatingInfoSection() {
   const s = useSiteSettings()
@@ -27,12 +20,12 @@ export default function AlternatingInfoSection() {
         {/* ROW 1: ABOUT US (Header Inside Text Col Left, Image Right)*/}
         {/* ======================================================== */}
         <section id="about-us" className="w-full">
-          <SectionTransition scrub={0.85} distance={40} scaleFrom={0.99}>
+          <div>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-14 lg:gap-20 items-center">
               {/* Text Left (6 cols on Desktop) */}
-              <ScrollParallax layer="text" intensity={0.07} className="md:col-span-6 space-y-6">
+              <div className="md:col-span-6 space-y-6">
                 {/* Big Header inside text column */}
-                <MaskedTextReveal scrub={0.8} distance={42} start="top 90%" end="top 55%">
+                <div>
                   <h2
                     className="font-chakra font-black uppercase text-3xl sm:text-4xl md:text-5xl lg:text-[52px] xl:text-[58px] leading-[1.08] tracking-[-0.03em] text-left"
                     style={{ fontFamily: "'Chakra Petch', sans-serif" }}
@@ -49,9 +42,9 @@ export default function AlternatingInfoSection() {
                       </>
                     )}
                   </h2>
-                </MaskedTextReveal>
+                </div>
 
-                <StaggeredCards itemSelector="[data-stagger-item]" stagger={0.09} distance={34} scrub={false} className="space-y-6">
+                <div className="space-y-6">
                   <div data-stagger-item className="text-gray-700 text-sm sm:text-base lg:text-[17px] leading-relaxed space-y-4 font-normal">
                 {isMr ? (
                   <>
@@ -114,58 +107,44 @@ export default function AlternatingInfoSection() {
                   <ArrowUpRight size={18} className="stroke-[2.5] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </Link>
               </div>
-                </StaggeredCards>
-            </ScrollParallax>
+                </div>
+            </div>
 
             {/* Image Right (6 cols on Desktop) - Big in height, width and length */}
-            <ScrollParallax layer="image" intensity={0.13} className="md:col-span-6 flex items-center justify-center">
-              <ImageReveal
-                direction="left"
-                scaleFrom={1.08}
-                scrub={0.95}
-                parallax={false}
-                overflowVisible
-                className="w-full max-w-[760px] xl:max-w-[840px] flex items-center justify-center p-2 sm:p-4"
-              >
+            <div className="md:col-span-6 flex items-center justify-center">
+              <div className="w-full max-w-[760px] xl:max-w-[840px] flex items-center justify-center p-2 sm:p-4">
                 <img
                   src="/images/sections/about-bus-white-theme.png"
                   alt="Uday Travels bus with city skyline"
                   className="w-full h-auto min-h-[340px] sm:min-h-[420px] md:min-h-[480px] lg:min-h-[540px] max-h-[760px] object-contain scale-110 sm:scale-115 md:scale-120 transition-transform duration-500 ease-out hover:scale-125 animate-float-gentle drop-shadow-md"
                 />
-              </ImageReveal>
-            </ScrollParallax>
+              </div>
+            </div>
           </div>
-          </SectionTransition>
+          </div>
         </section>
 
         {/* ======================================================== */}
         {/* ROW 2: DEDICATED TRAVELLER SUPPORT (Image Left, Header Right) */}
         {/* ======================================================== */}
         <section id="support" className="w-full pt-20 sm:pt-28 border-t border-gray-100">
-          <SectionTransition scrub={0.85} distance={40} scaleFrom={0.99}>
+          <div>
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-14 lg:gap-20 items-center">
             {/* Image Left (6 cols on Desktop) - Big in height, width and length */}
-            <ScrollParallax layer="image" intensity={0.13} className="md:col-span-6 order-2 md:order-1 flex items-center justify-center">
-              <ImageReveal
-                direction="right"
-                scaleFrom={1.08}
-                scrub={0.95}
-                parallax={false}
-                overflowVisible
-                className="w-full max-w-[760px] xl:max-w-[840px] flex items-center justify-center p-2 sm:p-4"
-              >
+            <div className="md:col-span-6 order-2 md:order-1 flex items-center justify-center">
+              <div className="w-full max-w-[760px] xl:max-w-[840px] flex items-center justify-center p-2 sm:p-4">
                 <img
                   src="/images/sections/support-passenger-white-theme.png"
                   alt="Traveller happy with Uday Travels service"
                   className="w-full h-auto min-h-[340px] sm:min-h-[420px] md:min-h-[480px] lg:min-h-[540px] max-h-[760px] object-contain scale-110 sm:scale-115 md:scale-120 transition-transform duration-500 ease-out hover:scale-125 animate-float-gentle-delayed drop-shadow-md"
                 />
-              </ImageReveal>
-            </ScrollParallax>
+              </div>
+            </div>
 
             {/* Text Right (6 cols on Desktop) - Dedicated Traveller Support */}
-            <ScrollParallax layer="text" intensity={0.07} className="md:col-span-6 order-1 md:order-2 space-y-6">
+            <div className="md:col-span-6 order-1 md:order-2 space-y-6">
               {/* Big Header inside text column */}
-              <MaskedTextReveal scrub={0.8} distance={42} start="top 90%" end="top 55%">
+              <div>
                 <h2
                   className="font-chakra font-black uppercase text-2xl sm:text-3xl md:text-4xl lg:text-[44px] xl:text-[50px] leading-[1.08] tracking-[-0.03em] text-left"
                   style={{ fontFamily: "'Chakra Petch', sans-serif" }}
@@ -182,9 +161,9 @@ export default function AlternatingInfoSection() {
                     </>
                   )}
                 </h2>
-              </MaskedTextReveal>
+              </div>
 
-              <StaggeredCards itemSelector="[data-stagger-item]" stagger={0.09} distance={34} scrub={false} className="space-y-6">
+              <div className="space-y-6">
               <div data-stagger-item className="text-gray-700 text-sm sm:text-base lg:text-[17px] leading-relaxed space-y-4 font-normal">
                 {isMr ? (
                   <>
@@ -273,22 +252,22 @@ export default function AlternatingInfoSection() {
                   <ArrowUpRight size={18} className="stroke-[2.5] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </Link>
               </div>
-              </StaggeredCards>
-            </ScrollParallax>
+              </div>
+            </div>
           </div>
-          </SectionTransition>
+          </div>
         </section>
 
         {/* ======================================================== */}
         {/* ROW 3: TRAVEL POLICY (Header Inside Text Col Left, Image Right) */}
         {/* ======================================================== */}
         <section id="policy" className="w-full pt-20 sm:pt-28 border-t border-gray-100">
-          <SectionTransition scrub={0.85} distance={40} scaleFrom={0.99}>
+          <div>
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-14 lg:gap-20 items-center">
             {/* Text Left (6 cols on Desktop) */}
-            <ScrollParallax layer="text" intensity={0.07} className="md:col-span-6 space-y-6">
+            <div className="md:col-span-6 space-y-6">
               {/* Big Header inside text column */}
-              <MaskedTextReveal scrub={0.8} distance={42} start="top 90%" end="top 55%">
+              <div>
                 <h2
                   className="font-chakra font-black uppercase text-2xl sm:text-3xl md:text-4xl lg:text-[40px] xl:text-[46px] leading-[1.08] tracking-[-0.03em] text-left"
                   style={{ fontFamily: "'Chakra Petch', sans-serif" }}
@@ -305,9 +284,9 @@ export default function AlternatingInfoSection() {
                     </>
                   )}
                 </h2>
-              </MaskedTextReveal>
+              </div>
 
-              <StaggeredCards itemSelector="[data-stagger-item]" stagger={0.09} distance={34} scrub={false} className="space-y-6">
+              <div className="space-y-6">
               <div data-stagger-item className="text-gray-700 text-sm sm:text-base lg:text-[17px] leading-relaxed space-y-4 font-normal">
                 {isMr ? (
                   <>
@@ -370,58 +349,44 @@ export default function AlternatingInfoSection() {
                   <ArrowUpRight size={18} className="stroke-[2.5] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </Link>
               </div>
-              </StaggeredCards>
-            </ScrollParallax>
+              </div>
+            </div>
 
             {/* Image Right (6 cols on Desktop) - Big in height, width and length */}
-            <ScrollParallax layer="image" intensity={0.13} className="md:col-span-6 flex items-center justify-center">
-              <ImageReveal
-                direction="left"
-                scaleFrom={1.08}
-                scrub={0.95}
-                parallax={false}
-                overflowVisible
-                className="w-full max-w-[760px] xl:max-w-[840px] flex items-center justify-center p-2 sm:p-4"
-              >
+            <div className="md:col-span-6 flex items-center justify-center">
+              <div className="w-full max-w-[760px] xl:max-w-[840px] flex items-center justify-center p-2 sm:p-4">
                 <img
                   src="/images/sections/policy-refund-white-theme.png"
                   alt="Traveller celebrating refund receipt"
                   className="w-full h-auto min-h-[340px] sm:min-h-[420px] md:min-h-[480px] lg:min-h-[540px] max-h-[760px] object-contain scale-110 sm:scale-115 md:scale-120 transition-transform duration-500 ease-out hover:scale-125 animate-float-gentle drop-shadow-md"
                 />
-              </ImageReveal>
-            </ScrollParallax>
+              </div>
+            </div>
           </div>
-          </SectionTransition>
+          </div>
         </section>
 
         {/* ======================================================== */}
         {/* ROW 4: GET IN TOUCH WITH UDAY TRAVELS (Image Left, Header Right) */}
         {/* ======================================================== */}
         <section id="contact" className="w-full pt-20 sm:pt-28 border-t border-gray-100">
-          <SectionTransition scrub={0.85} distance={40} scaleFrom={0.99}>
+          <div>
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-14 lg:gap-20 items-center">
             {/* Image Left (6 cols on Desktop) - Big in height, width and length */}
-            <ScrollParallax layer="image" intensity={0.13} className="md:col-span-6 order-2 md:order-1 flex items-center justify-center">
-              <ImageReveal
-                direction="right"
-                scaleFrom={1.08}
-                scrub={0.95}
-                parallax={false}
-                overflowVisible
-                className="w-full max-w-[760px] xl:max-w-[840px] flex items-center justify-center p-2 sm:p-4"
-              >
+            <div className="md:col-span-6 order-2 md:order-1 flex items-center justify-center">
+              <div className="w-full max-w-[760px] xl:max-w-[840px] flex items-center justify-center p-2 sm:p-4">
                 <img
                   src="/images/sections/contact-office-white-theme.png"
                   alt="Customer booking online from home"
                   className="w-full h-auto min-h-[340px] sm:min-h-[420px] md:min-h-[480px] lg:min-h-[540px] max-h-[760px] object-contain scale-110 sm:scale-115 md:scale-120 transition-transform duration-500 ease-out hover:scale-125 animate-float-gentle-delayed drop-shadow-md"
                 />
-              </ImageReveal>
-            </ScrollParallax>
+              </div>
+            </div>
 
             {/* Text Right (6 cols on Desktop) - Get In Touch With Uday Travels */}
-            <ScrollParallax layer="text" intensity={0.07} className="md:col-span-6 order-1 md:order-2 space-y-6">
+            <div className="md:col-span-6 order-1 md:order-2 space-y-6">
               {/* Big Header inside text column */}
-              <MaskedTextReveal scrub={0.8} distance={42} start="top 90%" end="top 55%">
+              <div>
                 <h2
                   className="font-chakra font-black uppercase text-2xl sm:text-3xl md:text-4xl lg:text-[42px] xl:text-[48px] leading-[1.08] tracking-[-0.03em] text-left"
                   style={{ fontFamily: "'Chakra Petch', sans-serif" }}
@@ -438,9 +403,9 @@ export default function AlternatingInfoSection() {
                     </>
                   )}
                 </h2>
-              </MaskedTextReveal>
+              </div>
 
-              <StaggeredCards itemSelector="[data-stagger-item]" stagger={0.09} distance={34} scrub={false} className="space-y-6">
+              <div className="space-y-6">
               <p data-stagger-item className="text-gray-700 text-sm sm:text-base lg:text-[17px] leading-relaxed font-normal">
                 {isMr
                   ? 'तिकीट बुकिंग, प्रवास वेळापत्रक किंवा कोणत्याही मदतीसाठी आम्ही सदैव तयार आहोत. तुम्ही फोन, ईमेल किंवा आमच्या ऑफिसला भेट देऊन संपर्क साधू शकता.'
@@ -484,10 +449,10 @@ export default function AlternatingInfoSection() {
                   <ArrowUpRight size={18} className="stroke-[2.5] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </a>
               </div>
-              </StaggeredCards>
-            </ScrollParallax>
+              </div>
+            </div>
           </div>
-          </SectionTransition>
+          </div>
         </section>
 
       </div>

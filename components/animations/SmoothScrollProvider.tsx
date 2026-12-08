@@ -67,7 +67,7 @@ export function SmoothScrollProvider({
   const rafCallbackRef = useRef<((time: number) => void) | null>(null)
 
   const isExcludedRoute = useMemo(
-    () => excludePrefixes.some((prefix) => pathname.startsWith(prefix)),
+    () => pathname === '/' || excludePrefixes.some((prefix) => pathname.startsWith(prefix)),
     [excludePrefixes, pathname]
   )
 

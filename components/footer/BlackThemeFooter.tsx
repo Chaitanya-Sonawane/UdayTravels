@@ -17,11 +17,6 @@ import {
   useSiteSettings,
 } from '@/lib/client/site-settings'
 import { useUserLanguage } from '@/lib/i18n/user-language'
-import {
-  ScrollParallax,
-  SectionTransition,
-  StaggeredCards,
-} from '@/components/animations'
 
 export default function BlackThemeFooter() {
   const s = useSiteSettings()
@@ -35,22 +30,16 @@ export default function BlackThemeFooter() {
 
   return (
     <footer className="border-t border-white/10 bg-[#0B0F19] text-white font-jakarta selection:bg-[#F8B018] selection:text-black">
-      <SectionTransition scrub={0.8} distance={36} scaleFrom={0.99}>
+      <div>
         <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-8 md:px-12 xl:px-16 pt-9 pb-6 sm:pt-11 sm:pb-7">
           {/* 3-Column Grid Section: Brand/Socials, Policies, Contact Us (Quick Links Removed) */}
-          <StaggeredCards
-            itemSelector="[data-stagger-item]"
-            stagger={0.1}
-            distance={36}
-            duration={0.85}
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-7 sm:gap-8 lg:gap-0"
-          >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-7 sm:gap-8 lg:gap-0">
             
             {/* Column 1: Brand, Tagline, Socials (5 cols) */}
             <div data-stagger-item className="sm:col-span-2 lg:col-span-5 lg:pr-10 lg:border-r lg:border-white/10 flex flex-col justify-between">
               <div>
                 {/* Yellow Speeding Bus Logo (Clean crop, no text artifacts) */}
-                <ScrollParallax layer="image" axis="x" intensity={0.08} reverse className="inline-block">
+                <div className="inline-block">
                   <Image
                     src="/images/sections/footer-bus-logo.png"
                     alt="Uday Travels Express Bus"
@@ -59,7 +48,7 @@ export default function BlackThemeFooter() {
                     className="h-14 sm:h-16 w-auto object-contain"
                     priority
                   />
-                </ScrollParallax>
+                </div>
 
               {/* Brand Title */}
               <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white mt-2">
@@ -223,7 +212,7 @@ export default function BlackThemeFooter() {
             </div>
           </div>
 
-        </StaggeredCards>
+        </div>
 
         {/* Divider above Copyright Bar */}
         <div className="border-t border-white/10 my-6" />
@@ -244,7 +233,7 @@ export default function BlackThemeFooter() {
           </a>
         </div>
       </div>
-      </SectionTransition>
+      </div>
 
       {/* DIRECT AT THE VERY LAST - LED DOT MATRIX FOOTER ("UDAY TRAVELS") */}
       <DotMatrixFooter />

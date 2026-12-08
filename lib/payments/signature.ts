@@ -7,6 +7,7 @@ export function verifyPaymentSignature(params: {
   signature: string
   secret?: string
 }): boolean {
+  if (!/^[a-f0-9]{64}$/i.test(params.signature)) return false
   const secret =
     params.secret ||
     resolveServerSecret({

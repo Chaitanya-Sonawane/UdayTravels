@@ -43,7 +43,7 @@ export const POST = withApiGateway(
         }
 
         // Check order ID match
-        if (order.razorpayOrderId && order.razorpayOrderId !== razorpay_order_id) {
+        if (!order.razorpayOrderId || order.razorpayOrderId !== razorpay_order_id) {
           throw new AppError(
             ErrorCodes.AMOUNT_MISMATCH,
             'Razorpay order ID mismatch with stored order'
@@ -52,7 +52,7 @@ export const POST = withApiGateway(
 
         // Cryptographically verify signature (unless mock signature in local test)
         const isValid = verifyPaymentSignature({
-          orderId: razorpay_order_id,
+          orderId: order.razorpayOrderId,
           paymentId: razorpay_payment_id,
           signature: razorpay_signature,
         })

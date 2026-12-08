@@ -368,10 +368,7 @@ function BookingSummaryContent() {
       // External Razorpay Checkout
       dispatch({ type: 'CHECKOUT' })
       openCheckout({
-        key:
-          orderData.keyId && orderData.keyId !== 'rzp_test_dummy_key_id'
-            ? orderData.keyId
-            : process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_U00WmPMLownfgs',
+        key: orderData.keyId,
         order_id: orderData.orderId,
         amount: orderData.amount,
         currency: orderData.currency || 'INR',
@@ -381,7 +378,6 @@ function BookingSummaryContent() {
           name: activePassengers[0]?.name || 'Passenger',
           contact: (userPhone || '9890066580').replace(/\D/g, '').slice(-10),
           email: userEmail || 'care@udaytravel.in',
-          vpa: 'success@razorpay',
         },
         theme: { color: '#F8B018' },
         modal: {
@@ -402,9 +398,7 @@ function BookingSummaryContent() {
           dispatch({ type: 'FAILED' })
           const errorMsg =
             errRes.error?.description || 'Payment was declined by gateway.'
-          setStatusMessage(
-            `⚠️ ${errorMsg} (Tip: Real UPI apps do not process test mode money. Use UPI: success@razorpay or click "⚡ 1-Click Instant Test Booking" below)`
-          )
+          setStatusMessage(errorMsg)
           getApiAuthHeaders().then((headers) => {
             fetch('/api/wallet/release-hold', {
               method: 'POST',
@@ -529,9 +523,7 @@ function BookingSummaryContent() {
 
   return (
     <main className="account-page seats-flow min-h-screen bg-[#F8F9FA] flex flex-col justify-between font-jakarta">
-      {process.env.NEXT_PUBLIC_RAZORPAY_MOCK !== 'true' && (
-        <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
-      )}
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" />
 
       {/* Top Header Navigation matching Choose Your Journey theme */}
       <header className="availability-header account-header sticky top-0 z-50 bg-white border-b border-gray-200 shadow-xs flex items-center justify-between">
@@ -598,17 +590,7 @@ function BookingSummaryContent() {
           <span className="sr-only">BOOKING SUMMARY.</span>
         </div>
 
-        {grp && holdToken && secondsLeft > 0 && (
-          <div
-            className="absolute right-4 sm:right-6 top-6 sm:top-8 z-10 inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-gray-950 bg-[#F8B018] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full shadow-[0_2px_12px_rgba(0,0,0,0.45)] border border-yellow-300 shrink-0 font-jakarta"
-            role="timer"
-            aria-live="polite"
-            aria-label={isMr ? `वेळ बाकी ${formattedHoldTime}` : `Hold expires in ${formattedHoldTime}`}
-          >
-            <Clock size={14} className="text-gray-950 stroke-[2.5]" />
-            <span>{isMr ? `सीट राखून ठेवण्याची वेळ: ${formattedHoldTime}` : `Hold expires in ${formattedHoldTime}`}</span>
-          </div>
-        )}
+
       </section>
 
       {/* Booking Shell overlapping hero */}
@@ -624,6 +606,17 @@ function BookingSummaryContent() {
             {isMr ? dateLabel(effectiveDate, 'mr') : tripDate} · {journey?.busName || (isMr ? 'उदय एक्सप्रेस' : 'Express Coach')}
           </span>
         </div>
+        {grp && holdToken && secondsLeft > 0 && (
+          <div
+            className="mb-4 inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-gray-950 bg-[#F8B018] px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full shadow-sm border border-yellow-300 shrink-0 font-jakarta"
+            role="timer"
+            aria-live="polite"
+            aria-label={isMr ? `वेळ बाकी ${formattedHoldTime}` : `Hold expires in ${formattedHoldTime}`}
+          >
+            <Clock size={14} className="text-gray-950 stroke-[2.5]" />
+            <span>{isMr ? `सीट राखून ठेवण्याची वेळ: ${formattedHoldTime}` : `Hold expires in ${formattedHoldTime}`}</span>
+          </div>
+        )}
         {/* Status Notice Banner (if triggered) */}
         {statusMessage && (
           <div className="mb-4">

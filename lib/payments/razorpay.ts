@@ -2,12 +2,15 @@ import { AppError, ErrorCodes } from '../errors/app-error'
 import { isProductionRuntime, resolveServerSecret } from '../server/env'
 import { validatePaise } from '../money'
 
+export function getRazorpayKeyId(): string {
+  const keyId = process.env.RAZORPAY_KEY_ID?.trim() || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID?.trim()
+  if (keyId && /^rzp_(test|live)_[A-Za-z0-9]+$/.test(keyId)) return keyId
+  if (!isProductionRuntime()) return 'rzp_test_U00WmPMLownfgs'
+  throw new AppError(ErrorCodes.INTERNAL_ERROR, 'Invalid Razorpay key ID configuration')
+}
+
 export function isRazorpayTestMode(): boolean {
-  const key_id =
-    process.env.RAZORPAY_KEY_ID ||
-    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
-    'rzp_test_U00WmPMLownfgs'
-  return key_id.startsWith('rzp_test_')
+  return getRazorpayKeyId().startsWith('rzp_test_')
 }
 
 export interface RazorpayOrderResult {
@@ -18,13 +21,7 @@ export interface RazorpayOrderResult {
 }
 
 function getRazorpayAuth(): { key_id: string; key_secret: string; authHeader: string } {
-  const key_id =
-    process.env.RAZORPAY_KEY_ID ||
-    process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ||
-    'rzp_test_U00WmPMLownfgs'
-  if (isProductionRuntime() && (!key_id || !key_id.startsWith('rzp_'))) {
-    throw new AppError(ErrorCodes.INTERNAL_ERROR, 'Invalid Razorpay key ID configuration')
-  }
+  const key_id = getRazorpayKeyId()
   const key_secret = resolveServerSecret({
     envVars: ['RAZORPAY_KEY_SECRET'],
     devFallback: 'N160Ry7FB4ByB1k0kvp4trEE',
