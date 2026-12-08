@@ -99,13 +99,16 @@ export async function cancelBooking(
   const isPartial = seatsToCancel.length < allPassengerSeats.length
   const fraction = seatsToCancel.length / allPassengerSeats.length
   const proratedTotalPaidPaise = Math.round(ticket.fare.totalPaise * fraction)
-  const split = compute2575Refund(proratedTotalPaidPaise)
+  // Round the cumulative fee once so separate partial cancellations match a full cancellation.
+  const previouslyCancelledPaise = (ticket.cancellationFeePaise ?? 0) + (ticket.refundPaise ?? 0)
+  const feePaise = compute2575Refund(previouslyCancelledPaise + proratedTotalPaidPaise).cancellationFeePaise -
+    compute2575Refund(previouslyCancelledPaise).cancellationFeePaise
   // Walk-in counter tickets use a shared staff UID and have no customer wallet.
   const isWalkInTicket = ticket.uid === 'admin_manual_booking'
-  const walletCreditPaise = isWalkInTicket ? 0 : split.walletCreditPaise
+  const walletCreditPaise = isWalkInTicket ? 0 : proratedTotalPaidPaise - feePaise
   const refundBreakdown: RefundBreakdown = {
     totalPaidPaise: proratedTotalPaidPaise,
-    feePaise: isWalkInTicket ? 0 : split.cancellationFeePaise,
+    feePaise: isWalkInTicket ? 0 : feePaise,
     netRefundPaise: isWalkInTicket ? proratedTotalPaidPaise : walletCreditPaise,
     sourceRefundPaise: isWalkInTicket ? proratedTotalPaidPaise : 0,
     walletRefundPaise: walletCreditPaise,
@@ -227,7 +230,7 @@ export async function cancelBooking(
         ...(!isWalkInTicket && { cancellationRefundDestination: 'WALLET' as const }),
         cancellationSource: isOperatorOverride ? 'MANUAL_ADMIN_OVERRIDE' : 'WEBAPP_USER_SELF_SERVICE',
         cancellationReason: reason || defaultCancelReason,
-        cancelledPassengers: [...((txTicket as any).cancelledPassengers || []), ...cancelledPassengers],
+        cancelledPassengers: [...(txTicket.cancelledPassengers ?? []), ...cancelledPassengers],
         updatedAt: nowIso,
       })
     }

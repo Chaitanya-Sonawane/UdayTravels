@@ -4,7 +4,7 @@ import { withApiGateway } from '@/lib/server/gateway'
 import { isProductionRuntime } from '@/lib/server/env'
 import { cancelBooking } from '@/lib/payments/cancel'
 import { TicketsRepository } from '@/lib/data/tickets.repo'
-import { AppError } from '@/lib/errors/app-error'
+import { AppError, ErrorCodes } from '@/lib/errors/app-error'
 import { buildCancellationNotification } from '@/lib/notifications/cancellation'
 import { compute2575Refund } from '@/lib/time/cancellation-format'
 
@@ -40,6 +40,9 @@ export const POST = withApiGateway<unknown, unknown, { ticketNo: string }>(
     // Check if ticket is already cancelled (idempotent recovery after disconnect/retry)
     const existingTicket = await TicketsRepository.getTicket(ticketNo).catch(() => null)
     if (existingTicket && existingTicket.status === 'CANCELLED') {
+      if (existingTicket.uid !== uid && uid !== 'admin' && uid !== 'driver') {
+        return new AppError(ErrorCodes.FORBIDDEN, 'You do not have permission to cancel this ticket').toResponse()
+      }
       const fallbackSplit = compute2575Refund(existingTicket.fare?.totalPaise || 0)
       const notif = buildCancellationNotification(existingTicket, {
         cancellationFeePaise: existingTicket.cancellationFeePaise ?? fallbackSplit.cancellationFeePaise,

@@ -31,6 +31,10 @@ export interface ConfirmBookingResult {
   isNewConfirmation: boolean
 }
 
+function getOnlinePaymentPaise(order: OrderDoc & { amountPaise?: number }): number {
+  return order.razorpayPaise ?? order.amountPaise ?? 0
+}
+
 export async function confirmBooking(
   params: ConfirmBookingParams
 ): Promise<ConfirmBookingResult> {
@@ -60,10 +64,7 @@ export async function confirmBooking(
 
   // Enforce strict arithmetic conservation on stored order amounts
   const orderWalletDebitPaise = existingOrder.walletDebitPaise ?? 0
-  const orderRazorpayPaise =
-    typeof existingOrder.razorpayPaise === 'number'
-      ? existingOrder.razorpayPaise
-      : ((existingOrder as any).amountPaise ?? 0)
+  const orderRazorpayPaise = getOnlinePaymentPaise(existingOrder)
 
   validatePaise(existingOrder.totalPaise, 'Order totalPaise', { positive: true })
   validatePaise(orderWalletDebitPaise, 'Order walletDebitPaise')
@@ -95,7 +96,7 @@ export async function confirmBooking(
       }
     | undefined
 
-  if (existingOrder.razorpayPaise > 0) {
+  if (orderRazorpayPaise > 0) {
     const rzpId = paymentId || existingOrder.razorpayPaymentId
     if (!rzpId) {
       throw new AppError(
@@ -106,7 +107,7 @@ export async function confirmBooking(
 
     paymentDetails = await fetchRazorpayPayment(
       rzpId,
-      existingOrder.razorpayPaise,
+      orderRazorpayPaise,
       existingOrder.razorpayOrderId
     )
 
@@ -131,7 +132,7 @@ export async function confirmBooking(
 
     // In Razorpay, payments may be in 'authorized' status requiring auto-capture
     if (paymentDetails.status === 'authorized') {
-      paymentDetails = await captureRazorpayPayment(rzpId, existingOrder.razorpayPaise)
+      paymentDetails = await captureRazorpayPayment(rzpId, orderRazorpayPaise)
     }
 
     if (paymentDetails.status !== 'captured') {
@@ -145,10 +146,10 @@ export async function confirmBooking(
       }
     }
 
-    if (paymentDetails.amount !== existingOrder.razorpayPaise) {
+    if (paymentDetails.amount !== orderRazorpayPaise) {
       throw new AppError(
         ErrorCodes.PAYMENT_AMOUNT_MISMATCH,
-        `Captured payment amount (${paymentDetails.amount} paise) does not match expected (${existingOrder.razorpayPaise} paise)`
+        `Captured payment amount (${paymentDetails.amount} paise) does not match expected (${orderRazorpayPaise} paise)`
       )
     }
   }
@@ -177,21 +178,30 @@ export async function confirmBooking(
   }
 
   try {
-    await db.runTransaction(async (t) => {
+    const concurrentConfirmation = await db.runTransaction(async (t) => {
       // Phase 1: Execute ALL transaction reads before ANY writes (required by Cloud Firestore)
       const order = await OrdersRepository.getOrderInTx(t, grp)
       if (!order) {
         throw new AppError(ErrorCodes.ORDER_NOT_FOUND, `Order ${grp} not found in transaction`)
       }
-      if (order.status === 'CONFIRMED') {
-        return // Already confirmed by concurrent request
+      if (order.status === 'CONFIRMED' && order.ticketNo) {
+        return { ticketNo: order.ticketNo, order, isNewConfirmation: false }
+      }
+      if (
+        order.status !== 'CREATED' ||
+        order.totalPaise !== existingOrder.totalPaise ||
+        (order.walletDebitPaise ?? 0) !== orderWalletDebitPaise ||
+        getOnlinePaymentPaise(order) !== orderRazorpayPaise ||
+        order.razorpayOrderId !== existingOrder.razorpayOrderId
+      ) {
+        throw new AppError(ErrorCodes.CONFLICT, 'Order changed during payment confirmation')
       }
 
       const busSeatsSnap = await t.get(
         db.collection('bus_seats').doc(`${order.tripId}_${order.travelDate}`)
       )
       const walletDoc =
-        order.walletDebitPaise > 0 ? await WalletsRepository.getWalletDocInTx(t, order.uid) : null
+        orderWalletDebitPaise > 0 ? await WalletsRepository.getWalletDocInTx(t, order.uid) : null
       const availSnap = await AvailabilityRepository.readAvailabilitySnapInTx(
         t,
         order.routeId,
@@ -217,12 +227,12 @@ export async function confirmBooking(
       }
 
       // Phase 2: Execute ALL transaction writes
-      if (order.walletDebitPaise > 0 && walletDoc) {
+      if (orderWalletDebitPaise > 0 && walletDoc) {
         WalletsRepository.finalizeDebitInTx(
           t,
           order.uid,
           grp,
-          order.walletDebitPaise,
+          orderWalletDebitPaise,
           ticketNo,
           walletDoc
         )
@@ -283,11 +293,11 @@ export async function confirmBooking(
           taxesPaise: 0,
         },
         payment: {
-          method: paymentDetails?.method || (order.walletDebitPaise > 0 ? 'WALLET' : 'ONLINE'),
+          method: paymentDetails?.method || (orderWalletDebitPaise > 0 ? 'WALLET' : 'ONLINE'),
           razorpayPaymentId: paymentDetails?.id,
           razorpayOrderId: paymentDetails?.order_id || order.razorpayOrderId,
-          walletDebitPaise: order.walletDebitPaise,
-          razorpayPaise: order.razorpayPaise,
+          walletDebitPaise: orderWalletDebitPaise,
+          razorpayPaise: orderRazorpayPaise,
           paidAt: nowIso,
         },
         bookedAt: nowIso,
@@ -321,10 +331,14 @@ export async function confirmBooking(
       // Mark Order as CONFIRMED
       OrdersRepository.updateOrderInTx(t, grp, {
         status: 'CONFIRMED',
+        walletDebitPaise: orderWalletDebitPaise,
+        razorpayPaise: orderRazorpayPaise,
         ticketNo,
         razorpayPaymentId: paymentDetails?.id,
       })
     })
+
+    if (concurrentConfirmation) return concurrentConfirmation
 
     // 4. Update permanent Firestore collections: bookings and trips
     try {

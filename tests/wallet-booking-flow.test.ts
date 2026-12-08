@@ -1,9 +1,12 @@
 import { describe, it, expect, vi } from 'vitest'
+import { NextRequest } from 'next/server'
+import { POST as cancelTicket } from '../app/api/tickets/[ticketNo]/cancel/route'
+import * as guard from '../lib/server/guard'
 import { confirmBooking } from '../lib/payments/confirm'
 import { cancelBooking } from '../lib/payments/cancel'
 import { WalletsRepository } from '../lib/data/wallets.repo'
 import { SeatsRepository } from '../lib/data/seats.repo'
-import { computeRefund } from '../lib/money/refund'
+import * as razorpay from '../lib/payments/razorpay'
 import * as refundModule from '../lib/payments/refund'
 
 describe('Uday Travels Wallet Booking & Split Payment Flow', () => {
@@ -94,6 +97,124 @@ describe('Uday Travels Wallet Booking & Split Payment Flow', () => {
     expect(bookingPaymentEntry?.balanceBeforePaise).toBe(50000)
     expect(bookingPaymentEntry?.balanceAfterPaise).toBe(30000)
     expect(bookingPaymentEntry?.referenceId).toBe(confirmResult.ticketNo)
+  })
+
+  it('balances the ledger through consecutive online, mixed and wallet-only bookings', async () => {
+    const db = (await import('../lib/firebase/admin')).getAdminDb()
+    const uid = 'wallet_cycle_user'
+    const date = '2099-12-20'
+    const fetchPayment = vi.spyOn(razorpay, 'fetchRazorpayPayment')
+      .mockImplementation(async (id, amount = 0, orderId = '') => ({
+        id, amount, order_id: orderId, status: 'captured', currency: 'INR',
+      }))
+    const externalRefund = vi.spyOn(razorpay, 'issueRazorpayRefund')
+    const authenticated = (actorUid: string): guard.AuthResult => ({
+      success: true,
+      uid: actorUid,
+      token: {
+        uid: actorUid, sub: actorUid, aud: 'wallet-test', iss: 'wallet-test',
+        iat: 0, auth_time: 0, exp: 4102444800,
+        firebase: { identities: {}, sign_in_provider: 'password' },
+      },
+    })
+    const auth = vi.spyOn(guard, 'requireUser').mockResolvedValue(authenticated(uid))
+
+    try {
+      const cycles = [
+        { walletDebit: 0, online: 20000, seatIds: ['A1'], booked: 0, cancelled: 15000 },
+        { walletDebit: 15000, online: 5000, seatIds: ['A1'], booked: 0, cancelled: 15000 },
+        { walletDebit: 15000, online: 0, seatIds: ['A1'], booked: 0, cancelled: 11250 },
+        { walletDebit: 0, online: 40002, seatIds: ['A1', 'A2'], booked: 11250, cancelled: 41251 },
+      ]
+
+      for (const [index, cycle] of cycles.entries()) {
+        const grp = `grp_wallet_cycle_${index}`
+        const totalPaise = cycle.walletDebit + cycle.online
+        const holdExpiresAt = Date.now() + 600000
+        await SeatsRepository.placeHold(tripId, date, cycle.seatIds, uid, grp, holdExpiresAt)
+        if (cycle.walletDebit) {
+          await db.runTransaction(async (tx) => {
+            const wallet = await WalletsRepository.getWalletDocInTx(tx, uid)
+            WalletsRepository.placeHoldInTx(tx, uid, grp, cycle.walletDebit, holdExpiresAt, wallet)
+          })
+        }
+
+        await db.collection('orders').doc(grp).set({
+          grp, uid, tripId, travelDate: date, routeId: 'AHM_PUN', status: 'CREATED',
+          busName: 'Uday Bus', seatIds: cycle.seatIds, totalPaise,
+          walletDebitPaise: cycle.walletDebit,
+          // The initial online booking uses the legacy persisted amount field.
+          ...(index === 0 ? { amountPaise: cycle.online } : { razorpayPaise: cycle.online }),
+          razorpayOrderId: `order_wallet_cycle_${index}`,
+          perSeatPaise: totalPaise / cycle.seatIds.length, holdExpiresAt,
+          passengers: cycle.seatIds.map((seat) => ({ seat, name: 'Test Traveler', gender: 'female', age: 30 })),
+          createdAt: new Date().toISOString(),
+        })
+
+        const params = {
+          grp,
+          paymentId: cycle.online ? `pay_wallet_cycle_${index}` : 'INTERNAL_WALLET_ONLY',
+          source: cycle.online ? 'VERIFY_API' as const : 'WALLET_ONLY' as const,
+        }
+        if (index === 0) {
+          fetchPayment.mockResolvedValueOnce({
+            id: params.paymentId, amount: 1, order_id: 'order_wallet_cycle_0',
+            status: 'captured', currency: 'INR',
+          })
+          await expect(confirmBooking(params)).rejects.toMatchObject({ code: 'PAYMENT_AMOUNT_MISMATCH' })
+          expect((await WalletsRepository.getWallet(uid)).balancePaise).toBe(0)
+        }
+
+        const confirmations = await Promise.all([confirmBooking(params), confirmBooking(params)])
+        const ticketNo = confirmations[0].ticketNo
+        expect(confirmations.map((result) => result.ticketNo)).toEqual([ticketNo, ticketNo])
+        expect(confirmations.filter((result) => result.isNewConfirmation)).toHaveLength(1)
+        expect(await WalletsRepository.getWallet(uid)).toMatchObject({
+          balancePaise: cycle.booked, availablePaise: cycle.booked, activeHolds: {},
+        })
+
+        const cancel = { ticketNo, callerUid: uid }
+        if (cycle.seatIds.length > 1) {
+          const partial = { ...cancel, selectedSeats: ['A1'] }
+          const attempts = await Promise.allSettled([cancelBooking(partial), cancelBooking(partial)])
+          expect(attempts.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+          await expect(cancelBooking(partial)).rejects.toThrow()
+          expect((await WalletsRepository.getWallet(uid)).balancePaise).toBe(26251)
+        }
+        const result = await cancelBooking(cancel)
+        const retryCancellation = () => cancelTicket(
+          new NextRequest(`http://localhost/api/tickets/${ticketNo}/cancel`, { method: 'POST' }),
+          { params: Promise.resolve({ ticketNo }) }
+        )
+        const retry = await retryCancellation()
+        expect(retry.status).toBe(200)
+        expect(await retry.json()).toMatchObject({
+          alreadyCancelled: true,
+          walletCreditPaise: totalPaise - Math.round(totalPaise * 0.25),
+        })
+        auth.mockResolvedValueOnce(authenticated('other_wallet_cycle_user'))
+        expect((await retryCancellation()).status).toBe(403)
+        expect((await WalletsRepository.getWallet(uid)).balancePaise).toBe(cycle.cancelled)
+        expect(result.ticket.payment.razorpayPaise).toBe(cycle.online)
+        expect(result.refund.sourceRefundPaise).toBe(0)
+
+        const ledger = (await WalletsRepository.getLedger(uid)).filter((entry) => entry.referenceId === ticketNo)
+        const debits = ledger.filter((entry) => entry.type === 'BOOKING_PAYMENT')
+        expect(debits.map((entry) => entry.amountPaise)).toEqual(cycle.walletDebit ? [-cycle.walletDebit] : [])
+        const credits = ledger.filter((entry) => entry.type === 'REFUND')
+        expect(credits).toHaveLength(cycle.seatIds.length)
+        expect(credits.reduce((sum, entry) => sum + entry.amountPaise, 0)).toBe(
+          totalPaise - Math.round(totalPaise * 0.25)
+        )
+      }
+
+      expect(fetchPayment).toHaveBeenCalledWith('pay_wallet_cycle_0', 20000, 'order_wallet_cycle_0')
+      expect(externalRefund).not.toHaveBeenCalled()
+    } finally {
+      fetchPayment.mockRestore()
+      externalRefund.mockRestore()
+      auth.mockRestore()
+    }
   })
 
   it('credits 75% of the fare to the wallet on mixed-payment cancellation', async () => {
