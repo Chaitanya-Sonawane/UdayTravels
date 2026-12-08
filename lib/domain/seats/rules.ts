@@ -503,6 +503,16 @@ export function suggestSeats(
   const isFemaleOnly = hasFemale && !hasMale
   const prefersRearArea = group.pax.some((p) => p.prefs?.area === 'rear')
   const allowRearFamilyTogether = Boolean(group.family && isMixedGender)
+  const requestedArea = group.pax[0]?.prefs?.area
+  const startsEmptyCoach =
+    nPax === 1 &&
+    isMaleOnly &&
+    (!requestedArea || requestedArea === 'any') &&
+    (template?.allSeatIds ?? ALL_SEAT_IDS).every((seatId) => {
+      const seat = normalized[seatId]
+      return seat?.state === 'BLOCKED' || isSeatFree(seat, now)
+    })
+
 
   const suggestions: Suggestion[] = []
   const seenCombos = new Map<string, number>()
@@ -609,7 +619,7 @@ export function suggestSeats(
       const rearSeatCount = seatIds.filter((s) => REAR_BENCH_SET.has(s)).length
       if (isFemaleOnly) {
         rearPolicyDelta = -(60 + 45 * rearSeatCount)
-      } else if (isMaleOnly) {
+      } else if (isMaleOnly && !startsEmptyCoach) {
         rearPolicyDelta = isAllRearBench ? 25 : 10
       } else if (useFamilyCoPax) {
         rearPolicyDelta = 25

@@ -588,6 +588,20 @@ describe('Passenger preferences on the assigned coach', () => {
     }, Date.now()).ok).toBe(true)
   })
 
+  it('starts the first male passenger at the front of an empty 55-seat coach', () => {
+    const now = Date.now()
+    const recommend = (seatStates: Record<string, SeatState>, prefs?: Prefs) =>
+      suggestSeats(seatStates, { family: false, pax: [{ gender: 'M', age: 30, prefs }] },
+        now, now + 86400000, BUS_55_TEMPLATE)[0]?.seatIds
+
+    expect(recommend({})).toEqual(['1'])
+    expect(recommend({}, { seatType: 'aisle', area: 'any' })).toEqual(['2'])
+    expect(recommend({ '1': { state: 'BLOCKED' } })).toEqual(['2'])
+    expect(recommend({ '1': { state: 'HELD', gender: 'F', holdExpiresAt: now - 1 } })).toEqual(['1'])
+    expect(recommend({}, { seatType: 'window', area: 'rear' })).toEqual(['J1'])
+    expect(recommend({ D4: { state: 'CONFIRMED', gender: 'F' } })).toEqual(['J1'])
+  })
+
   it('keeps 55-seat suggestions within the assigned seat map before ranking', () => {
     const now = Date.now()
     const onlyFree = 'A1'

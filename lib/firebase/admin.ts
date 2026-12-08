@@ -460,6 +460,10 @@ let isLiveFirestoreUnavailable = Boolean(
   isVitest
 )
 
+export function isUsingLocalFirestore(): boolean {
+  return isLiveFirestoreUnavailable
+}
+
 let hasCheckedDns = false
 
 function checkDnsConnectivity() {

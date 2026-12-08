@@ -11,6 +11,16 @@ export interface FormattedAuthError {
   action?: AuthActionConfig
 }
 
+const firebaseConfigurationPattern =
+  /configuration-not-found|operation-not-allowed|invalid-api-key|api-key-not-valid|api_key_(?:invalid|http_referrer_blocked|service_blocked)|unauthorized-domain|app-not-authorized|requests from referer|requests-from-referer|configuration_not_found|operation_not_allowed/i
+
+export function isFirebaseConfigurationError(error: unknown): boolean {
+  if (typeof error === 'string') return firebaseConfigurationPattern.test(error)
+  if (!error || typeof error !== 'object') return false
+  return ('code' in error && firebaseConfigurationPattern.test(String(error.code))) ||
+    ('message' in error && firebaseConfigurationPattern.test(String(error.message)))
+}
+
 /**
  * Maps raw Firebase authentication errors or network exceptions into
  * user-friendly, structured, actionable errors matching Uday Travels branding.
@@ -184,8 +194,8 @@ export function parseAuthError(
     return {
       code: 'auth/configuration-not-found',
       title: 'Authentication Notice',
-      message: 'Cloud authentication is initializing. Local session fallback has been engaged.',
-      suggestion: 'Please tap Retry to complete your sign-in or registration.',
+      message: 'Sign-in is temporarily unavailable on this site.',
+      suggestion: 'Try again later or contact support if the issue continues.',
       action: {
         label: 'Retry Sign In',
         type: 'retry',
@@ -193,23 +203,14 @@ export function parseAuthError(
     }
   }
 
-  // 10. API Key / Domain restriction
-  if (
-    rawCode === 'auth/api-key-not-valid' ||
-    rawCode === 'auth/invalid-api-key' ||
-    rawCode === 'auth/unauthorized-domain' ||
-    rawMsg.includes('api-key') ||
-    rawMsg.includes('unauthorized-domain')
-  ) {
+  // 10. API key or domain restriction
+  if (isFirebaseConfigurationError(err)) {
     return {
       code: 'auth/api-key-not-valid',
-      title: 'Authentication Notice',
-      message: 'The cloud service encountered a domain or key configuration restriction.',
-      suggestion: 'Local fallback session has been engaged. Please retry.',
-      action: {
-        label: 'Retry Now',
-        type: 'retry',
-      },
+      title: 'Sign-in Unavailable',
+      message: 'This site could not connect to its sign-in service.',
+      suggestion: 'Try again later or contact support if the issue continues.',
+      action: { label: 'Try Again', type: 'retry' },
     }
   }
 

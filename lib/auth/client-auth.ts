@@ -5,13 +5,14 @@ import {
   signOut,
   onAuthStateChanged,
   User,
+  type Auth,
   browserLocalPersistence,
   setPersistence,
 } from 'firebase/auth'
 import { doc, setDoc } from 'firebase/firestore'
-import { getClientAuth, getClientDb, getApiAuthHeaders } from '../firebase/client'
+import { getClientAuth, getClientDb, getApiAuthHeaders, isClientOfflineMode } from '../firebase/client'
 import { UserProfile, AccountCreateInput, SavedPassenger } from '../schema/account'
-import { parseAuthError, UdayAuthError } from './auth-errors'
+import { isFirebaseConfigurationError, parseAuthError, UdayAuthError } from './auth-errors'
 import { useBookingStore } from '@/lib/booking-store'
 
 export function syncAccountToBookingStore(
@@ -191,21 +192,39 @@ function createSyntheticUser(
   } as unknown as User
 }
 
+function getConfiguredAccountAuth(): Auth | null {
+  if (isClientOfflineMode()) return null
+  try {
+    return getClientAuth()
+  } catch (error) {
+    if (isFirebaseConfigurationError(error)) return null
+    throw error
+  }
+}
+
+async function initializeAccountAuth(): Promise<Auth> {
+  const auth = getConfiguredAccountAuth()
+  if (!auth) {
+    throw Object.assign(new Error('Firebase configuration unavailable'), { code: 'auth/configuration-not-found' })
+  }
+  try {
+    await setPersistence(auth, browserLocalPersistence)
+  } catch {}
+  return auth
+}
+
 export async function signUpUser(
   identifier: string,
   password: string,
   profile: AccountCreateInput
 ): Promise<{ user: User; profile: UserProfile }> {
-  const auth = getClientAuth()
-  try {
-    await setPersistence(auth, browserLocalPersistence)
-  } catch {}
-
+  let auth: Auth | undefined
   const emailToUse = normalizeAuthIdentifier(profile.email || identifier)
   let user: User | null = null
 
   // 1. Try Firebase Cloud Auth first
   try {
+    auth = await initializeAccountAuth()
     const credential = await createUserWithEmailAndPassword(auth, emailToUse, password)
     user = credential.user
     if (typeof window !== 'undefined') {
@@ -217,18 +236,11 @@ export async function signUpUser(
     }
   } catch (fbErr: any) {
     const code = fbErr?.code || ''
-    const msg = fbErr?.message || ''
     const isCloudConfigIssue =
-      code === 'auth/configuration-not-found' ||
-      code === 'auth/operation-not-allowed' ||
-      code === 'auth/api-key-not-valid' ||
-      code === 'auth/invalid-api-key' ||
-      code === 'auth/unauthorized-domain' ||
+      isFirebaseConfigurationError(fbErr) ||
       code === 'auth/network-request-failed' ||
       code === 'auth/web-storage-unsupported' ||
-      code === 'auth/operation-not-supported-in-this-environment' ||
-      msg.includes('CONFIGURATION_NOT_FOUND') ||
-      msg.includes('OPERATION_NOT_ALLOWED')
+      code === 'auth/operation-not-supported-in-this-environment'
 
     if (!isCloudConfigIssue && (code === 'auth/email-already-in-use' || code === 'auth/weak-password' || code === 'auth/invalid-email')) {
       const parsed = parseAuthError(fbErr, { identifier: profile.mobile || identifier, mode: 'register' })
@@ -255,14 +267,14 @@ export async function signUpUser(
     } catch {
       data = { success: false, error: 'Registration service temporarily unavailable. Please retry.' }
     }
-    if (!res.ok || !data || !data.success) {
-      const errorMsg = data?.error?.message || data?.error || 'Registration failed'
-      const parsed = parseAuthError(errorMsg, { identifier: profile.mobile || identifier, mode: 'register' })
+    if (!res.ok || !data?.success || !data.token || !data.user?.uid) {
+      const error = data?.error || 'Registration failed'
+      const parsed = parseAuthError(error, { identifier: profile.mobile || identifier, mode: 'register' })
       throw new UdayAuthError(parsed)
     }
 
     // Try hydrating Firebase Client Auth if server issued a customToken
-    if (data.customToken) {
+    if (auth && data.customToken) {
       try {
         const customCred = await signInWithCustomToken(auth, data.customToken)
         if (typeof window !== 'undefined') {
@@ -359,15 +371,12 @@ export async function signInUser(
   identifier: string,
   password: string
 ): Promise<User> {
-  const auth = getClientAuth()
-  try {
-    await setPersistence(auth, browserLocalPersistence)
-  } catch {}
-
+  let auth: Auth | undefined
   const emailToUse = normalizeAuthIdentifier(identifier)
 
   // 1. Try Firebase Client Auth
   try {
+    auth = await initializeAccountAuth()
     const credential = await signInWithEmailAndPassword(auth, emailToUse, password)
     if (typeof window !== 'undefined') {
       try {
@@ -380,18 +389,11 @@ export async function signInUser(
     return credential.user
   } catch (fbErr: any) {
     const code = fbErr?.code || ''
-    const msg = fbErr?.message || ''
     const isCloudConfigIssue =
-      code === 'auth/configuration-not-found' ||
-      code === 'auth/operation-not-allowed' ||
-      code === 'auth/api-key-not-valid' ||
-      code === 'auth/invalid-api-key' ||
-      code === 'auth/unauthorized-domain' ||
+      isFirebaseConfigurationError(fbErr) ||
       code === 'auth/network-request-failed' ||
       code === 'auth/web-storage-unsupported' ||
-      code === 'auth/operation-not-supported-in-this-environment' ||
-      msg.includes('CONFIGURATION_NOT_FOUND') ||
-      msg.includes('OPERATION_NOT_ALLOWED')
+      code === 'auth/operation-not-supported-in-this-environment'
 
     if (
       !isCloudConfigIssue &&
@@ -416,14 +418,14 @@ export async function signInUser(
     } catch {
       data = { success: false, error: 'Authentication service temporarily unavailable. Please retry.' }
     }
-    if (!res.ok || !data || !data.success) {
-      const errorMsg = data?.error?.message || data?.error || 'Login failed'
-      const parsed = parseAuthError(errorMsg, { identifier, mode: 'login' })
+    if (!res.ok || !data?.success || !data.token || !data.user?.uid) {
+      const error = data?.error || 'Login failed'
+      const parsed = parseAuthError(error, { identifier, mode: 'login' })
       throw new UdayAuthError(parsed)
     }
 
     // Prefer real Firebase Client Auth session via customToken when available
-    if (data.customToken) {
+    if (auth && data.customToken) {
       try {
         const customCred = await signInWithCustomToken(auth, data.customToken)
         if (typeof window !== 'undefined') {
@@ -523,13 +525,13 @@ export async function signOutUser(): Promise<void> {
 }
 
 export function subscribeToAuth(callback: (user: User | null) => void): () => void {
-  const auth = getClientAuth()
+  const auth = getConfiguredAccountAuth()
 
   // 1. Initial notification from local session if user is logged in
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('uday_auth_token')
     const uid = localStorage.getItem('uday_current_uid')
-    if (token && uid && !auth.currentUser) {
+    if (token && uid && !auth?.currentUser) {
       const profileStr = localStorage.getItem('uday_user_profile')
       const profile = profileStr ? JSON.parse(profileStr) : null
       const synUser = createSyntheticUser(
@@ -542,11 +544,13 @@ export function subscribeToAuth(callback: (user: User | null) => void): () => vo
         token
       )
       callback(synUser)
+    } else if (!auth) {
+      callback(null)
     }
   }
 
   // 2. Firebase onAuthStateChanged
-  const unsubFb = onAuthStateChanged(auth, (user) => {
+  const unsubFb = auth ? onAuthStateChanged(auth, (user) => {
     if (user) {
       callback(user)
     } else if (typeof window !== 'undefined') {
@@ -572,7 +576,7 @@ export function subscribeToAuth(callback: (user: User | null) => void): () => vo
     } else {
       callback(null)
     }
-  })
+  }) : undefined
 
   // 3. Listen for local auth changes
   const handleLocalChange = (e: any) => {
@@ -590,7 +594,7 @@ export function subscribeToAuth(callback: (user: User | null) => void): () => vo
   }
 
   return () => {
-    unsubFb()
+    unsubFb?.()
     if (typeof window !== 'undefined') {
       window.removeEventListener('uday_auth_changed', handleLocalChange)
     }

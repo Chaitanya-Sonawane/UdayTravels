@@ -183,14 +183,14 @@ function BookingSummaryContent() {
               return
             }
             useBookingStore.getState().clear()
-            window.location.href = `/ticket/${matched.ticketNo}`
+            router.replace(`/ticket/${encodeURIComponent(matched.ticketNo)}`)
           }
         }
       } catch {}
     }
     checkConfirmed()
     return () => { active = false }
-  }, [grp, currentUser])
+  }, [grp, currentUser, router])
 
   // Format date helper
   const tripDate = effectiveDate
@@ -293,9 +293,9 @@ function BookingSummaryContent() {
         const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
         localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
       } catch {}
-      window.location.assign(`/ticket/${encodeURIComponent(destTicket)}`)
+      router.replace(`/ticket/${encodeURIComponent(destTicket)}`)
     }
-  }, [])
+  }, [router])
 
   const handleProceed = async () => {
     if (expired) {

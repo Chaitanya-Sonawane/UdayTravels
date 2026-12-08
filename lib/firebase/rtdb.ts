@@ -1,4 +1,6 @@
 import { getClientRtdb } from './client'
+import { isUsingLocalFirestore } from './admin'
+import { isProductionRuntime } from '../server/env'
 import {
   ref as clientRef,
   set as clientSet,
@@ -28,7 +30,8 @@ function isOfflineRtdb() {
   return (
     process.env.USE_DEV_DB === 'true' ||
     process.env.FIREBASE_OFFLINE === 'true' ||
-    process.env.NODE_ENV === 'test'
+    process.env.NODE_ENV === 'test' ||
+    (!isProductionRuntime() && isUsingLocalFirestore())
   )
 }
 

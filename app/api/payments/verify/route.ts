@@ -82,7 +82,7 @@ export const POST = withApiGateway(
       source: 'VERIFY_API',
     })
 
-    const ticketDoc = await TicketsRepository.getTicket(result.ticketNo)
+    const ticketDoc = result.ticket ?? await TicketsRepository.getTicket(result.ticketNo)
 
     return NextResponse.json({
       success: true,

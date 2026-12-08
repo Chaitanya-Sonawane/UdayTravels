@@ -1565,6 +1565,7 @@
 }
 .availability-page { min-height:100vh; background:#F3F4F6; color:#111827; padding-bottom:3.5rem; }
 .availability-header { position: -webkit-sticky; position: sticky; top: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 1rem; background: #ffffff; border-bottom: 1px solid #E5E7EB; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+.availability-page > .availability-header { position: static; }
 .availability-header button { display:grid; place-items:center; width:44px; height:44px; border:0; background:none; color:#374151; }
 .availability-logo { display:flex; align-items:center; gap:.6rem; color:#111827; text-decoration:none; font-size:.75rem; letter-spacing:.15em; }
 .availability-hero,
@@ -1630,22 +1631,11 @@
   .seats-hero h1 { font-size: clamp(1.85rem, 8.2vw, 2.45rem) !important; line-height: .92 !important; }
 }
 .availability-search {
-  position: relative;
-  z-index: 3;
-  margin: -24px auto 0;
+  margin: 1rem auto 0;
   padding: 0 1rem;
   width: 100%;
   max-width: 440px;
   box-sizing: border-box;
-}
-.availability-search.has-results {
-  margin-top: 0;
-  position: sticky;
-  top: 64px;
-  padding-top: .5rem;
-  padding-bottom: .5rem;
-  background: #F3F4F6;
-  box-shadow: 0 3px 12px rgba(17,24,39,.08);
 }
 .search-card {
   border: 1px solid #E5E7EB;
@@ -1918,14 +1908,12 @@
   max-width: 440px;
   margin: 1.25rem auto 0;
   padding: 0 1rem;
-  scroll-margin-top: 140px;
   box-sizing: border-box;
 }
 
 @media (min-width: 640px) {
   .availability-search {
     max-width: 620px;
-    margin-top: -36px;
     padding: 0 1.5rem;
   }
   .availability-results {
@@ -1960,10 +1948,6 @@
   }
   .availability-search {
     max-width: 1320px;
-    padding-left: 2rem;
-    padding-right: 2rem;
-  }
-  .availability-search.has-results {
     padding-left: 2rem;
     padding-right: 2rem;
   }

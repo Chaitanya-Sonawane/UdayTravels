@@ -226,7 +226,7 @@ function AvailabilityContent() {
       />
       <Hero />
 
-      <section className={`availability-search ${ready ? 'has-results' : ''}`}>
+      <section className="availability-search">
         {isWomenBooking && (
           <div className="bg-pink-50/90 border border-pink-200 text-pink-950 rounded-2xl p-3.5 mb-4 flex items-center gap-3 shadow-2xs animate-in fade-in duration-200">
             <div className="w-8 h-8 rounded-xl bg-pink-100 flex items-center justify-center text-pink-600 shrink-0 text-base">

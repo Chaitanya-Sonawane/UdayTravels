@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import { confirmBooking } from '../lib/payments/confirm'
+import { BookingsRepository } from '../lib/data/bookings.repo'
+import { TripsRepository } from '../lib/data/trips.repo'
+import * as realtimeSeats from '../lib/firebase/rtdb'
 import { OrdersRepository } from '../lib/data/orders.repo'
 import { SeatsRepository } from '../lib/data/seats.repo'
 import { TicketsRepository } from '../lib/data/tickets.repo'
@@ -63,12 +66,36 @@ describe('Authoritative Booking Confirmation Engine', () => {
       contact: '9890066580',
     })
 
-    // 3. Confirm booking
-    const result = await confirmBooking({
+    // Keep the booking mirror pending and check that the other mirrors can start.
+    const bookingMirror = BookingsRepository.createBooking.bind(BookingsRepository)
+    let releaseBookingMirror!: () => void
+    const bookingMirrorGate = new Promise<void>((resolve) => { releaseBookingMirror = resolve })
+    const bookings = vi.spyOn(BookingsRepository, 'createBooking').mockImplementation(async (booking) => {
+      await bookingMirrorGate
+      await bookingMirror(booking)
+    })
+    const trips = vi.spyOn(TripsRepository, 'recordBookingInTrip')
+    const realtime = vi.spyOn(realtimeSeats, 'bookSeatsInRtdb')
+    const confirmation = confirmBooking({
       grp,
       paymentId: 'pay_mock_rzp_456',
       source: 'VERIFY_API',
     })
+    try {
+      await vi.waitFor(() => {
+        expect(bookings).toHaveBeenCalledOnce()
+        expect(trips).toHaveBeenCalledOnce()
+        expect(realtime).toHaveBeenCalledOnce()
+      })
+    } finally {
+      releaseBookingMirror()
+      await confirmation
+      bookings.mockRestore()
+      trips.mockRestore()
+      realtime.mockRestore()
+    }
+    const result = await confirmation
+    expect(result.ticket).toMatchObject({ ticketNo: result.ticketNo, status: 'CONFIRMED' })
 
     expect(result.ticketNo).toBeDefined()
     expect(result.ticketNo.startsWith('UT')).toBe(true)

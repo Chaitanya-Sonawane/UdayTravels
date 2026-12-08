@@ -29,6 +29,7 @@ export interface ConfirmBookingResult {
   ticketNo: string
   order: OrderDoc
   isNewConfirmation: boolean
+  ticket?: TicketDoc
 }
 
 function getOnlinePaymentPaise(order: OrderDoc & { amountPaise?: number }): number {
@@ -178,7 +179,7 @@ export async function confirmBooking(
   }
 
   try {
-    const concurrentConfirmation = await db.runTransaction(async (t) => {
+    const confirmation = await db.runTransaction<ConfirmBookingResult>(async (t) => {
       // Phase 1: Execute ALL transaction reads before ANY writes (required by Cloud Firestore)
       const order = await OrdersRepository.getOrderInTx(t, grp)
       if (!order) {
@@ -328,20 +329,26 @@ export async function confirmBooking(
         PaymentsRepository.createPaymentInTx(t, paymentDoc)
       }
 
-      // Mark Order as CONFIRMED
-      OrdersRepository.updateOrderInTx(t, grp, {
-        status: 'CONFIRMED',
+      const confirmationUpdate = {
+        status: 'CONFIRMED' as const,
         walletDebitPaise: orderWalletDebitPaise,
         razorpayPaise: orderRazorpayPaise,
         ticketNo,
         razorpayPaymentId: paymentDetails?.id,
-      })
+      }
+      OrdersRepository.updateOrderInTx(t, grp, confirmationUpdate)
+      return {
+        ticketNo,
+        ticket: ticketDoc,
+        order: { ...order, ...confirmationUpdate, updatedAt: nowIso },
+        isNewConfirmation: true,
+      }
     })
 
-    if (concurrentConfirmation) return concurrentConfirmation
+    if (!confirmation.isNewConfirmation) return confirmation
 
-    // 4. Update permanent Firestore collections: bookings and trips
-    try {
+    // Sync the independent mirrors in parallel before handing off the ticket.
+    const syncBooking = async () => {
       const bookingDoc: BookingDocument = {
         id: grp,
         bookingId: grp,
@@ -383,17 +390,9 @@ export async function confirmBooking(
         updatedAt: nowIso,
       }
       await BookingsRepository.createBooking(bookingDoc)
-      await TripsRepository.recordBookingInTrip(
-        existingOrder.tripId,
-        existingOrder.seatIds.length,
-        existingOrder.seatIds
-      )
-    } catch {
-      // Non-blocking secondary bookings/trips sync
     }
 
-    // 5. Update Firebase Realtime Database live seat states
-    try {
+    const syncRealtimeSeats = async () => {
       const seatGenders: Record<string, 'Male' | 'Female'> = {}
       for (const p of existingOrder.passengers || []) {
         const sId = p.seat
@@ -411,9 +410,17 @@ export async function confirmBooking(
         bookingId: grp,
         seatGenders,
       })
-    } catch {
-      // Non-blocking RTDB seat mirror sync
     }
+
+    await Promise.allSettled([
+      syncBooking(),
+      TripsRepository.recordBookingInTrip(
+        existingOrder.tripId,
+        existingOrder.seatIds.length,
+        existingOrder.seatIds
+      ),
+      syncRealtimeSeats(),
+    ])
 
     // Notify real-time SSE stream listeners
     notifySeatChartUpdate({
@@ -422,13 +429,7 @@ export async function confirmBooking(
       route: existingOrder.routeId,
     })
 
-    const updatedOrder = (await OrdersRepository.getOrder(grp)) || existingOrder
-    const resolvedTicketNo = updatedOrder.ticketNo || ticketNo
-    return {
-      ticketNo: resolvedTicketNo,
-      order: updatedOrder,
-      isNewConfirmation: true,
-    }
+    return confirmation
   } catch (err: unknown) {
     // If confirmation failed because seats were lost after payment, issue auto-refund intent
     if (paymentDetails && err instanceof AppError && err.code === ErrorCodes.SEAT_OWNERSHIP_FAILED) {

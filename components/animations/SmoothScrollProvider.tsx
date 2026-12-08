@@ -51,7 +51,7 @@ export interface SmoothScrollProviderProps {
   preloadImages?: string[]
 }
 
-const DEFAULT_EXCLUDE_PREFIXES = ['/admin', '/driver']
+const DEFAULT_EXCLUDE_PREFIXES = ['/admin', '/driver', '/availability']
 
 export function SmoothScrollProvider({
   children,
