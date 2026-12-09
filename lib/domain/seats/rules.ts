@@ -495,7 +495,8 @@ export function suggestSeats(
   const nPax = group.pax.length
   if (nPax === 0 || nPax > FAMILY_MAX) return []
 
-  const REAR_BENCH_SET = new Set<string>(REAR_BENCH_SEATS)
+  const REAR_BENCH_SET = new Set<string>(template?.rearBench ?? REAR_BENCH_SEATS)
+  const FRONT_SET = new Set<string>(template?.frontSeats ?? FRONT_ROW_SEATS)
   const hasMale = group.pax.some((p) => p.gender === 'M')
   const hasFemale = group.pax.some((p) => p.gender === 'F')
   const isMixedGender = hasMale && hasFemale
@@ -503,15 +504,6 @@ export function suggestSeats(
   const isFemaleOnly = hasFemale && !hasMale
   const prefersRearArea = group.pax.some((p) => p.prefs?.area === 'rear')
   const allowRearFamilyTogether = Boolean(group.family && isMixedGender)
-  const requestedArea = group.pax[0]?.prefs?.area
-  const startsEmptyCoach =
-    nPax === 1 &&
-    isMaleOnly &&
-    (!requestedArea || requestedArea === 'any') &&
-    (template?.allSeatIds ?? ALL_SEAT_IDS).every((seatId) => {
-      const seat = normalized[seatId]
-      return seat?.state === 'BLOCKED' || isSeatFree(seat, now)
-    })
 
 
   const suggestions: Suggestion[] = []
@@ -611,22 +603,52 @@ export function suggestSeats(
       }
     }
 
-    // Rear Bench J1..J6 Preference Policy:
-    // Strongly prefer J1..J6 for men OR for men + women booking together (family),
-    // while prioritizing H/I & main rows A..I for female-only travelers (unless full).
+    // First priority to front seats when passenger has not specifically chosen middle/rear
+    let frontPriorityBonus = 0
+    if (!prefersRearArea && group.pax.every((p) => !p.prefs?.area || p.prefs.area === 'any' || p.prefs.area === 'front')) {
+      let sum = 0
+      for (const sId of seatIds) {
+        if (FRONT_SET.has(sId)) {
+          sum += 22
+        } else if (!REAR_BENCH_SET.has(sId)) {
+          const rowChar = sId.charAt(0)
+          const rowIdx = ALL_SEAT_ROWS.indexOf(rowChar as (typeof ALL_SEAT_ROWS)[number])
+          if (rowIdx >= 0 && rowIdx <= 8) {
+            sum += Math.max(2, 20 - rowIdx * 2)
+          } else {
+            const num = Number(sId)
+            if (Number.isFinite(num) && num >= 5 && num <= 28) {
+              sum += Math.max(2, 20 - Math.floor((num - 5) / 4) * 2)
+            }
+          }
+        }
+      }
+      frontPriorityBonus = Math.round(sum / nPax)
+    }
+
+    // Rear Bench (J line) Policy:
+    // Unless rear area is explicitly requested (or 6-pax mixed-gender family requires J1..J6),
+    // keep J-line seats behind all front & main rows (A..I) so J-line is only suggested
+    // to males once regular seats are fulfilled.
     let rearPolicyDelta = 0
     if (usesRearBench) {
       const rearSeatCount = seatIds.filter((s) => REAR_BENCH_SET.has(s)).length
       if (isFemaleOnly) {
-        rearPolicyDelta = -(60 + 45 * rearSeatCount)
-      } else if (isMaleOnly && !startsEmptyCoach) {
-        rearPolicyDelta = isAllRearBench ? 25 : 10
-      } else if (useFamilyCoPax) {
+        rearPolicyDelta = -(180 + 45 * rearSeatCount)
+      } else if (isMaleOnly) {
+        if (prefersRearArea) {
+          rearPolicyDelta = isAllRearBench ? 25 : 10
+        } else {
+          rearPolicyDelta = -(120 + 30 * rearSeatCount)
+        }
+      } else if (useFamilyCoPax && (prefersRearArea || nPax === 6)) {
         rearPolicyDelta = 25
+      } else {
+        rearPolicyDelta = -(160 + 45 * rearSeatCount)
       }
     }
 
-    const totalScore = baseScore + prefScore + rearPolicyDelta
+    const totalScore = baseScore + prefScore + frontPriorityBonus + rearPolicyDelta
     const prevIdx = seenCombos.get(key)
     if (prevIdx !== undefined) {
       const existing = suggestions[prevIdx]

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useReducer, useCallback, Suspense } from 'react'
+import React, { useState, useEffect, useReducer, useCallback, useRef, Suspense } from 'react'
 import Link from 'next/link'
 import Script from 'next/script'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -83,6 +83,7 @@ function BookingSummaryContent() {
 
   const [paymentState, dispatch] = useReducer(paymentReducer, 'idle')
   const isProceeding = ['creating_order', 'verifying', 'checkout_open', 'success'].includes(paymentState)
+  const redirectingToTicketRef = useRef(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [walletAvailablePaise, setWalletAvailablePaise] = useState(0)
   const [useWallet, setUseWallet] = useState(false)
@@ -154,8 +155,12 @@ function BookingSummaryContent() {
   }, [router])
 
   // Block direct URL navigation to /booking/summary without an active seat hold & passenger details
+  // Never redirect back to /availability once payment succeeded or ticket redirect is underway
   useEffect(() => {
     if (typeof window === 'undefined') return
+    if (redirectingToTicketRef.current || paymentState === 'success' || paymentState === 'verifying') {
+      return
+    }
     const storeState = useBookingStore.getState()
     const hasHold = Boolean(storeState.grp && storeState.holdToken)
     const paxList = storeState.passengers || []
@@ -163,7 +168,7 @@ function BookingSummaryContent() {
     if (!hasHold || !hasSeats) {
       router.replace('/availability')
     }
-  }, [grp, holdToken, passengers, router])
+  }, [grp, holdToken, passengers, paymentState, router])
 
   const handleLogout = async () => {
     try {
@@ -214,6 +219,7 @@ function BookingSummaryContent() {
             if (ticketUid && (!currentUser || ticketUid !== currentUser.uid)) {
               return
             }
+            redirectingToTicketRef.current = true
             useBookingStore.getState().clear()
             router.replace(`/ticket/${encodeURIComponent(matched.ticketNo)}`)
           }
@@ -302,12 +308,12 @@ function BookingSummaryContent() {
   const isSandboxDevMode = process.env.NODE_ENV !== 'production'
 
   const redirectToConfirmedTicket = useCallback((verifyPayload: any) => {
-    const destTicket = verifyPayload?.ticketNo || verifyPayload?.pnr
+    const destTicket = verifyPayload?.ticketNo || verifyPayload?.pnr || verifyPayload?.ticket?.ticketNo
     if (!destTicket || typeof destTicket !== 'string') {
       throw new Error('Ticket confirmation succeeded, but no ticket number was returned.')
     }
+    redirectingToTicketRef.current = true
     dispatch({ type: 'SUCCESS' })
-    useBookingStore.getState().clear()
     if (typeof window !== 'undefined') {
       try {
         if (verifyPayload?.ticket) {
@@ -318,6 +324,9 @@ function BookingSummaryContent() {
         const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
         localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
       } catch {}
+    }
+    useBookingStore.getState().clear()
+    if (typeof window !== 'undefined') {
       router.replace(`/ticket/${encodeURIComponent(destTicket)}`)
     }
   }, [router])

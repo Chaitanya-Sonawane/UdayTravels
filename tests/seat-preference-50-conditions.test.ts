@@ -588,7 +588,7 @@ describe('Passenger preferences on the assigned coach', () => {
     }, Date.now()).ok).toBe(true)
   })
 
-  it('starts the first male passenger at the front of an empty 55-seat coach', () => {
+  it('gives first priority to front seats for males and only suggests J-line once front/main seats are fulfilled', () => {
     const now = Date.now()
     const recommend = (seatStates: Record<string, SeatState>, prefs?: Prefs) =>
       suggestSeats(seatStates, { family: false, pax: [{ gender: 'M', age: 30, prefs }] },
@@ -599,7 +599,17 @@ describe('Passenger preferences on the assigned coach', () => {
     expect(recommend({ '1': { state: 'BLOCKED' } })).toEqual(['2'])
     expect(recommend({ '1': { state: 'HELD', gender: 'F', holdExpiresAt: now - 1 } })).toEqual(['1'])
     expect(recommend({}, { seatType: 'window', area: 'rear' })).toEqual(['J1'])
-    expect(recommend({ D4: { state: 'CONFIRMED', gender: 'F' } })).toEqual(['J1'])
+    // Partial booking on coach still prioritizes open front seat '1' instead of jumping to J1
+    expect(recommend({ D4: { state: 'CONFIRMED', gender: 'F' } })).toEqual(['1'])
+
+    // Once all front and A..I regular seats are fulfilled, solo male suggestion picks J-line ('J1')
+    const allMainFulfilled: Record<string, SeatState> = {}
+    for (const seat of BUS_55_TEMPLATE.allSeatIds) {
+      if (!BUS_55_TEMPLATE.rearBench.includes(seat)) {
+        allMainFulfilled[seat] = { state: 'CONFIRMED', gender: 'M' }
+      }
+    }
+    expect(recommend(allMainFulfilled)).toEqual(['J1'])
   })
 
   it('keeps 55-seat suggestions within the assigned seat map before ranking', () => {

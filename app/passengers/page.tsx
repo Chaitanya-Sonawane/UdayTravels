@@ -19,6 +19,7 @@ import {
   Menu,
   UserRound,
   Loader2,
+  X,
 } from 'lucide-react'
 import { useEffect, useState, useMemo } from 'react'
 import { useBookingStore, type RiderGender, type PassengerPrefs, type Passenger } from '@/lib/booking-store'
@@ -186,6 +187,10 @@ function PassengerCard({
   }, [index, userProfile, savedTravellers])
 
   const { lang, isMr } = useUserLanguage()
+  const [autoFillDismissed, setAutoFillDismissed] = useState(false)
+  const hasAutoFilledMatch = quickTravellers.some(
+    (t) => name.trim().toLowerCase() === t.name.trim().toLowerCase()
+  )
   const hasErrors = Boolean(fieldErrors && (fieldErrors.name || fieldErrors.age || fieldErrors.gender))
 
   return (
@@ -225,66 +230,82 @@ function PassengerCard({
 
       {/* Quick Select: Single Unified 1-Click Fill Option (available for Passenger 1 and all travellers below) */}
       {quickTravellers.length > 0 && (
-        <div className="mb-3.5 p-2.5 sm:p-3 bg-amber-50/60 border border-amber-200/80 rounded-xl">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-1.5">
-              <UserCheck size={13} className="text-amber-600" />
-              <span className="text-[11px] font-black text-amber-950 uppercase tracking-wider">
-                {isMr ? '१-क्लिक मध्ये माहिती भरा:' : '1-Click Auto Fill:'}
-              </span>
+        !autoFillDismissed && (
+          <div className="mb-3.5 p-2.5 sm:p-3 bg-amber-50/60 border border-amber-200/80 rounded-xl">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-1.5">
+                <UserCheck size={13} className="text-amber-600" />
+                <span className="text-[11px] font-black text-amber-950 uppercase tracking-wider">
+                  {isMr ? '१-क्लिक मध्ये माहिती भरा:' : '1-Click Auto Fill:'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (hasAutoFilledMatch) {
+                    onChange({ name: '', age: '', gender: undefined })
+                  }
+                  setAutoFillDismissed(true)
+                }}
+                aria-label={isMr ? 'ऑटोफिल बंद करा' : 'Close 1-Click Auto Fill'}
+                title={isMr ? 'ऑटोफिल वापरू नका' : 'Dismiss 1-Click Auto Fill'}
+                className="w-6 h-6 rounded-full inline-flex items-center justify-center text-amber-800/80 hover:text-amber-950 hover:bg-amber-200/60 transition-colors cursor-pointer shrink-0"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {quickTravellers.map((traveller) => {
+                const isSelected = name.trim().toLowerCase() === traveller.name.trim().toLowerCase()
+                return (
+                  <button
+                    key={traveller.id}
+                    type="button"
+                    onClick={() => {
+                      if (traveller.isProfile && onPickProfile) {
+                        onPickProfile()
+                      } else {
+                        onPickSaved({
+                          id: traveller.id,
+                          name: traveller.name,
+                          age: Number(traveller.age) || 30,
+                          gender:
+                            traveller.gender?.toLowerCase() === 'female' ||
+                            traveller.gender?.toLowerCase() === 'woman'
+                              ? 'Female'
+                              : 'Male',
+                          isSelf: traveller.isSelf,
+                        })
+                      }
+                    }}
+                    title={`Fill with ${traveller.name}`}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-xl border transition-all cursor-pointer shadow-2xs active:scale-95 ${
+                      isSelected
+                        ? 'bg-amber-500 text-white border-amber-500 ring-2 ring-amber-400/30 font-bold shadow-xs'
+                        : 'bg-white hover:bg-amber-100/60 text-slate-800 border-amber-200 hover:border-amber-300 font-semibold'
+                    }`}
+                  >
+                    <User size={13} className={isSelected ? 'text-white' : 'text-amber-600'} />
+                    <span className="font-bold">{traveller.name}</span>
+                    <span className="text-[11px] opacity-80 font-normal">
+                      ({traveller.age}{isMr ? ' व.' : 'y'}, {traveller.gender === 'woman' || traveller.gender?.toLowerCase() === 'female' ? (isMr ? 'स्त्री' : 'F') : (isMr ? 'पु.' : 'M')})
+                    </span>
+                    {traveller.isSelf && (
+                      <span
+                        className={`text-[9px] uppercase font-black px-1.5 py-0.5 rounded-md tracking-wider ${
+                          isSelected ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-900'
+                        }`}
+                      >
+                        {isMr ? 'स्वतः' : 'Self'}
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
             </div>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {quickTravellers.map((traveller) => {
-              const isSelected = name.trim().toLowerCase() === traveller.name.trim().toLowerCase()
-              return (
-                <button
-                  key={traveller.id}
-                  type="button"
-                  onClick={() => {
-                    if (traveller.isProfile && onPickProfile) {
-                      onPickProfile()
-                    } else {
-                      onPickSaved({
-                        id: traveller.id,
-                        name: traveller.name,
-                        age: Number(traveller.age) || 30,
-                        gender:
-                          traveller.gender?.toLowerCase() === 'female' ||
-                          traveller.gender?.toLowerCase() === 'woman'
-                            ? 'Female'
-                            : 'Male',
-                        isSelf: traveller.isSelf,
-                      })
-                    }
-                  }}
-                  title={`Fill with ${traveller.name}`}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-xl border transition-all cursor-pointer shadow-2xs active:scale-95 ${
-                    isSelected
-                      ? 'bg-amber-500 text-white border-amber-500 ring-2 ring-amber-400/30 font-bold shadow-xs'
-                      : 'bg-white hover:bg-amber-100/60 text-slate-800 border-amber-200 hover:border-amber-300 font-semibold'
-                  }`}
-                >
-                  <User size={13} className={isSelected ? 'text-white' : 'text-amber-600'} />
-                  <span className="font-bold">{traveller.name}</span>
-                  <span className="text-[11px] opacity-80 font-normal">
-                    ({traveller.age}{isMr ? ' व.' : 'y'}, {traveller.gender === 'woman' || traveller.gender?.toLowerCase() === 'female' ? (isMr ? 'स्त्री' : 'F') : (isMr ? 'पु.' : 'M')})
-                  </span>
-                  {traveller.isSelf && (
-                    <span
-                      className={`text-[9px] uppercase font-black px-1.5 py-0.5 rounded-md tracking-wider ${
-                        isSelected ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-900'
-                      }`}
-                    >
-                      {isMr ? 'स्वतः' : 'Self'}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        )
       )}
 
       {/* Inputs: Name & Age */}

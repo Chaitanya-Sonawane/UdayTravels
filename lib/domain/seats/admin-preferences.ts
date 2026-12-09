@@ -152,6 +152,18 @@ export function suggestAdminOfficeSeats(params: {
     }))
   }
 
+  const rearBenchSet = new Set(template.rearBench)
+  const frontSeatSet = new Set(template.frontSeats)
+  const rowIndexBySeat = new Map<string, number>()
+  template.rows.forEach((r, rIdx) => {
+    r.leftSeats.forEach((s) => rowIndexBySeat.set(s, rIdx))
+    r.rightSeats.forEach((s) => rowIndexBySeat.set(s, rIdx))
+  })
+  const wantsRear =
+    pref === 'rear' || Boolean(params.passengerPreferences?.some((p) => p?.area === 'rear'))
+  const wantsMiddle = Boolean(params.passengerPreferences?.some((p) => p?.area === 'middle'))
+  const allFemale = genders.every((g) => g === 'F')
+
   const results: AdminSeatSuggestion[] = []
   const seen = new Map<string, number>()
 
@@ -192,6 +204,30 @@ export function suggestAdminOfficeSeats(params: {
       bonus += 100
     }
 
+    // First priority to front seats when passenger has not opted for middle/rear
+    let frontOrderBonus = 0
+    if (!wantsRear && !wantsMiddle) {
+      let rowScoreSum = 0
+      for (const s of seatIds) {
+        if (frontSeatSet.has(s)) {
+          rowScoreSum += 22
+        } else {
+          const rIdx = rowIndexBySeat.get(s)
+          if (rIdx !== undefined) {
+            rowScoreSum += Math.max(2, 20 - rIdx * 2)
+          }
+        }
+      }
+      frontOrderBonus = Math.round(rowScoreSum / count)
+    }
+
+    // Defer J-line / rear bench until all front & regular seats are fulfilled (unless rear chosen or exact full-bench group)
+    let rearDeferDelta = 0
+    const rearCount = seatIds.filter((s) => rearBenchSet.has(s)).length
+    if (rearCount > 0 && !wantsRear && !(isFamily && count === template.rearBench.length && genders.some((g) => g === 'M') && genders.some((g) => g === 'F'))) {
+      rearDeferDelta = allFemale ? -(180 + 45 * rearCount) : -(120 + 30 * rearCount)
+    }
+
     const passengerBonus = seatIds.reduce((total, seat, index) => {
       const wanted = params.passengerPreferences?.[index]
       const position = positions.get(seat)
@@ -200,7 +236,7 @@ export function suggestAdminOfficeSeats(params: {
         (wanted.seatType === 'aisle' && position.aisle)
       return total + (matchesType ? 100 : 0) + (wanted.area === position.area ? 100 : 0)
     }, 0)
-    const score = baseScore + bonus + passengerBonus
+    const score = baseScore + bonus + frontOrderBonus + rearDeferDelta + passengerBonus
     const key = [...seatIds].sort().join(',')
     const prevIdx = seen.get(key)
     if (prevIdx !== undefined) {
