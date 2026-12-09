@@ -139,15 +139,15 @@ export default function HelpCenter() {
     <main className="help-page font-jakarta">
       <div className="w-full bg-white border-b border-gray-200/90 shadow-2xs">
         <header className="help-header !border-b-0 bg-white">
-          <Link href="/" className="help-brand flex items-center gap-2.5 group" aria-label={isMr ? 'उदय ट्रॅव्हल्स मुख्य पान' : 'Uday Travels home'}>
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0" aria-label={isMr ? 'उदय ट्रॅव्हल्स मुख्य पान' : 'Uday Travels home'}>
             <span
-              className="brand-logo-mark w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-xs shadow-xs transition-transform group-hover:scale-105 shrink-0"
+              className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md transition-transform group-hover:scale-105 shrink-0"
               style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
             >
               UT
             </span>
-            <span className="font-black text-xs sm:text-sm tracking-widest text-gray-950 group-hover:text-black transition-colors font-sans whitespace-nowrap">
-              UDAY TRAVELS
+            <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
+              UDAY <span className="text-[#F8B018]">TRAVELS</span>
             </span>
           </Link>
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">

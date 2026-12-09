@@ -139,12 +139,12 @@ export default function PoliciesPage() {
         </Link>
         <div className="flex items-center gap-3">
           <LanguageToggle variant="dark" compact />
-          <Link href="/" className="inline-flex items-center gap-2.5 group" title="Uday Travels Home">
-            <span className="w-7 h-7 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center text-[11px] tracking-wider shadow-md shadow-[#F8B018]/25 transition-transform group-hover:scale-105" style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}>
+          <Link href="/" className="inline-flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0" title="Uday Travels Home">
+            <span className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans text-[11px] sm:text-sm tracking-tight shadow-md transition-transform group-hover:scale-105 shrink-0" style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}>
               UT
             </span>
-            <span className="font-mono font-bold tracking-widest text-xs uppercase text-[#F8B018] group-hover:text-white transition-colors hidden sm:inline">
-              {isMr ? 'उदय ट्रॅव्हल्स नियम' : 'UDAY TRAVELS POLICIES'}
+            <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-white leading-none whitespace-nowrap hidden sm:inline">
+              UDAY <span className="text-[#F8B018]">TRAVELS</span>
             </span>
           </Link>
         </div>

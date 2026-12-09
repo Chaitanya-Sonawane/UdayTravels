@@ -345,7 +345,7 @@ export default function TicketPage() {
     <main className="ticket-page min-h-screen bg-[#EFEFEF] text-[#0F172A] font-jakarta pb-16">
       {/* Top Navbar */}
       <header className="availability-header sticky top-0 z-50 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-xs font-jakarta">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <Link
             href="/bookings"
             aria-label="Back to bookings"
@@ -353,6 +353,17 @@ export default function TicketPage() {
             title="Back to bookings"
           >
             <ArrowLeft size={18} />
+          </Link>
+          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0" aria-label="Uday Travels Home">
+            <span
+              className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
+              style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
+            >
+              UT
+            </span>
+            <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
+              UDAY <span className="text-[#F8B018]">TRAVELS</span>
+            </span>
           </Link>
         </div>
 

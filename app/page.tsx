@@ -29,7 +29,6 @@ import DarkThemeStatsSection from '@/components/home/DarkThemeStatsSection'
 import HomeBookingCard from '@/components/home/HomeBookingCard'
 import PremiumTravelExperienceSection from '@/components/home/PremiumTravelExperienceSection'
 import { useSiteSettings } from '@/lib/client/site-settings'
-import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { InitialLaunchSplash } from '@/components/ui/InitialLaunchSplash'
 import { useUserLanguage } from '@/lib/i18n/user-language'
 
@@ -236,9 +235,8 @@ export default function Page() {
             </Link>
           </nav>
 
-          {/* Top Header Actions: 1-tap Language Switcher + Single-line Bus Hire + Hamburger */}
+          {/* Top Header Actions: Single-line Bus Hire + Hamburger */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <LanguageToggle variant="dark" compact />
             <Link
               href="/hire"
               className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#F8B018] hover:bg-[#ffbe2e] text-black font-extrabold text-[11px] sm:text-xs uppercase tracking-wide shadow-md transition-all whitespace-nowrap shrink-0"
@@ -284,13 +282,6 @@ export default function Page() {
                   >
                     <X size={20} />
                   </button>
-                </div>
-
-                <div className="pt-3 pb-1 flex items-center justify-between border-b border-white/10">
-                  <span className="text-xs font-bold text-white/70">
-                    {isMr ? 'भाषा बदला' : 'Language'}
-                  </span>
-                  <LanguageToggle variant="dark" />
                 </div>
 
                 {/* 1. Header Area: Log in to manage your bookings OR Profile */}
@@ -527,8 +518,8 @@ export default function Page() {
             </div>
           </div>
 
-          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - RESPONSIVE & LIFTED 12% UPWARD */}
-          <div className="w-full pt-1 sm:pt-4 pb-1 sm:pb-4 -translate-y-[12%] sm:-translate-y-[12%] md:-translate-y-[12vh] lg:-translate-y-[12vh] xl:-translate-y-[12vh]">
+          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - LIFTED FURTHER UPWARD (+15%) */}
+          <div className="w-full pt-1 sm:pt-4 pb-1 sm:pb-4 -translate-y-[27%] sm:-translate-y-[27%] md:-translate-y-[18vh] lg:-translate-y-[18vh] xl:-translate-y-[18vh]">
             <HomeBookingCard />
           </div>
         </div>

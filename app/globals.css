@@ -1572,14 +1572,16 @@
 .availability-hero,
 .seats-hero {
   position: relative;
-  height: clamp(300px, 28vw, 460px) !important;
-  min-height: clamp(300px, 28vw, 460px) !important;
+  display: flex;
+  align-items: center;
+  height: clamp(150px, 14vw, 230px) !important;
+  min-height: clamp(150px, 14vw, 230px) !important;
   overflow: hidden;
   background-color: #1d0e2b !important;
   background-image:
     url('/images/maharashtra-cityscape-hero.png'),
     linear-gradient(180deg, #432971 0%, #4f337f 65%, #1d0e2b 65%, #1d0e2b 100%) !important;
-  background-position: 82% bottom 14px, center center !important;
+  background-position: 82% bottom 4px, center center !important;
   background-size: cover, 100% 100% !important;
   background-repeat: no-repeat, no-repeat !important;
   transition: height .25s ease, opacity .25s ease;
@@ -1587,7 +1589,7 @@
 @media (min-width: 1024px) {
   .availability-hero,
   .seats-hero {
-    background-position: center bottom 14px, center center !important;
+    background-position: center bottom 4px, center center !important;
   }
 }
 .availability-hero.collapsed,
@@ -1598,38 +1600,38 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(11, 15, 25, 0.64) 0%, rgba(11, 15, 25, 0.28) 48%, rgba(11, 15, 25, 0.08) 100%),
-    linear-gradient(180deg, rgba(43, 21, 74, 0.42) 0%, rgba(79, 51, 127, 0.05) 38%, rgba(29, 14, 43, 0) 80%, rgba(29, 14, 43, 0.9) 96%, #1d0e2b 100%);
+    linear-gradient(90deg, rgba(11, 15, 25, 0.72) 0%, rgba(11, 15, 25, 0.34) 46%, rgba(11, 15, 25, 0.08) 100%),
+    linear-gradient(180deg, rgba(43, 21, 74, 0.32) 0%, rgba(79, 51, 127, 0.04) 42%, rgba(29, 14, 43, 0) 78%, rgba(29, 14, 43, 0.88) 95%, #1d0e2b 100%);
 }
-.availability-hero-copy { position: relative; z-index: 1; padding: clamp(2.4rem, 5vw, 4.4rem) 1.5rem 2.5rem; color: #fff; max-width: 1440px; margin: 0 auto; }
-.availability-hero-copy p { margin: 0 0 .65rem; color: #F8B018; font-size: .65rem; font-weight: 800; letter-spacing: .2em; }
+.availability-hero-copy { position: relative; z-index: 1; width: 100%; padding: 1.15rem 1.5rem 2rem; color: #fff; max-width: 1440px; margin: 0 auto; }
+.availability-hero-copy p { margin: 0 0 .45rem; color: #F8B018; font-size: .65rem; font-weight: 800; letter-spacing: .2em; }
 .availability-hero-copy h1,
-.seats-hero h1 { margin: 0; font-family: 'Chakra Petch', var(--font-chakra), sans-serif !important; font-size: clamp(2.6rem, 5.2vw, 4.4rem) !important; font-weight: 900 !important; letter-spacing: -.03em !important; line-height: .88 !important; text-transform: uppercase !important; }
+.seats-hero h1 { margin: 0; font-family: 'Chakra Petch', var(--font-chakra), sans-serif !important; font-size: clamp(1.85rem, 3.4vw, 2.9rem) !important; font-weight: 900 !important; letter-spacing: -.03em !important; line-height: .94 !important; text-transform: uppercase !important; }
 .availability-hero-copy h1 span,
 .seats-hero h1 span { color: #F8B018 !important; font-weight: 900 !important; }
 @media (max-width: 767px) {
   .availability-hero,
   .seats-hero {
-    height: clamp(250px, 46vw, 310px) !important;
-    min-height: clamp(250px, 46vw, 310px) !important;
-    background-position: right bottom 14px, center center !important;
-    background-size: 118% auto, 100% 100% !important;
+    height: clamp(125px, 23vw, 155px) !important;
+    min-height: clamp(125px, 23vw, 155px) !important;
+    background-position: right bottom 4px, center center !important;
+    background-size: 122% auto, 100% 100% !important;
   }
-  .availability-hero-copy { padding: 1.75rem 1.15rem 4.75rem; }
+  .availability-hero-copy { padding: .95rem 1.15rem 1.75rem; }
   .availability-hero-copy h1,
-  .seats-hero h1 { font-size: clamp(2rem, 8.5vw, 2.85rem) !important; line-height: .9 !important; }
+  .seats-hero h1 { font-size: clamp(1.5rem, 5.5vw, 2.1rem) !important; line-height: .95 !important; }
 }
 @media (max-width: 480px) {
   .availability-hero,
   .seats-hero {
-    height: clamp(232px, 58vw, 275px) !important;
-    min-height: clamp(232px, 58vw, 275px) !important;
-    background-position: 92% bottom 14px, center center !important;
-    background-size: 132% auto, 100% 100% !important;
+    height: clamp(116px, 29vw, 138px) !important;
+    min-height: clamp(116px, 29vw, 138px) !important;
+    background-position: 92% bottom 4px, center center !important;
+    background-size: 136% auto, 100% 100% !important;
   }
-  .availability-hero-copy { padding: 1.45rem 1rem 5.25rem; }
+  .availability-hero-copy { padding: .85rem 1rem 1.65rem; }
   .availability-hero-copy h1,
-  .seats-hero h1 { font-size: clamp(1.85rem, 8.2vw, 2.45rem) !important; line-height: .92 !important; }
+  .seats-hero h1 { font-size: clamp(1.38rem, 5.8vw, 1.85rem) !important; line-height: .95 !important; }
 }
 .availability-search {
   margin: 1rem auto 0;

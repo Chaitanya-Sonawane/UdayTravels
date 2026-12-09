@@ -25,20 +25,20 @@ export function BrandLogo({
       ? 'w-7 h-7 text-[11px] rounded-lg'
       : size === 'lg'
       ? 'w-10 h-10 text-sm rounded-xl'
-      : 'w-8 h-8 sm:w-9 sm:h-9 text-xs sm:text-sm rounded-xl'
+      : 'w-7 h-7 sm:w-9 sm:h-9 text-[11px] sm:text-sm rounded-lg'
 
   const textSize =
     size === 'sm'
-      ? 'text-xs'
+      ? 'text-sm'
       : size === 'lg'
-      ? 'text-sm sm:text-base'
-      : 'text-xs sm:text-sm'
+      ? 'text-base sm:text-2xl'
+      : 'text-sm sm:text-xl'
 
   const content = (
-    <span className={`inline-flex items-center gap-2 group cursor-pointer select-none ${className}`}>
-      {/* Solid Golden Yellow Mark with High-Contrast Deep Black 'UT' */}
+    <span className={`inline-flex items-center gap-2 sm:gap-2.5 group cursor-pointer select-none shrink-0 ${className}`}>
+      {/* Solid Golden Yellow Mark with Deep Black 'UT' — matches main page header (UDAY TRAVELS) */}
       <span
-        className={`brand-logo-mark ${markSize} bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight shadow-xs transition-transform group-hover:scale-105 shrink-0`}
+        className={`brand-logo-mark ${markSize} bg-[#F8B018] text-black font-black flex items-center justify-center font-sans tracking-tight shadow-md transition-transform group-hover:scale-105 shrink-0`}
         aria-hidden="true"
         style={{
           backgroundColor: '#F8B018',
@@ -50,13 +50,11 @@ export function BrandLogo({
       </span>
       {showText && (
         <span
-          className={`brand-logo-name ${textSize} font-black uppercase tracking-[0.16em] font-sans transition-colors ${
-            isDark
-              ? 'text-white group-hover:text-[#F8B018]'
-              : 'text-gray-950 group-hover:text-[#D97706]'
+          className={`brand-logo-name font-chakra ${textSize} font-black uppercase tracking-tight leading-none whitespace-nowrap transition-colors ${
+            isDark ? 'text-white' : 'text-gray-950'
           }`}
         >
-          UDAY TRAVELS
+          UDAY <span className="text-[#F8B018]">TRAVELS</span>
         </span>
       )}
     </span>
@@ -64,7 +62,7 @@ export function BrandLogo({
 
   if (href) {
     return (
-      <Link href={href} aria-label="Uday Travels Home" className="inline-flex items-center text-inherit no-underline">
+      <Link href={href} aria-label="Uday Travels Home" className="inline-flex items-center text-inherit no-underline shrink-0">
         {content}
       </Link>
     )

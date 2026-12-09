@@ -379,14 +379,14 @@ function AppHeader({
   return (
     <header className="availability-header flex items-center justify-between">
       <div className="flex items-center gap-3">
-        <Link href="/" className="flex items-center gap-2.5 text-gray-900 no-underline group" aria-label={isMr ? 'उदय ट्रॅव्हल्स मुख्य पान' : 'Uday Travels Home'}>
+        <Link href="/" className="flex items-center gap-2 sm:gap-2.5 text-gray-950 no-underline group shrink-0" aria-label={isMr ? 'उदय ट्रॅव्हल्स मुख्य पान' : 'Uday Travels Home'}>
           <span
-            className="brand-logo-mark w-8 h-8 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-xs shadow-xs shrink-0 group-hover:scale-105 transition-transform"
+            className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
             style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
           >
             UT
           </span>
-          <span className="font-chakra text-sm sm:text-lg font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
+          <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
             UDAY <span className="text-[#F8B018]">TRAVELS</span>
           </span>
         </Link>
