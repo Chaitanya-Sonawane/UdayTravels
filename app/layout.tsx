@@ -20,6 +20,9 @@ export const metadata: Metadata = {
   title: 'Uday Travels — Make the road yours',
   description: 'Thoughtfully timed travel from Pune to Ahilyanagar. Book your next journey with Uday Travels.',
   generator: 'v0.app',
+  other: {
+    google: 'notranslate',
+  },
   icons: {
     icon: [
       {
@@ -53,7 +56,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className="dark bg-[#0B0F19]">
+    <html lang="en" translate="no" className="dark bg-[#0B0F19] notranslate">
       <body className="antialiased bg-[#0B0F19] text-white overflow-x-clip min-h-screen">
         <UserLanguageProvider>
           <SmoothScrollProvider preloadImages={PRELOAD_VISUAL_ASSETS}>

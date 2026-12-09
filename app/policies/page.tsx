@@ -98,7 +98,7 @@ export default function PoliciesPage() {
           <ul className="space-y-3 list-disc list-inside">
             {isMr ? (
               <>
-                <li><strong className="text-white">वेळेवर हजर रहा:</strong> कृपया बसच्या वेळेपूर्वी किमान १५ मिनिटे आधी स्टॉपवर हजर राहा.</li>
+                <li><strong className="text-white">वेळेवर हजर राहा:</strong> कृपया बसच्या वेळेपूर्वी किमान १५ मिनिटे आधी स्टॉपवर हजर राहा.</li>
                 <li><strong className="text-white">डिजिटल QR तिकीट:</strong> बसमध्ये चढताना कंडक्टरला तुमचे QR तिकीट दाखवा.</li>
                 <li><strong className="text-white">ओळखपत्र:</strong> प्रवासादरम्यान आधार कार्ड किंवा सरकारी ओळखपत्र सोबत ठेवा.</li>
                 <li><strong className="text-white">सामानाची मर्यादा:</strong> एका प्रवाशासाठी १५ किलोपर्यंत वैयक्तिक सामान मोफत नेता येते.</li>

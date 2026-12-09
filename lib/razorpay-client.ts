@@ -42,6 +42,11 @@ export type CheckoutOptions = {
     escape?: boolean
     confirm_close?: boolean
   }
+  config?: {
+    display?: {
+      language?: 'en' | 'mr'
+    }
+  }
   handler: (response: RazorpaySuccessResponse) => void
   onPaymentFailed?: (response: RazorpayFailureResponse) => void
 }
@@ -212,7 +217,22 @@ export function openCheckout(options: CheckoutOptions): void {
     if (!razorpay) return false
 
     try {
-      const instance = new razorpay(options)
+      let preferredLang: 'en' | 'mr' = 'en'
+      try {
+        if (window.localStorage.getItem('uday_user_lang') === 'mr') {
+          preferredLang = 'mr'
+        }
+      } catch {}
+
+      const instance = new razorpay({
+        ...options,
+        config: {
+          ...options.config,
+          display: {
+            language: options.config?.display?.language ?? preferredLang,
+          },
+        },
+      })
       if (options.onPaymentFailed) {
         instance.on('payment.failed', options.onPaymentFailed)
       }

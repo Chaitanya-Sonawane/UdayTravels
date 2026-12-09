@@ -34,9 +34,11 @@ export function UserLanguageProvider({
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY)
-      if (saved === 'mr' || saved === 'en') {
-        setLangState(saved)
-        document.documentElement.lang = saved
+      const normalized: UserLang = saved === 'mr' ? 'mr' : 'en'
+      setLangState(normalized)
+      document.documentElement.lang = normalized
+      if (saved && saved !== normalized) {
+        window.localStorage.setItem(STORAGE_KEY, normalized)
       }
     } catch {
       // Ignore storage access errors in private mode
