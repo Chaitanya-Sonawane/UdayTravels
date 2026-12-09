@@ -111,7 +111,7 @@ export function EditTicketDetailsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 font-jakarta"
+      className="fixed inset-0 z-[150] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 font-jakarta"
       role="dialog"
       aria-modal="true"
       aria-label={`Edit ticket ${ticket.ticketNo}`}

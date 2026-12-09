@@ -45,7 +45,6 @@ export const POST = withApiGateway(
       key_id,
     })
   } catch (err: any) {
-    console.error('[Razorpay Create Order API] Error:', err)
     const statusCode =
       err.statusCode ||
       (err.error && err.error.code === 'BAD_REQUEST_ERROR' ? 400 : 500)

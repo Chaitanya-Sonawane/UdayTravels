@@ -21,7 +21,6 @@ export function handleHireApiError(err: unknown, context: string): NextResponse 
     )
   }
   const msg = err instanceof Error ? err.message : 'Unexpected server error'
-  console.error(`[${context}] Error:`, err)
   return NextResponse.json(
     { error: { code: 'INTERNAL_ERROR', message: msg } },
     { status: 500 }

@@ -7,7 +7,7 @@ export const GET = withApiGateway(
   {
     name: 'public.settings.get',
     auth: 'PUBLIC_READ',
-    rateLimit: { bucket: 'public_settings', max: 120, windowMs: 60_000, keyBy: 'ip' },
+    rateLimit: { bucket: 'public_settings', max: 600, windowMs: 60_000, keyBy: 'ip' },
     cacheControl: 'no-store',
   },
   async () => {

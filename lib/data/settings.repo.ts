@@ -9,39 +9,71 @@ import {
 
 export { DEFAULT_HOME_STATS, DEFAULT_SETTINGS, type BusinessSettings, type HomeStatMetric }
 
+let cachedSettings: BusinessSettings | null = null
+let cachedSettingsAt = 0
+let inFlightSettingsPromise: Promise<BusinessSettings> | null = null
+const SETTINGS_CACHE_TTL_MS = 15_000
+
 export class SettingsRepository {
   private static collectionName = 'settings'
   private static docId = 'business'
 
   static async getSettings(): Promise<BusinessSettings> {
-    firestoreMeter.recordRead(this.collectionName, this.docId)
-    const db = getAdminDb()
-    try {
-      const snap = await db.collection(this.collectionName).doc(this.docId).get()
-      if (!snap.exists) {
-        return { ...DEFAULT_SETTINGS }
-      }
-      const raw = (snap.data() || {}) as Partial<BusinessSettings>
-      return {
-        ...DEFAULT_SETTINGS,
-        ...raw,
-        homeStats:
-          Array.isArray(raw.homeStats) && raw.homeStats.length > 0
-            ? raw.homeStats
-            : DEFAULT_HOME_STATS,
-        cancellationPolicy: {
-          ...DEFAULT_SETTINGS.cancellationPolicy,
-          ...(raw.cancellationPolicy || {}),
-        },
-      }
-    } catch {
-      return { ...DEFAULT_SETTINGS }
+    const isTest = Boolean(process.env.VITEST || process.env.NODE_ENV === 'test')
+    const now = Date.now()
+    if (!isTest && cachedSettings && now - cachedSettingsAt < SETTINGS_CACHE_TTL_MS) {
+      return cachedSettings
     }
+    if (!isTest && inFlightSettingsPromise) {
+      return inFlightSettingsPromise
+    }
+
+    const load = (async (): Promise<BusinessSettings> => {
+      firestoreMeter.recordRead(this.collectionName, this.docId)
+      const db = getAdminDb()
+      try {
+        const snap = await db.collection(this.collectionName).doc(this.docId).get()
+        if (!snap.exists) {
+          const fallback = { ...DEFAULT_SETTINGS }
+          cachedSettings = fallback
+          cachedSettingsAt = Date.now()
+          return fallback
+        }
+        const raw = (snap.data() || {}) as Partial<BusinessSettings>
+        const resolved: BusinessSettings = {
+          ...DEFAULT_SETTINGS,
+          ...raw,
+          homeStats:
+            Array.isArray(raw.homeStats) && raw.homeStats.length > 0
+              ? raw.homeStats
+              : DEFAULT_HOME_STATS,
+          cancellationPolicy: {
+            ...DEFAULT_SETTINGS.cancellationPolicy,
+            ...(raw.cancellationPolicy || {}),
+          },
+        }
+        cachedSettings = resolved
+        cachedSettingsAt = Date.now()
+        return resolved
+      } catch {
+        return cachedSettings || { ...DEFAULT_SETTINGS }
+      } finally {
+        inFlightSettingsPromise = null
+      }
+    })()
+
+    if (!isTest) {
+      inFlightSettingsPromise = load
+    }
+    return load
   }
 
   static async updateSettings(settings: Partial<BusinessSettings>): Promise<BusinessSettings> {
     firestoreMeter.recordWrite(this.collectionName, this.docId)
     const db = getAdminDb()
+    cachedSettings = null
+    cachedSettingsAt = 0
+    inFlightSettingsPromise = null
     const current = await this.getSettings().catch(() => ({ ...DEFAULT_SETTINGS }))
     const now = new Date().toISOString()
     const merged: BusinessSettings = {
@@ -62,6 +94,8 @@ export class SettingsRepository {
       updatedAt: now,
     }
     await db.collection(this.collectionName).doc(this.docId).set(merged, { merge: true })
+    cachedSettings = merged
+    cachedSettingsAt = Date.now()
     return merged
   }
 }

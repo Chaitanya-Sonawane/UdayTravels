@@ -91,7 +91,6 @@ export const POST = withApiGateway(
       { status: 200 }
     )
   } catch (err: any) {
-    console.error('[Razorpay Verify Payment API] Error:', err)
     return NextResponse.json(
       {
         success: false,

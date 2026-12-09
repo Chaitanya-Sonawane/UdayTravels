@@ -8,7 +8,7 @@ export const GET = withApiGateway(
   {
     name: 'seats.stream',
     auth: 'PUBLIC_STREAM',
-    rateLimit: { bucket: 'seats_stream', max: 30, windowMs: 60_000, keyBy: 'ip' },
+    rateLimit: { bucket: 'seats_stream', max: 200, windowMs: 60_000, keyBy: 'ip' },
   },
   async ({ req }) => {
     const { searchParams } = new URL(req.url)
@@ -60,7 +60,7 @@ export const GET = withApiGateway(
           try {
             controller.enqueue(encoder.encode(': heartbeat\n\n'))
           } catch {
-            clearInterval(heartbeatTimer)
+            cleanup?.()
           }
         }, 15000)
 
@@ -68,13 +68,17 @@ export const GET = withApiGateway(
           try {
             controller.close()
           } catch {}
-          if (cleanup) cleanup()
+          cleanup?.()
         }, 5 * 60 * 1000)
+
+        const onAbort = () => cleanup?.()
+        req.signal?.addEventListener('abort', onAbort, { once: true })
 
         cleanup = () => {
           seatBus.off(channel, onUpdate)
           clearInterval(heartbeatTimer)
           clearTimeout(maxLifeTimer)
+          req.signal?.removeEventListener('abort', onAbort)
         }
       },
       cancel() {

@@ -69,7 +69,6 @@ export const POST = withApiGateway(
             source: 'WEBHOOK',
           })
         } catch (confirmErr: any) {
-          console.error(`[Webhook] Confirm failed for order ${orderId}:`, confirmErr?.message || confirmErr)
         }
 
         break
@@ -108,7 +107,6 @@ export const POST = withApiGateway(
 
     return NextResponse.json({ received: true })
   } catch (err: any) {
-    console.error(`[Webhook Error] Processing ${eventType} (${eventId}) failed:`, err?.message || err)
     return NextResponse.json({ error: 'Internal processing error' }, { status: 500 })
   }
 })

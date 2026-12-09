@@ -24,7 +24,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { useBookingStore, type RiderGender, type PassengerPrefs, type Passenger } from '@/lib/booking-store'
 import { todayIST } from '@/lib/time/ist'
 import { formatTitleCaseWhileTyping, formatTitleCaseClean } from '@/lib/format/text'
-import { fetchCurrentProfile, subscribeToAuth, signOutUser } from '@/lib/auth/client-auth'
+import { fetchCurrentProfile, subscribeToAuth, signOutUser, isUserLoggedIn } from '@/lib/auth/client-auth'
 import { SavedPassenger, UserProfile } from '@/lib/schema/account'
 import { BookingProgress } from '@/components/booking/BookingProgress'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
@@ -425,11 +425,34 @@ export default function PassengersPage() {
   const [currentUser, setCurrentUser] = useState<any>(null)
 
   useEffect(() => {
+    let active = true
+    const timer = setTimeout(() => {
+      if (!active) return
+      if (!isUserLoggedIn()) {
+        const dest =
+          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/passengers'
+        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+      }
+    }, 900)
+
     const unsub = subscribeToAuth((user) => {
+      if (!active) return
       setCurrentUser(user)
+      if (user && !user.isAnonymous) {
+        clearTimeout(timer)
+      } else if (user === null && !isUserLoggedIn(null)) {
+        clearTimeout(timer)
+        const dest =
+          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/passengers'
+        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+      }
     })
-    return () => unsub()
-  }, [])
+    return () => {
+      active = false
+      clearTimeout(timer)
+      unsub()
+    }
+  }, [router])
 
   const handleLogout = async () => {
     await signOutUser()
@@ -490,6 +513,10 @@ export default function PassengersPage() {
     const busName = searchParams.get('busName') || journey.busName
     const route = searchParams.get('route') || journey.routeId || 'AHM_PUN'
     const tripId = searchParams.get('tripId') || searchParams.get('busId') || journey.tripId || ''
+    if (!tripId) {
+      router.replace('/availability')
+      return
+    }
     const date = searchParams.get('date') || journey.date || todayIST()
     const from = route === 'AHM_PUN' ? 'Ahilyanagar' : 'Pune'
     const to = route === 'AHM_PUN' ? 'Pune' : 'Ahilyanagar'

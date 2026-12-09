@@ -212,8 +212,10 @@ export default function TicketPage() {
         } else if (res.status === 401 || res.status === 403) {
           if (active) {
             setAccessDenied(true)
+            setTicket(null)
+            setLoading(false)
           }
-          retries = maxRetries
+          return
         } else if (res.status === 404) {
           retries = maxRetries
         }
@@ -275,18 +277,30 @@ export default function TicketPage() {
             </p>
           )}
           <div className="flex flex-col sm:flex-row gap-2.5 w-full mt-4">
-            <Link
-              className="py-2.5 px-4 rounded-xl bg-[#F8B018] text-[#0B0F19] font-bold text-xs flex items-center justify-center gap-1.5 w-full"
-              href="/"
-            >
-              <Home size={15} />
-              <span>{isMr ? 'मुख्य पानावर जा' : 'Back to Home'}</span>
-            </Link>
+            {accessDenied ? (
+              <Link
+                className="py-2.5 px-4 rounded-xl bg-[#F8B018] text-[#0B0F19] font-bold text-xs flex items-center justify-center gap-1.5 w-full"
+                href={`/login?redirect=${encodeURIComponent(`/ticket/${String(ticketNo || '')}`)}`}
+              >
+                <UserRound size={15} />
+                <span>{isMr ? 'लॉगिन करा' : 'Sign In to View Ticket'}</span>
+              </Link>
+            ) : (
+              <Link
+                className="py-2.5 px-4 rounded-xl bg-[#F8B018] text-[#0B0F19] font-bold text-xs flex items-center justify-center gap-1.5 w-full"
+                href="/"
+              >
+                <Home size={15} />
+                <span>{isMr ? 'मुख्य पानावर जा' : 'Back to Home'}</span>
+              </Link>
+            )}
             <Link
               className="py-2.5 px-4 rounded-xl bg-gray-100 text-gray-700 font-bold text-xs flex items-center justify-center w-full"
-              href="/bookings"
+              href={accessDenied ? '/' : '/bookings'}
             >
-              {isMr ? 'सर्व तिकिटे पहा' : 'View all bookings'}
+              {accessDenied
+                ? (isMr ? 'मुख्य पानावर जा' : 'Back to Home')
+                : (isMr ? 'सर्व तिकिटे पहा' : 'View all bookings')}
             </Link>
           </div>
         </div>
@@ -917,7 +931,7 @@ export default function TicketPage() {
       {/* Full-screen QR Modal */}
       {qr && (
         <div
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[150] bg-black/70 flex items-center justify-center p-4"
           onClick={() => setQr(false)}
         >
           <div className="bg-white p-6 rounded-2xl text-center max-w-xs w-full shadow-2xl">

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { ArrowLeft, Menu, UserRound, ChevronDown } from 'lucide-react'
 import { CancellationModal } from '@/components/cancellation/CancellationModal'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
+import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { User } from 'firebase/auth'
 import NavDrawer from '@/components/navigation/NavDrawer'
 
@@ -17,22 +18,53 @@ export default function CancelTicketPage() {
   const [sheet, setSheet] = useState(false)
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [userName, setUserName] = useState<string>('')
+  const [accessDenied, setAccessDenied] = useState(false)
 
   useEffect(() => {
+    let active = true
     const unsub = subscribeToAuth(async (user) => {
+      if (!active) return
       if (user && !user.isAnonymous) {
         setCurrentUser(user)
         try {
           const { profile } = await fetchCurrentProfile()
-          if (profile?.name) setUserName(profile.name)
+          if (active && profile?.name) setUserName(profile.name)
         } catch {}
       } else {
         setCurrentUser(null)
         setUserName('')
       }
     })
-    return () => unsub()
+    return () => {
+      active = false
+      unsub()
+    }
   }, [])
+
+  useEffect(() => {
+    if (!ticketNo) return
+    let active = true
+    const verifyAccess = async () => {
+      try {
+        const headers = await getApiAuthHeaders()
+        const search = typeof window !== 'undefined' ? window.location.search : ''
+        const res = await fetch(`/api/tickets/${encodeURIComponent(ticketNo)}${search}`, {
+          headers,
+          credentials: 'include',
+          cache: 'no-store',
+        })
+        if (active && (res.status === 401 || res.status === 403)) {
+          setAccessDenied(true)
+        } else if (active && res.ok) {
+          setAccessDenied(false)
+        }
+      } catch {}
+    }
+    void verifyAccess()
+    return () => {
+      active = false
+    }
+  }, [ticketNo, currentUser])
 
   const handleLogout = async () => {
     await signOutUser()
@@ -92,17 +124,40 @@ export default function CancelTicketPage() {
         </header>
 
         <div className="max-w-2xl lg:max-w-6xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
-          <CancellationModal
-            ticketNo={ticketNo}
-            isOpen={true}
-            onClose={() => router.push(`/ticket/${ticketNo}`)}
-            onSuccess={() => {
-              setTimeout(() => {
-                router.push(`/ticket/${ticketNo}`)
-              }, 1800)
-            }}
-            isStandalonePage={true}
-          />
+          {accessDenied ? (
+            <div className="max-w-md mx-auto bg-white border border-gray-200 rounded-2xl p-6 text-center shadow-xs space-y-3">
+              <h1 className="text-lg font-bold text-gray-900">Verification required for {ticketNo}</h1>
+              <p className="text-xs text-gray-500">
+                Sign in with the booking account to manage or cancel this ticket.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+                <Link
+                  href={`/login?redirect=${encodeURIComponent(`/ticket/${ticketNo}/cancel`)}`}
+                  className="py-2.5 px-4 rounded-xl bg-[#F8B018] text-[#0B0F19] font-bold text-xs flex-1 text-center"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/"
+                  className="py-2.5 px-4 rounded-xl bg-gray-100 text-gray-700 font-bold text-xs flex-1 text-center"
+                >
+                  Back to Home
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <CancellationModal
+              ticketNo={ticketNo}
+              isOpen={true}
+              onClose={() => router.push(`/ticket/${ticketNo}`)}
+              onSuccess={() => {
+                setTimeout(() => {
+                  router.push(`/ticket/${ticketNo}`)
+                }, 1800)
+              }}
+              isStandalonePage={true}
+            />
+          )}
         </div>
       </div>
 

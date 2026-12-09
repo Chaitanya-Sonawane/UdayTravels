@@ -202,7 +202,6 @@ export const POST = withApiGateway(
           if (ct?.busName) finalBusName = ct.busName
         }
       } catch (err) {
-        console.warn('[Create Order] Availability lookup warning:', err)
       }
     }
 

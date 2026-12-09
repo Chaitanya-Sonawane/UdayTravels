@@ -11,7 +11,7 @@ import {
   Lock,
   Menu,
   Clock,
-  CheckCircle2,
+  Check,
   Phone,
   Sparkles,
   CreditCard,
@@ -22,7 +22,7 @@ import { BookingSummary } from '@/components/booking/BookingSummary'
 import { BookingProgress } from '@/components/booking/BookingProgress'
 import { formatDisplayTime, cleanPointName } from '@/components/booking/TripTimeline'
 import { useBookingStore } from '@/lib/booking-store'
-import { subscribeToAuth, fetchCurrentProfile, signOutUser } from '@/lib/auth/client-auth'
+import { subscribeToAuth, fetchCurrentProfile, signOutUser, isUserLoggedIn } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { openCheckout } from '@/lib/razorpay-client'
@@ -95,13 +95,14 @@ function BookingSummaryContent() {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [userProfile, setUserProfile] = useState<{ name?: string } | null>(null)
 
-  // Fetch current user profile & wallet balance
+  // Fetch current user profile & wallet balance, and enforce login + active hold guard
   useEffect(() => {
+    let active = true
     async function loadWallet() {
       try {
         const headers = await getApiAuthHeaders()
         const res = await fetch('/api/wallet', { headers })
-        if (res.ok) {
+        if (res.ok && active) {
           const data = await res.json()
           const avail = Number(data.availablePaise) || 0
           setWalletAvailablePaise(avail)
@@ -113,25 +114,56 @@ function BookingSummaryContent() {
         // Safe catch for wallet fetch
       }
     }
-    loadWallet()
+
+    const authTimer = setTimeout(() => {
+      if (!active) return
+      if (!isUserLoggedIn()) {
+        const dest =
+          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/booking/summary'
+        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+      }
+    }, 900)
 
     const unsub = subscribeToAuth(async (u) => {
+      if (!active) return
       setCurrentUser(u)
-      if (u) {
+      if (u && !u.isAnonymous) {
+        clearTimeout(authTimer)
         if (u.phoneNumber) setUserPhone(u.phoneNumber)
         if (u.email) setUserEmail(u.email)
         try {
-          const { profile } = await fetchCurrentProfile()
-          if (profile) {
-            setUserProfile(profile)
-            if (profile.mobile) setUserPhone(profile.mobile)
-            if (profile.email) setUserEmail(profile.email)
+          const [, profileRes] = await Promise.all([loadWallet(), fetchCurrentProfile()])
+          if (active && profileRes?.profile) {
+            setUserProfile(profileRes.profile)
+            if (profileRes.profile.mobile) setUserPhone(profileRes.profile.mobile)
+            if (profileRes.profile.email) setUserEmail(profileRes.profile.email)
           }
         } catch {}
+      } else if (u === null && !isUserLoggedIn()) {
+        clearTimeout(authTimer)
+        const dest =
+          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/booking/summary'
+        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
       }
     })
-    return () => unsub()
-  }, [])
+    return () => {
+      active = false
+      clearTimeout(authTimer)
+      unsub()
+    }
+  }, [router])
+
+  // Block direct URL navigation to /booking/summary without an active seat hold & passenger details
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const storeState = useBookingStore.getState()
+    const hasHold = Boolean(storeState.grp && storeState.holdToken)
+    const paxList = storeState.passengers || []
+    const hasSeats = paxList.length > 0 && paxList.every((p) => Boolean(p?.seatId))
+    if (!hasHold || !hasSeats) {
+      router.replace('/availability')
+    }
+  }, [grp, holdToken, passengers, router])
 
   const handleLogout = async () => {
     try {
@@ -197,12 +229,12 @@ function BookingSummaryContent() {
     ? new Date(effectiveDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     : todayIST()
 
-  // Map passengers to component format (fallback to default if empty)
+  // Map passengers cleanly from booking store (never synthesize hardcoded fallback identity)
   const selectedList = useBookingStore.getState().selected || []
   const activePassengers: ComponentPassenger[] =
     passengers && passengers.length > 0
       ? passengers.map((p, idx) => {
-          let seat = p.seatId || selectedList[idx] || (idx === 0 ? 'A2' : `A${idx + 2}`)
+          let seat = p.seatId || selectedList[idx] || ''
           seat = seat.replace(/^Seat\s*/i, '').trim().toUpperCase()
           return {
             name: p.name?.trim() || `Passenger ${idx + 1}`,
@@ -211,14 +243,7 @@ function BookingSummaryContent() {
             seatNo: seat,
           }
         })
-      : [
-          {
-            name: 'Chaitanya',
-            gender: 'MALE',
-            age: 21,
-            seatNo: selectedList[0] ? selectedList[0].replace(/^Seat\s*/i, '').trim().toUpperCase() : 'A2',
-          },
-        ]
+      : []
 
   const pricePerSeat = journey.fare || 200
   const totalRupees = pricePerSeat * activePassengers.length
@@ -793,23 +818,47 @@ function BookingSummaryContent() {
         </div>
       </section>
 
-      {/* Full-Screen Verification & Success Loading Overlay */}
+      {/* Minimal Verification & Confirmation Overlay */}
       {(paymentState === 'verifying' || paymentState === 'success') && (
-        <div className="fixed inset-0 z-[100] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl flex flex-col items-center">
-            <div className="w-16 h-16 rounded-full bg-emerald-50 border-2 border-emerald-400 flex items-center justify-center mb-4 animate-bounce">
-              <CheckCircle2 size={36} className="text-emerald-600" />
-            </div>
-            <h3 className="text-lg font-black text-slate-900 tracking-tight">
-              {isMr ? 'पेमेंट यशस्वी झाले!' : 'Payment Confirmed!'}
-            </h3>
-            <p className="text-xs text-slate-600 font-medium mt-1 mb-4">
-              {isMr ? 'तुमचे तिकीट बुक झाले आहे. तिकीट उघडत आहे...' : 'Your booking is confirmed. Opening your digital boarding pass...'}
-            </p>
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
-              <div className="w-3.5 h-3.5 border-2 border-amber-600 border-t-transparent rounded-full animate-spin" />
-              <span>{isMr ? 'तिकिटाकडे जात आहे...' : 'Redirecting to ticket...'}</span>
-            </div>
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-3xl px-7 py-8 max-w-[320px] w-full text-center shadow-2xl border border-slate-100 flex flex-col items-center">
+            {paymentState === 'verifying' ? (
+              <>
+                <div
+                  className="w-12 h-12 rounded-full border-[3px] border-slate-100 border-t-[#F8B018] animate-spin mb-5"
+                  aria-hidden="true"
+                />
+                <h3 className="text-lg font-extrabold text-slate-900 tracking-tight">
+                  {isMr ? 'पेमेंट तपासत आहे' : 'Confirming payment'}
+                </h3>
+                <p className="text-xs font-medium text-slate-500 mt-1.5">
+                  {isMr ? 'कृपया थोडा वेळ थांबा…' : 'Just a moment…'}
+                </p>
+              </>
+            ) : (
+              <>
+                <div
+                  className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center mb-5 shadow-md shadow-emerald-500/20"
+                  aria-hidden="true"
+                >
+                  <Check size={24} strokeWidth={2.75} />
+                </div>
+                <h3 className="text-lg font-extrabold text-slate-900 tracking-tight">
+                  {isMr ? 'तिकीट बुक झाले' : 'Booking Confirmed'}
+                </h3>
+                <div className="mt-2 inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+                  <span
+                    className="w-3 h-3 rounded-full border-[1.75px] border-slate-300 border-t-slate-700 animate-spin"
+                    aria-hidden="true"
+                  />
+                  <span>{isMr ? 'तिकीट उघडत आहे…' : 'Opening your ticket…'}</span>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

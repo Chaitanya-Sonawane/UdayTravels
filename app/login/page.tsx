@@ -3,13 +3,14 @@
 import { Suspense, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { LoadingSplash } from '@/components/ui/LoadingSplash'
+import { sanitizeRedirectPath } from '@/lib/auth/client-auth'
 
 function LoginRedirect() {
   const router = useRouter()
   const searchParams = useSearchParams()
 
   useEffect(() => {
-    const redirectUrl = searchParams.get('redirect')
+    const redirectUrl = sanitizeRedirectPath(searchParams.get('redirect'))
     const query = new URLSearchParams()
     query.set('mode', 'login')
     if (redirectUrl) query.set('redirect', redirectUrl)

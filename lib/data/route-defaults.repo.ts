@@ -42,6 +42,9 @@ const TEMPLATE_DEFAULTS: Record<
 }
 
 let cachedDefaults: DefaultRouteConfig[] | null = null
+let cachedDefaultsAt = 0
+let inFlightDefaultsPromise: Promise<DefaultRouteConfig[]> | null = null
+const DEFAULTS_CACHE_TTL_MS = 15_000
 
 function addMinutesHhMm(timeStr: string, minutesToAdd = 195): string {
   const [hStr, mStr] = timeStr.split(':')
@@ -86,6 +89,8 @@ export class RouteDefaultsRepository {
 
   static resetCache(): void {
     cachedDefaults = null
+    cachedDefaultsAt = 0
+    inFlightDefaultsPromise = null
   }
 
   static getDefaultsSync(): DefaultRouteConfig[] {
@@ -96,49 +101,70 @@ export class RouteDefaultsRepository {
   }
 
   static async getDefaults(): Promise<DefaultRouteConfig[]> {
-    firestoreMeter.recordRead(this.collectionName, this.docId)
-    try {
-      const db = getAdminDb()
-      const snap = await Promise.race([
-        db.collection(this.collectionName).doc(this.docId).get(),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Firestore timeout')), 450)
-        ),
-      ])
-
-      const stored = snap.exists
-        ? (snap.data()?.routes as Record<string, Partial<DefaultRouteConfig>> | undefined)
-        : undefined
-
-      const mergedBuiltins = BUILTIN_DEFAULT_ROUTES.map((base) => {
-        const over = stored?.[base.key]
-        if (!over) return { ...base }
-        return hydrateEntry({ ...base, ...over, key: base.key, routeId: base.routeId, isCustom: false }, base.templateId)
-      })
-
-      const customEntries: DefaultRouteConfig[] = []
-      if (stored) {
-        for (const [k, raw] of Object.entries(stored)) {
-          if (BUILTIN_KEY_SET.has(k) || !raw) continue
-          customEntries.push(hydrateEntry({ ...raw, key: k, isCustom: true }))
-        }
-      }
-
-      const combined = [...mergedBuiltins, ...customEntries].sort((a, b) => {
-        if (a.routeId !== b.routeId) return a.routeId.localeCompare(b.routeId)
-        return a.departureTime.localeCompare(b.departureTime)
-      })
-
-      cachedDefaults = combined
-      return combined.map((r) => ({ ...r }))
-    } catch {
-      return this.getDefaultsSync()
+    const isTest = Boolean(process.env.VITEST || process.env.NODE_ENV === 'test')
+    const now = Date.now()
+    if (!isTest && cachedDefaults && now - cachedDefaultsAt < DEFAULTS_CACHE_TTL_MS) {
+      return cachedDefaults.map((r) => ({ ...r }))
     }
+    if (!isTest && inFlightDefaultsPromise) {
+      return inFlightDefaultsPromise.then((list) => list.map((r) => ({ ...r })))
+    }
+
+    const load = (async (): Promise<DefaultRouteConfig[]> => {
+      firestoreMeter.recordRead(this.collectionName, this.docId)
+      try {
+        const db = getAdminDb()
+        const snap = await Promise.race([
+          db.collection(this.collectionName).doc(this.docId).get(),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('Firestore timeout')), 450)
+          ),
+        ])
+
+        const stored = snap.exists
+          ? (snap.data()?.routes as Record<string, Partial<DefaultRouteConfig>> | undefined)
+          : undefined
+
+        const mergedBuiltins = BUILTIN_DEFAULT_ROUTES.map((base) => {
+          const over = stored?.[base.key]
+          if (!over) return { ...base }
+          return hydrateEntry({ ...base, ...over, key: base.key, routeId: base.routeId, isCustom: false }, base.templateId)
+        })
+
+        const customEntries: DefaultRouteConfig[] = []
+        if (stored) {
+          for (const [k, raw] of Object.entries(stored)) {
+            if (BUILTIN_KEY_SET.has(k) || !raw) continue
+            customEntries.push(hydrateEntry({ ...raw, key: k, isCustom: true }))
+          }
+        }
+
+        const combined = [...mergedBuiltins, ...customEntries].sort((a, b) => {
+          if (a.routeId !== b.routeId) return a.routeId.localeCompare(b.routeId)
+          return a.departureTime.localeCompare(b.departureTime)
+        })
+
+        cachedDefaults = combined
+        cachedDefaultsAt = Date.now()
+        return combined.map((r) => ({ ...r }))
+      } catch {
+        return this.getDefaultsSync()
+      } finally {
+        inFlightDefaultsPromise = null
+      }
+    })()
+
+    if (!isTest) {
+      inFlightDefaultsPromise = load
+    }
+    return load
   }
 
   private static async persistAll(routes: DefaultRouteConfig[], targetKey?: string): Promise<void> {
     const nowIso = new Date().toISOString()
     cachedDefaults = routes
+    cachedDefaultsAt = Date.now()
+    inFlightDefaultsPromise = null
 
     const db = getAdminDb()
     const routesMap: Record<string, DefaultRouteConfig> = {}

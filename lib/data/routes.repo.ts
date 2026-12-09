@@ -9,6 +9,19 @@ import {
 } from '../types/route'
 import { getSeedRoute, getAllSeedRoutes } from '../routes/seed-data'
 
+const ROUTES_CACHE_TTL_MS = 15_000
+let cachedAllRoutes: { data: Route[]; ts: number } | null = null
+let inFlightAllRoutes: Promise<Route[]> | null = null
+const cachedRouteById = new Map<string, { data: Route | null; ts: number }>()
+const inFlightRouteById = new Map<string, Promise<Route | null>>()
+
+function invalidateRoutesCache() {
+  cachedAllRoutes = null
+  inFlightAllRoutes = null
+  cachedRouteById.clear()
+  inFlightRouteById.clear()
+}
+
 export class RoutesRepository {
   private static collectionName = 'routes'
 
@@ -16,28 +29,44 @@ export class RoutesRepository {
    * Retrieves all routes from the routes collection.
    */
   static async getAllRoutes(): Promise<Route[]> {
-    firestoreMeter.recordRead(this.collectionName, 'all')
-    const db = getAdminDb()
-    try {
-      const snap = await db.collection(this.collectionName).get()
-      if (snap.empty) {
-        return getAllSeedRoutes()
-      }
-      const list: Route[] = []
-      snap.forEach((doc) => {
-        const data = doc.data() as Route
-        // Ignore duplicate legacy aliases in general list
-        if (['ahilyanagar_to_pune', 'pune_to_ahilyanagar', 'nagar_to_pune', 'pune_to_nagar'].includes(doc.id)) {
-          list.push({ ...data, routeId: doc.id as any })
-        }
-      })
-      if (list.length === 0) {
-        return getAllSeedRoutes()
-      }
-      return list.sort((a, b) => a.label.localeCompare(b.label))
-    } catch {
-      return getAllSeedRoutes()
+    const isTest = Boolean(process.env.VITEST || process.env.NODE_ENV === 'test')
+    if (!isTest && cachedAllRoutes && Date.now() - cachedAllRoutes.ts < ROUTES_CACHE_TTL_MS) {
+      return cachedAllRoutes.data
     }
+    if (!isTest && inFlightAllRoutes) {
+      return inFlightAllRoutes
+    }
+
+    const load = (async () => {
+      firestoreMeter.recordRead(this.collectionName, 'all')
+      const db = getAdminDb()
+      try {
+        const snap = await db.collection(this.collectionName).get()
+        if (snap.empty) {
+          return getAllSeedRoutes()
+        }
+        const list: Route[] = []
+        snap.forEach((doc) => {
+          const data = doc.data() as Route
+          // Ignore duplicate legacy aliases in general list
+          if (['ahilyanagar_to_pune', 'pune_to_ahilyanagar', 'nagar_to_pune', 'pune_to_nagar'].includes(doc.id)) {
+            list.push({ ...data, routeId: doc.id as any })
+          }
+        })
+        const resolved = list.length === 0 ? getAllSeedRoutes() : list.sort((a, b) => a.label.localeCompare(b.label))
+        cachedAllRoutes = { data: resolved, ts: Date.now() }
+        return resolved
+      } catch {
+        return getAllSeedRoutes()
+      } finally {
+        inFlightAllRoutes = null
+      }
+    })()
+
+    if (!isTest) {
+      inFlightAllRoutes = load
+    }
+    return load
   }
 
   /**
@@ -50,41 +79,66 @@ export class RoutesRepository {
 
   /**
    * Retrieves a single route document by canonical or alias ID.
-   * Single document read quota optimized.
+   * Single document read quota optimized with short TTL cache & single-flight dedup.
    */
   static async getRouteById(routeId: string): Promise<Route | null> {
     const canonicalId = resolveRouteId(routeId) || routeId
-    firestoreMeter.recordRead(this.collectionName, canonicalId)
-    const db = getAdminDb()
+    const isTest = Boolean(process.env.VITEST || process.env.NODE_ENV === 'test')
+    const cached = cachedRouteById.get(canonicalId)
+    if (!isTest && cached && Date.now() - cached.ts < ROUTES_CACHE_TTL_MS) {
+      return cached.data
+    }
+    const pending = inFlightRouteById.get(canonicalId)
+    if (!isTest && pending) {
+      return pending
+    }
 
-    try {
-      const doc = await Promise.race([
-        db.collection(this.collectionName).doc(canonicalId).get(),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Firestore timeout')), 350)
-        ),
-      ])
-      if (doc.exists) {
-        return doc.data() as Route
-      }
-      // Fallback to checking un-normalized doc ID if different
-      if (canonicalId !== routeId) {
-        const rawDoc = await Promise.race([
-          db.collection(this.collectionName).doc(routeId).get(),
+    const load = (async () => {
+      firestoreMeter.recordRead(this.collectionName, canonicalId)
+      const db = getAdminDb()
+
+      try {
+        const doc = await Promise.race([
+          db.collection(this.collectionName).doc(canonicalId).get(),
           new Promise<never>((_, reject) =>
             setTimeout(() => reject(new Error('Firestore timeout')), 350)
           ),
         ])
-        if (rawDoc.exists) {
-          return rawDoc.data() as Route
+        if (doc.exists) {
+          const data = doc.data() as Route
+          cachedRouteById.set(canonicalId, { data, ts: Date.now() })
+          return data
         }
+        // Fallback to checking un-normalized doc ID if different
+        if (canonicalId !== routeId) {
+          const rawDoc = await Promise.race([
+            db.collection(this.collectionName).doc(routeId).get(),
+            new Promise<never>((_, reject) =>
+              setTimeout(() => reject(new Error('Firestore timeout')), 350)
+            ),
+          ])
+          if (rawDoc.exists) {
+            const data = rawDoc.data() as Route
+            cachedRouteById.set(canonicalId, { data, ts: Date.now() })
+            return data
+          }
+        }
+      } catch {
+        // Quietly fall back to seed route
+      } finally {
+        inFlightRouteById.delete(canonicalId)
       }
-    } catch {
-      // Quietly fall back to seed route
-    }
 
-    // Always fallback to authoritative seed data so passenger booking flows never fail
-    return getSeedRoute(canonicalId)
+      // Always fallback to authoritative seed data so passenger booking flows never fail
+      const seeded = getSeedRoute(canonicalId)
+      cachedRouteById.set(canonicalId, { data: seeded, ts: Date.now() })
+      return seeded
+    })()
+
+    if (!isTest) {
+      inFlightRouteById.set(canonicalId, load)
+    }
+    return load
   }
 
   /**
@@ -100,6 +154,7 @@ export class RoutesRepository {
       version: (route.version || 0) + 1,
     }
     await db.collection(this.collectionName).doc(route.routeId).set(payload, { merge: true })
+    invalidateRoutesCache()
   }
 
   /**
@@ -163,6 +218,7 @@ export class RoutesRepository {
       } as Route
     })
 
+    invalidateRoutesCache()
     return updatedRoute
   }
 

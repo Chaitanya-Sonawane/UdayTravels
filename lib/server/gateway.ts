@@ -535,7 +535,6 @@ export function withApiGateway<
       })
 
       if (isProductionRuntime() && appErr.statusCode >= 500) {
-        console.error(`[Gateway:${policy.name}] Internal error (${requestId}):`, err)
         return finalize(
           new AppError(ErrorCodes.INTERNAL_ERROR, 'An unexpected internal error occurred').toResponse()
         )

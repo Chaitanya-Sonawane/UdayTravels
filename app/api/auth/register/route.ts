@@ -22,7 +22,7 @@ export const POST = withApiGateway(
   {
     name: 'auth.register',
     auth: 'PUBLIC_WRITE',
-    rateLimit: { bucket: 'auth_register', max: 10, windowMs: 15 * 60_000, keyBy: 'ip' },
+    rateLimit: { bucket: 'auth_register', max: 150, windowMs: 15 * 60_000, keyBy: 'ip' },
     maxBodyBytes: 32 * 1024,
     auditAction: 'USER_REGISTER',
   },
@@ -145,7 +145,6 @@ export const POST = withApiGateway(
 
     return response
   } catch (err: any) {
-    console.error('[Register API] Error:', err?.message || err)
     return NextResponse.json(
       {
         error: {

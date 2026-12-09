@@ -33,7 +33,6 @@ export const GET = withApiGateway(
         { status: 200 }
       )
     } catch (err: unknown) {
-      console.error('[Account API] Error fetching user profile:', err)
       return NextResponse.json(
         { error: { code: 'INTERNAL_ERROR', message: 'Failed to fetch user profile' } },
         { status: 500 }
@@ -112,7 +111,6 @@ export const POST = withApiGateway(
         )
       }
 
-      console.error('[Account API] Unexpected error creating user:', err)
       return NextResponse.json(
         {
           error: {
@@ -149,7 +147,6 @@ export const PATCH = withApiGateway(
 
       return NextResponse.json({ updated: true }, { status: 200 })
     } catch (err: unknown) {
-      console.error('[Account API] Unexpected error updating user:', err)
       return NextResponse.json(
         {
           error: {

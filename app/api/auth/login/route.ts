@@ -43,7 +43,7 @@ export const POST = withApiGateway(
   {
     name: 'auth.login',
     auth: 'PUBLIC_WRITE',
-    rateLimit: { bucket: 'auth_login_ip', max: 25, windowMs: 15 * 60_000, keyBy: 'ip' },
+    rateLimit: { bucket: 'auth_login_ip', max: 250, windowMs: 15 * 60_000, keyBy: 'ip' },
     maxBodyBytes: 32 * 1024,
     auditAction: 'USER_LOGIN',
   },
@@ -204,7 +204,6 @@ export const POST = withApiGateway(
 
     return response
   } catch (err: any) {
-    console.error('[Login API] Error:', err?.message || err)
     return NextResponse.json(
       {
         error: {

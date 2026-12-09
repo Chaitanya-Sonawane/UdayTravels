@@ -75,7 +75,6 @@ export const GET = withApiGateway(
       manifest,
     })
   } catch (err: any) {
-    console.error('[Driver Manifest GET] Error:', err)
     return NextResponse.json(
       { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to load driver manifest' } },
       { status: 500 }
@@ -174,7 +173,6 @@ export const PATCH = withApiGateway(
       return err.toResponse()
     }
     const msg = err instanceof Error ? err.message : 'Failed to update driver action'
-    console.error('[Driver Manifest PATCH] Error:', err)
     return NextResponse.json(
       { error: { code: 'INTERNAL_ERROR', message: msg } },
       { status: 500 }

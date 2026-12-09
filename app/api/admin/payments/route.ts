@@ -410,7 +410,6 @@ export const GET = withApiGateway(
       payments: allPayments,
     })
   } catch (err: any) {
-    console.error('[Admin Payments API] Error:', err)
     return NextResponse.json(
       { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to fetch payments' } },
       { status: 500 }

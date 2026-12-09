@@ -268,7 +268,6 @@ export const GET = withApiGateway(
       }
     )
   } catch (err: any) {
-    console.error('[Admin Overview API] Error:', err)
     return NextResponse.json(
       { success: false, error: err?.message || 'Failed to compute admin overview' },
       { status: 500 }

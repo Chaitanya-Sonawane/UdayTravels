@@ -226,7 +226,7 @@ function NavDrawerInner({
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex justify-end animate-in fade-in duration-200 ${
+      className={`fixed inset-0 z-[140] flex justify-end animate-in fade-in duration-200 ${
         isLight ? 'bg-black/45 backdrop-blur-xs' : 'bg-black/80 backdrop-blur-sm'
       }`}
       onClick={onClose}

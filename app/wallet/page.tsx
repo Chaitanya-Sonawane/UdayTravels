@@ -86,20 +86,21 @@ export function WalletPageContent({
         setCurrentUser(user)
         setUserPhone(user.phoneNumber || '')
         setLoadingAuth(false)
-        try {
-          const prof = await fetchCurrentProfile()
-          if (prof?.profile?.name && active) {
-            setUserName(prof.profile.name)
-          }
-          if (prof?.profile?.mobile && active) {
-            setUserPhone(prof.profile.mobile)
-          }
-        } catch {}
-        await fetchWalletData()
+        await Promise.all([
+          fetchCurrentProfile()
+            .then((prof) => {
+              if (!active) return
+              if (prof?.profile?.name) setUserName(prof.profile.name)
+              if (prof?.profile?.mobile) setUserPhone(prof.profile.mobile)
+            })
+            .catch(() => {}),
+          fetchWalletData(),
+        ])
       } else {
         setCurrentUser(null)
         setWallet(null)
         setLoadingAuth(false)
+        router.replace('/account?mode=login&redirect=%2Fwallet')
       }
     })
 

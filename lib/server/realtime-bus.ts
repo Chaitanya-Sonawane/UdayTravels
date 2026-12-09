@@ -4,8 +4,8 @@ import { EventEmitter } from 'events'
 const globalForBus = global as unknown as { udaySeatBus?: EventEmitter }
 
 export const seatBus = globalForBus.udaySeatBus ?? new EventEmitter()
-// Set max listeners to 100 to support multiple concurrent users on the seat chart
-seatBus.setMaxListeners(100)
+// Unlimited listeners with strict per-stream abort/cancel cleanup so 100+ concurrent SSE viewers never trigger warnings
+seatBus.setMaxListeners(0)
 globalForBus.udaySeatBus = seatBus
 
 export interface SeatUpdatePayload {

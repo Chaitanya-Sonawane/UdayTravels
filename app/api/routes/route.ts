@@ -7,7 +7,7 @@ export const GET = withApiGateway(
   {
     name: 'routes.list',
     auth: 'PUBLIC_READ',
-    rateLimit: { bucket: 'routes_list', max: 120, windowMs: 60_000, keyBy: 'ip' },
+    rateLimit: { bucket: 'routes_list', max: 600, windowMs: 60_000, keyBy: 'ip' },
   },
   async ({ req }) => {
     try {

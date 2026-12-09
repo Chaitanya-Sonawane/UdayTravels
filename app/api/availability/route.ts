@@ -150,7 +150,7 @@ export const GET = withApiGateway(
   {
     name: 'availability.get',
     auth: 'PUBLIC_READ',
-    rateLimit: { bucket: 'availability_get', max: 120, windowMs: 60_000, keyBy: 'ip' },
+    rateLimit: { bucket: 'availability_get', max: 600, windowMs: 60_000, keyBy: 'ip' },
   },
   async ({ req }) => {
     const { searchParams } = new URL(req.url)

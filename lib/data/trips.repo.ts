@@ -50,6 +50,8 @@ function calculateArrivalTime(departureTime: string, durationMin = 165): string 
 const LEGACY_DEFAULT_TRIP_RE =
   /^trip_(AHM_PUN_1400|PUN_AHM_0630|PUN_AHM_1000|PUN_AHM_1700)_\d{8}$/
 
+const inFlightEnsureTrips = new Map<string, Promise<TripDocument[]>>()
+
 export class TripsRepository {
   private static collectionName = 'trips'
 
@@ -206,8 +208,8 @@ export class TripsRepository {
           updatedAt: new Date().toISOString(),
         })
       })
-    } catch (err) {
-      console.warn('[TripsRepository] recordBookingInTrip transaction error:', err)
+    } catch {
+      // Non-fatal trip booking count sync error
     }
   }
 
@@ -234,8 +236,8 @@ export class TripsRepository {
           updatedAt: new Date().toISOString(),
         })
       })
-    } catch (err) {
-      console.warn('[TripsRepository] recordCancellationInTrip transaction error:', err)
+    } catch {
+      // Non-fatal trip cancellation count sync error
     }
   }
 
@@ -281,33 +283,46 @@ export class TripsRepository {
   }
 
   static async ensureTripsForDate(travelDate: string, routeId?: string): Promise<TripDocument[]> {
+    const cacheKey = `${routeId || 'ALL'}_${travelDate}`
+    const pending = inFlightEnsureTrips.get(cacheKey)
+    if (pending) return pending
+
     const generated = this.generateDefaultTrips(travelDate, routeId)
-    try {
-      const db = getAdminDb()
-      for (const trip of generated) {
-        try {
-          const ref = db.collection(this.collectionName).doc(trip.id)
-          const snap = await Promise.race([
-            ref.get(),
-            new Promise<never>((_, reject) =>
-              setTimeout(() => reject(new Error('Firestore timeout')), 500)
-            ),
-          ])
-          if (!snap.exists) {
-            await Promise.race([
-              ref.set(trip),
-              new Promise<never>((_, reject) =>
-                setTimeout(() => reject(new Error('Firestore timeout')), 500)
-              ),
-            ])
-          }
-        } catch {
-          // Non-blocking in offline / slow sandbox
-        }
+    const runner = (async () => {
+      try {
+        const db = getAdminDb()
+        await Promise.allSettled(
+          generated.map(async (trip) => {
+            try {
+              const ref = db.collection(this.collectionName).doc(trip.id)
+              const snap = await Promise.race([
+                ref.get(),
+                new Promise<never>((_, reject) =>
+                  setTimeout(() => reject(new Error('Firestore timeout')), 500)
+                ),
+              ])
+              if (!snap.exists) {
+                await Promise.race([
+                  ref.set(trip),
+                  new Promise<never>((_, reject) =>
+                    setTimeout(() => reject(new Error('Firestore timeout')), 500)
+                  ),
+                ])
+              }
+            } catch {
+              // Non-blocking in offline / slow sandbox
+            }
+          })
+        )
+      } catch {
+        // Return generated defaults immediately
+      } finally {
+        inFlightEnsureTrips.delete(cacheKey)
       }
-    } catch {
-      // Return generated defaults immediately
-    }
-    return generated
+      return generated
+    })()
+
+    inFlightEnsureTrips.set(cacheKey, runner)
+    return runner
   }
 }

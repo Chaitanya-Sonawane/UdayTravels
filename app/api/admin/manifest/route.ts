@@ -35,7 +35,6 @@ export const GET = withApiGateway(
         ...manifest,
       })
     } catch (err: any) {
-      console.error('[Manifest API] Error:', err)
       return NextResponse.json(
         { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to fetch manifest' } },
         { status: 500 }
@@ -82,7 +81,6 @@ export const PATCH = withApiGateway(
           : `Passenger on Seat ${seatNo} reverted to Pending.`,
       })
     } catch (err: any) {
-      console.error('[Update Boarding API] Error:', err)
       return NextResponse.json(
         { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to update boarding status' } },
         { status: 500 }

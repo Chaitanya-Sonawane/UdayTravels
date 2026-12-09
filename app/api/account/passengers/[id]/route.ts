@@ -29,7 +29,6 @@ export const DELETE = withApiGateway<unknown, unknown, { id: string }>(
         { status: 200 }
       )
     } catch (err: unknown) {
-      console.error('[Passengers API] Error removing passenger:', err)
       return NextResponse.json(
         { error: { code: 'DELETE_FAILED', message: 'Failed to delete passenger' } },
         { status: 500 }

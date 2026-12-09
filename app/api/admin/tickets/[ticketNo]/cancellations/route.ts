@@ -47,7 +47,6 @@ export const GET = withApiGateway<unknown, unknown, { ticketNo: string }>(
         },
       })
     } catch (err: any) {
-      console.error(`[Admin Ticket Cancellation Audit] Error for ${ticketNo}:`, err)
       return NextResponse.json(
         { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to fetch ticket cancellation audit' } },
         { status: 500 }

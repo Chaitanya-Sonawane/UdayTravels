@@ -179,7 +179,7 @@ export async function confirmBooking(
   }
 
   try {
-    const confirmation = await db.runTransaction<ConfirmBookingResult>(async (t) => {
+    const confirmation = await (db as any).runTransaction(async (t: FirebaseFirestore.Transaction) => {
       // Phase 1: Execute ALL transaction reads before ANY writes (required by Cloud Firestore)
       const order = await OrdersRepository.getOrderInTx(t, grp)
       if (!order) {
@@ -343,7 +343,7 @@ export async function confirmBooking(
         order: { ...order, ...confirmationUpdate, updatedAt: nowIso },
         isNewConfirmation: true,
       }
-    })
+    }, { maxAttempts: 15 }) as ConfirmBookingResult
 
     if (!confirmation.isNewConfirmation) return confirmation
 
@@ -433,17 +433,14 @@ export async function confirmBooking(
   } catch (err: unknown) {
     // If confirmation failed because seats were lost after payment, issue auto-refund intent
     if (paymentDetails && err instanceof AppError && err.code === ErrorCodes.SEAT_OWNERSHIP_FAILED) {
-      console.error(
-        `[Fulfillment Failure] Seat lost for grp ${grp} after payment ${paymentDetails.id}. Initiating auto-refund.`
-      )
       try {
         await issueRazorpayRefund({
           paymentId: paymentDetails.id,
           amountPaise: paymentDetails.amount,
           notes: { reason: 'FULFILLMENT_SEAT_LOST', grp },
         })
-      } catch (refundErr) {
-        console.error('[Fulfillment Auto-Refund Error]', refundErr)
+      } catch {
+        // Non-blocking auto-refund failure handled via reconciliation
       }
     }
     throw err

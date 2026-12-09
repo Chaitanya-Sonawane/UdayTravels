@@ -17,7 +17,7 @@ export const GET = withApiGateway(
   {
     name: 'seats.get',
     auth: 'PUBLIC_READ',
-    rateLimit: { bucket: 'seats_get', max: 120, windowMs: 60_000, keyBy: 'ip' },
+    rateLimit: { bucket: 'seats_get', max: 600, windowMs: 60_000, keyBy: 'ip' },
     cacheControl: 'no-store',
   },
   async ({ req }) => {

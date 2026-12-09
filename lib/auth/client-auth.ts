@@ -15,6 +15,54 @@ import { UserProfile, AccountCreateInput, SavedPassenger } from '../schema/accou
 import { isFirebaseConfigurationError, parseAuthError, UdayAuthError } from './auth-errors'
 import { useBookingStore } from '@/lib/booking-store'
 
+let lastSyncedSessionUid: string | null = null
+let inFlightSessionSync: Promise<void> | null = null
+
+export function sanitizeRedirectPath(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return null
+  }
+  try {
+    const parsed = new URL(trimmed, 'https://udaytravels.local')
+    if (parsed.origin !== 'https://udaytravels.local') return null
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`
+  } catch {
+    return null
+  }
+}
+
+export async function syncServerSessionCookie(user: User | null): Promise<void> {
+  if (typeof window === 'undefined' || !user || user.isAnonymous) return
+  if (lastSyncedSessionUid === user.uid) return
+  if (inFlightSessionSync) return inFlightSessionSync
+
+  inFlightSessionSync = (async () => {
+    try {
+      const idToken = await user.getIdToken()
+      if (!idToken) return
+      const res = await fetch('/api/auth/session', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          'Content-Type': 'application/json',
+        },
+      })
+      if (res.ok) {
+        lastSyncedSessionUid = user.uid
+      }
+    } catch {
+      // Ignore transient network errors during session cookie sync
+    } finally {
+      inFlightSessionSync = null
+    }
+  })()
+
+  return inFlightSessionSync
+}
+
 export function syncAccountToBookingStore(
   profile?: { name?: string; age?: number | string; gender?: string; mobile?: string; email?: string; uid?: string } | null
 ): void {
@@ -285,6 +333,7 @@ export async function signUpUser(
           } catch {}
         }
         markDeviceAccountCreated(data.profile)
+        await syncServerSessionCookie(customCred.user)
         return {
           user: customCred.user,
           profile: data.profile,
@@ -364,6 +413,7 @@ export async function signUpUser(
   }
 
   markDeviceAccountCreated(userProfile)
+  await syncServerSessionCookie(user)
   return { user, profile: userProfile }
 }
 
@@ -386,6 +436,7 @@ export async function signInUser(
       } catch {}
     }
     markDeviceAccountCreated()
+    await syncServerSessionCookie(credential.user)
     return credential.user
   } catch (fbErr: any) {
     const code = fbErr?.code || ''
@@ -436,6 +487,7 @@ export async function signInUser(
           } catch {}
         }
         markDeviceAccountCreated(data.profile)
+        await syncServerSessionCookie(customCred.user)
         return customCred.user
       } catch {}
     }
@@ -458,6 +510,8 @@ export async function signInUser(
 
 export async function signOutUser(): Promise<void> {
   invalidateProfileCache()
+  lastSyncedSessionUid = null
+  inFlightSessionSync = null
 
   const clearLocalAuthData = () => {
     if (typeof window === 'undefined') return
@@ -519,6 +573,13 @@ export async function signOutUser(): Promise<void> {
 
   if (typeof window !== 'undefined') {
     try {
+      await fetch('/api/auth/session', {
+        method: 'DELETE',
+        credentials: 'include',
+        keepalive: true,
+      })
+    } catch {}
+    try {
       window.dispatchEvent(new CustomEvent('uday_auth_changed', { detail: null }))
     } catch {}
   }
@@ -552,6 +613,9 @@ export function subscribeToAuth(callback: (user: User | null) => void): () => vo
   // 2. Firebase onAuthStateChanged
   const unsubFb = auth ? onAuthStateChanged(auth, (user) => {
     if (user) {
+      if (!user.isAnonymous) {
+        void syncServerSessionCookie(user)
+      }
       callback(user)
     } else if (typeof window !== 'undefined') {
       const token = localStorage.getItem('uday_auth_token')

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import {
   ArrowLeft,
   ArrowRight,
@@ -111,6 +112,7 @@ function sortBookingsChronologically(list: any[]): any[] {
 type BookingFilter = 'ALL' | 'UPCOMING' | 'COMPLETED' | 'CANCELLED'
 
 export default function BookingsPage() {
+  const router = useRouter()
   const { lang, isMr } = useUserLanguage()
   const [tickets, setTickets] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -177,26 +179,35 @@ export default function BookingsPage() {
     setLoading(false)
   }
 
-  // Load user's bookings from API and reconcile with local storage
+  // Load user's bookings from API in parallel with profile fetch and reconcile with local storage
   useEffect(() => {
+    let active = true
     const unsub = subscribeToAuth(async (user) => {
+      if (!active) return
       if (user && !user.isAnonymous) {
         setCurrentUser(user)
-        try {
-          const { profile } = await fetchCurrentProfile()
-          if (profile?.name) setUserName(profile.name)
-        } catch {}
-        await loadAllUserBookings(user)
+        await Promise.all([
+          fetchCurrentProfile()
+            .then(({ profile }) => {
+              if (active && profile?.name) setUserName(profile.name)
+            })
+            .catch(() => {}),
+          loadAllUserBookings(user),
+        ])
       } else {
         setCurrentUser(null)
         setUserName('')
         setTickets([])
         setLoading(false)
+        router.replace('/account?mode=login&redirect=%2Fbookings')
       }
     })
 
-    return () => unsub()
-  }, [])
+    return () => {
+      active = false
+      unsub()
+    }
+  }, [router])
 
   const handleLogout = async () => {
     await signOutUser()
@@ -204,6 +215,7 @@ export default function BookingsPage() {
     setUserName('')
     setTickets([])
     setSheet(false)
+    router.replace('/account?mode=login&redirect=%2Fbookings')
   }
 
   // Search by ticket number, passenger name, or route

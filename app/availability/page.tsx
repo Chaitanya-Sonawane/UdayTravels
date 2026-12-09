@@ -116,23 +116,34 @@ function AvailabilityContent() {
   useEffect(() => {
     if (!ready || !route || !date) return
     let active = true
+    const controller = new AbortController()
     setLoading(true)
     setError(false)
 
-    async function loadBuses() {
+    async function loadBuses(background = false) {
+      if (!background && active) {
+        setLoading(true)
+      }
       try {
-        let res = await fetch(`/api/availability?route=${route}&date=${date}`)
+        let res = await fetch(`/api/availability?route=${route}&date=${date}`, {
+          signal: controller.signal,
+        })
         if (!res.ok && res.status === 401) {
           try {
             const headers = await getApiAuthHeaders()
-            res = await fetch(`/api/availability?route=${route}&date=${date}`, { headers })
+            res = await fetch(`/api/availability?route=${route}&date=${date}`, {
+              headers,
+              signal: controller.signal,
+            })
           } catch {}
         }
 
         if (!res.ok) {
           // Fallback to /api/trips
           try {
-            const fallbackRes = await fetch(`/api/trips?date=${date}&routeId=${route}`)
+            const fallbackRes = await fetch(`/api/trips?date=${date}&routeId=${route}`, {
+              signal: controller.signal,
+            })
             if (fallbackRes.ok) {
               const fallbackData = await fallbackRes.json()
               if (active && Array.isArray(fallbackData.trips) && fallbackData.trips.length > 0) {
@@ -169,7 +180,8 @@ function AvailabilityContent() {
           setBuses(data.trips || [])
           setLoading(false)
         }
-      } catch {
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return
         // Safe catch for bus load
         if (active) {
           setError(true)
@@ -184,9 +196,13 @@ function AvailabilityContent() {
     let eventSource: EventSource | null = null
     try {
       eventSource = new EventSource(`/api/availability/stream?route=${route}&date=${date}`)
-      eventSource.onmessage = () => {
+      eventSource.onmessage = (ev) => {
         if (!active) return
-        loadBuses()
+        try {
+          const parsed = JSON.parse(ev.data || '{}')
+          if (parsed?.type === 'connected') return
+        } catch {}
+        void loadBuses(true)
       }
     } catch {
       // Safe catch for realtime stream
@@ -194,6 +210,7 @@ function AvailabilityContent() {
 
     return () => {
       active = false
+      controller.abort()
       if (eventSource) {
         eventSource.close()
       }

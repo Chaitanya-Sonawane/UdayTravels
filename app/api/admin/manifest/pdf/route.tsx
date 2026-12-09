@@ -546,7 +546,6 @@ export const GET = withApiGateway(
       },
     })
   } catch (err: any) {
-    console.error('[Manifest PDF API] Error:', err)
     return NextResponse.json(
       { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to generate manifest PDF' } },
       { status: 500 }

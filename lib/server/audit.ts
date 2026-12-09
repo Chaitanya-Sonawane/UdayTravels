@@ -24,18 +24,12 @@ function shouldPersistToFirestore(): boolean {
  * Emits structured gateway audit logs and persists privileged/denied security events asynchronously.
  */
 export async function recordSecurityAudit(event: SecurityAuditEvent): Promise<void> {
+  if (!shouldPersistToFirestore()) return
+
   const payload = {
     ...event,
     timestamp: new Date().toISOString(),
   }
-
-  if (event.outcome !== 'ALLOWED') {
-    console.warn('[API_GATEWAY_AUDIT]', JSON.stringify(payload))
-  } else {
-    console.info('[API_GATEWAY_AUDIT]', JSON.stringify(payload))
-  }
-
-  if (!shouldPersistToFirestore()) return
 
   try {
     const db = getAdminDb()

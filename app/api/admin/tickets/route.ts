@@ -42,7 +42,6 @@ export const GET = withApiGateway(
         tickets,
       })
     } catch (err: any) {
-      console.error('[Admin Tickets Search API] Error:', err)
       return NextResponse.json(
         { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to search tickets' } },
         { status: 500 }

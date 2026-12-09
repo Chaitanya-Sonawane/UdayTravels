@@ -413,7 +413,6 @@ export const GET = withApiGateway(
       cancellations: cancelledList,
     })
   } catch (err: any) {
-    console.error('[Admin Cancellations API] Error:', err)
     return NextResponse.json(
       { error: { code: 'INTERNAL_ERROR', message: err.message || 'Failed to list cancellations' } },
       { status: 500 }
@@ -474,7 +473,6 @@ export const POST = withApiGateway(
     })
   } catch (err: unknown) {
     if (!(err instanceof AppError) || err.statusCode >= 500) {
-      console.error('[Admin Manual Cancel API] Error:', err)
     }
     return AppError.fromUnknown(err).toResponse()
   }

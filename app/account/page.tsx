@@ -42,6 +42,8 @@ import {
   fetchCurrentProfile,
   hasDeviceAccount,
   syncAccountToBookingStore,
+  syncServerSessionCookie,
+  sanitizeRedirectPath,
 } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
 import { UserProfile, SavedPassenger } from '@/lib/schema/account'
@@ -200,7 +202,7 @@ export function AccountPageContent({
   const { isMr } = useUserLanguage()
   const searchParams = useSearchParams()
   const router = useRouter()
-  const redirectUrl = searchParams.get('redirect')
+  const redirectUrl = sanitizeRedirectPath(searchParams.get('redirect'))
   const modeParam = searchParams.get('mode')
   const tabParam = searchParams.get('tab') as AccountSection | null
 
@@ -257,10 +259,16 @@ export function AccountPageContent({
     }
   }, [modeParam])
 
-  // If already authenticated and redirected here, automatically continue
+  // If already authenticated and redirected here, sync session cookie & continue safely
   useEffect(() => {
     if (!loadingAuth && currentUser && !currentUser.isAnonymous && redirectUrl) {
-      router.push(redirectUrl)
+      let active = true
+      void syncServerSessionCookie(currentUser).finally(() => {
+        if (active) router.push(redirectUrl)
+      })
+      return () => {
+        active = false
+      }
     }
   }, [loadingAuth, currentUser, redirectUrl, router])
 

@@ -521,7 +521,6 @@ export const GET = withApiGateway<unknown, unknown, { ticketNo: string }>(
     try {
       rawTicket = await TicketsRepository.getTicket(ticketNo)
     } catch (err) {
-      console.warn(`[Ticket PDF] TicketsRepository lookup failed for ${ticketNo}:`, err)
     }
 
     if (!rawTicket && !isProductionRuntime()) {

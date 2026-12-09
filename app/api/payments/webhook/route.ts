@@ -113,7 +113,6 @@ export const POST = withApiGateway(
 
     return NextResponse.json({ received: true, processed: true }, { status: 200 })
   } catch (err: unknown) {
-    console.error(`[Webhook Error] Processing ${eventType} (${eventId}) failed:`, err)
     // Return 200 to Razorpay to prevent repeated webhook retry storms for business logic conflicts
     return NextResponse.json({ received: true, error: String(err) }, { status: 200 })
   }

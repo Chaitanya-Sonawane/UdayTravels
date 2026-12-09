@@ -364,7 +364,7 @@ export function CancellationModal({
       aria-modal="true"
       aria-labelledby="confirm-yes-no-title"
       data-testid="cancel-yes-no-dialog"
-      className="fixed inset-0 z-[70] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[160] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
     >
       <div className="bg-white rounded-3xl border border-gray-200 shadow-2xl max-w-md w-full p-6 space-y-5 font-jakarta">
         <div className="flex items-start gap-3.5">
@@ -946,16 +946,16 @@ export function CancellationModal({
     )
   }
 
-  // Modal Overlay View (opened from /ticket/[ticketNo])
+  // Modal Overlay View (opened from /ticket/[ticketNo] or /bookings)
   const content = (
-    <div className="bg-white rounded-2xl sm:rounded-3xl shadow-xl border border-gray-200/90 overflow-hidden max-w-xl sm:max-w-2xl w-full flex flex-col max-h-[92vh] sm:max-h-[88vh] font-jakarta">
+    <div className="bg-white rounded-2xl sm:rounded-3xl shadow-xl border border-gray-200/90 overflow-hidden max-w-xl sm:max-w-2xl w-full flex flex-col max-h-[calc(100dvh-1.5rem)] sm:max-h-[88dvh] font-jakarta">
       <header className="px-5 sm:px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-[#F8B018] text-[#0B0F19] shrink-0">
         <div className="flex items-center gap-3">
           <span className="w-8 h-8 rounded-xl bg-[#0B0F19] text-[#F8B018] font-black flex items-center justify-center text-xs shadow-xs shrink-0">
             UT
           </span>
           <div>
-            <h1 className="text-base font-black leading-none">Cancel Booking</h1>
+            <h1 id="cancel-booking-title" className="text-base font-black leading-none">Cancel Booking</h1>
             <p className="text-[11px] text-amber-950/85 font-semibold mt-1">
               Uday Travels Policy &amp; Ticket Details
             </p>
@@ -1439,7 +1439,7 @@ export function CancellationModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="cancel-booking-title"
-        className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+        className="fixed inset-0 z-[150] bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
       >
         {content}
       </div>

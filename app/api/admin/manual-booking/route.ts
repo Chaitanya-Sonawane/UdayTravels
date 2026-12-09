@@ -343,7 +343,6 @@ export const POST = withApiGateway(
       message: `Ticket ${ticketNo} successfully booked and confirmed for ${passengers.length} passenger(s).`,
     })
   } catch (err: unknown) {
-    console.error('[Manual Booking API] Error:', err)
     return AppError.fromUnknown(err).toResponse()
   }
 })

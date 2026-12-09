@@ -65,10 +65,6 @@ export async function createRazorpayOrder(params: {
       const errorDescription =
         data?.error?.description || data?.error?.message || `HTTP ${res.status}`
 
-      console.error(
-        `[Razorpay Gateway Error] Status: ${res.status}, Message: ${errorDescription}`,
-        data
-      )
 
       throw new AppError(
         ErrorCodes.INTERNAL_ERROR,
@@ -85,9 +81,6 @@ export async function createRazorpayOrder(params: {
   } catch (err: unknown) {
     if (err instanceof AppError) throw err
     if (!isProductionRuntime()) {
-      if (process.env.DEBUG_RAZORPAY === '1') {
-        console.warn('[Razorpay Order Fallback]: Offline/dev mode fallback order created due to network/DNS restriction')
-      }
       return {
         id: `order_dev_${Date.now()}`,
         amount: params.amountPaise,
@@ -96,7 +89,6 @@ export async function createRazorpayOrder(params: {
       }
     }
     const message = err instanceof Error ? err.message : 'Razorpay order creation failed'
-    console.error('[Razorpay Order Creation Exception]:', err)
     throw new AppError(ErrorCodes.INTERNAL_ERROR, `Payment gateway error: ${message}`)
   }
 }
@@ -356,9 +348,6 @@ export async function listRazorpayPayments(params?: {
     })
 
     if (!res.ok) {
-      if (process.env.DEBUG_RAZORPAY === '1') {
-        console.warn(`[Razorpay List Payments API]: HTTP ${res.status}`)
-      }
       return { items: [], count: 0 }
     }
 
@@ -368,9 +357,6 @@ export async function listRazorpayPayments(params?: {
       count: Number(data.count) || 0,
     }
   } catch {
-    if (process.env.DEBUG_RAZORPAY === '1') {
-      console.warn('[Razorpay List Payments Warning]: Offline or network issue, returning empty list')
-    }
     return { items: [], count: 0 }
   }
 }

@@ -8,7 +8,7 @@ export const GET = withApiGateway(
   {
     name: 'trips.list',
     auth: 'PUBLIC_READ',
-    rateLimit: { bucket: 'trips_list', max: 120, windowMs: 60_000, keyBy: 'ip' },
+    rateLimit: { bucket: 'trips_list', max: 600, windowMs: 60_000, keyBy: 'ip' },
   },
   async ({ req }) => {
     try {

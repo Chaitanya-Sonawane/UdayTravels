@@ -2003,11 +2003,11 @@
 
 /* Seat selection uses the unified hero banner */
 .seats-flow { padding-bottom: 2rem; }
-.seats-flow .booking-shell { width: min(100%, 620px); margin: -1.25rem auto 0; position: relative; z-index: 10; padding-left: 0.75rem; padding-right: 0.75rem; }
+.seats-flow .booking-shell { width: min(100%, 660px); margin: -1.25rem auto 0; position: relative; z-index: 10; padding-left: 0.75rem; padding-right: 0.75rem; }
 @media (min-width: 960px) {
   .seats-flow .booking-shell {
-    width: min(100%, 1260px);
-    max-width: 1260px;
+    width: min(100%, 1320px);
+    max-width: 1320px;
     padding-left: 1.5rem;
     padding-right: 1.5rem;
   }
@@ -2027,24 +2027,36 @@
 
 /* The benches keep their spacing as the coach turns from vertical to horizontal. */
 .flow-bus-shell {
-  --seat-size: clamp(32px, 10vw, 42px);
-  --seat-gap: 5px;
-  --left-bench: calc(2 * var(--seat-size) + var(--seat-gap));
+  --seat-w: clamp(46px, 11.5vw, 66px);
+  --seat-h: clamp(42px, 9.5vw, 50px);
+  --seat-gap: clamp(8px, 2.1vw, 13px);
+  --row-gap: clamp(11px, 2.6vw, 16px);
+  --left-bench: calc(2 * var(--seat-w) + var(--seat-gap));
   --right-bench: var(--left-bench);
-  --aisle-size: 28px;
+  --aisle-size: clamp(34px, 7.5vw, 50px);
   background: #f8fafc;
   border: 1px solid #cbd5e1;
   border-radius: 16px;
-  padding: 12px;
+  padding: 16px 14px;
   width: 100%;
-  max-width: 330px;
+  max-width: 520px;
   margin: .5rem auto 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
+  overflow-x: auto;
 }
 .flow-bus-shell[data-template="BUS_55"] {
-  --right-bench: calc(3 * var(--seat-size) + 2 * var(--seat-gap));
+  --right-bench: calc(3 * var(--seat-w) + 2 * var(--seat-gap));
+}
+@media (max-width: 959px) {
+  .flow-bus-shell[data-template="BUS_55"] {
+    --seat-w: clamp(38px, 9.8vw, 56px);
+    --seat-h: clamp(40px, 9vw, 48px);
+    --seat-gap: clamp(6px, 1.5vw, 11px);
+    --row-gap: clamp(10px, 2.3vw, 15px);
+    --aisle-size: clamp(28px, 6.2vw, 44px);
+  }
 }
 .flow-bus-front-header,
 .flow-bus-back-footer {
@@ -2058,7 +2070,7 @@
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 8px;
-  padding-bottom: 10px;
+  padding-bottom: 12px;
   border-bottom: 1px solid #cbd5e1;
 }
 .flow-bus-front-header strong,
@@ -2068,14 +2080,14 @@
   letter-spacing: .06em;
 }
 .flow-bus-back-footer {
-  padding-top: 9px;
+  padding-top: 12px;
   border-top: 1px solid #cbd5e1;
 }
 .flow-seat-rows {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--seat-gap);
+  gap: var(--row-gap);
 }
 .flow-seat-row {
   display: grid;
@@ -2097,12 +2109,12 @@
   display: grid;
   place-items: center;
   color: #64748b;
-  font-size: .62rem;
+  font-size: .68rem;
   font-weight: 700;
 }
 .flow-seat-row-rear {
   justify-content: center;
-  padding-top: 9px;
+  padding-top: 12px;
   border-top: 1px solid #cbd5e1;
 }
 .flow-seat-rear-title {
@@ -2115,14 +2127,14 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: var(--seat-size);
-  height: calc(var(--seat-size) + 2px);
+  width: var(--seat-w);
+  height: var(--seat-h);
   border: 1px solid #64748b;
-  border-radius: 4px;
+  border-radius: 6px;
   padding: 0;
   color: #1e293b;
   background: #fff;
-  font-size: .75rem;
+  font-size: .8rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -2157,20 +2169,30 @@
 
 @media (min-width: 960px) {
   .flow-bus-shell {
-    --seat-size: 36px;
-    --aisle-size: 30px;
+    --seat-w: clamp(52px, 4.9vw, 62px);
+    --seat-h: 44px;
+    --seat-gap: 10px;
+    --row-gap: clamp(10px, 1.1vw, 15px);
+    --left-bench: calc(2 * var(--seat-h) + var(--seat-gap));
+    --right-bench: var(--left-bench);
+    --aisle-size: 42px;
+    padding: 18px 20px;
     width: max-content;
     max-width: 100%;
     flex-direction: row;
     align-items: stretch;
+    gap: 14px;
     overflow-x: auto;
+  }
+  .flow-bus-shell[data-template="BUS_55"] {
+    --right-bench: calc(3 * var(--seat-h) + 2 * var(--seat-gap));
   }
   .flow-bus-front-header {
     grid-template-columns: auto;
     grid-template-rows: 1fr auto 1fr;
     border-bottom: 0;
     border-right: 1px solid #cbd5e1;
-    padding: 0 10px 0 0;
+    padding: 0 12px 0 0;
   }
   .flow-bus-front-header span:first-child { grid-row: 3; }
   .flow-bus-front-header strong { grid-row: 2; }
@@ -2192,24 +2214,24 @@
   .flow-seat-col-right { justify-content: flex-end; }
   .flow-seat-row-rear {
     flex-direction: column-reverse;
-    padding: 0 0 0 9px;
+    padding: 0 0 0 12px;
     border-top: 0;
     border-left: 1px solid #cbd5e1;
   }
   .flow-seat-row-rear .flow-seat {
     flex: 1 1 0;
-    min-height: 28px;
+    min-height: 36px;
   }
   .flow-seat {
-    width: 48px;
-    height: var(--seat-size);
+    width: var(--seat-w);
+    height: var(--seat-h);
   }
   .flow-bus-back-footer {
     display: grid;
     place-items: center;
     border-top: 0;
     border-left: 1px solid #cbd5e1;
-    padding: 0 0 0 9px;
+    padding: 0 0 0 12px;
   }
 }
 
@@ -2270,7 +2292,7 @@
 .flow-seat-continue:disabled {
   opacity: 0.55;
 }
-@media(max-width: 400px) { .seats-flow .booking-shell { padding: .7rem; }.flow-seat-card { padding: .7rem; }.flow-bus-shell { padding: 10px 8px; }.flow-seat-legend { gap: .5rem; }.flow-seat-legend span { font-size: .59rem; } }
+@media(max-width: 400px) { .seats-flow .booking-shell { padding: .6rem; }.flow-seat-card { padding: .75rem; }.flow-bus-shell { padding: 12px 10px; }.flow-seat-legend { gap: .5rem; }.flow-seat-legend span { font-size: .59rem; } }
 .seat-template { min-height: 100vh; padding: 1.25rem; background: radial-gradient(ellipse at top, #fff 20%, #f3f5f9 100%); color: #101a3a; }
 .seat-template .seat-header { width: min(100%, 760px); height: 66px; margin: 0 auto; padding: 0 1.2rem; border: 1px solid #d7dce8; border-radius: 1rem 1rem 0 0; background: #fff; }
 .seat-template .seat-header h1 { flex: 1; margin: 0; color: #101a3a; font-size: 1.1rem; font-weight: 800; }

@@ -24,7 +24,7 @@ import { useBookingStore, type Passenger } from '@/lib/booking-store'
 import { getClientDb, getApiAuthHeaders, isClientOfflineMode } from '@/lib/firebase/client'
 import { subscribeToTripSeats } from '@/lib/firebase/rtdb-client'
 import { todayIST } from '@/lib/time/ist'
-import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
+import { subscribeToAuth, signOutUser, fetchCurrentProfile, isUserLoggedIn } from '@/lib/auth/client-auth'
 import NavDrawer from '@/components/navigation/NavDrawer'
 import { BookingProgress } from '@/components/booking/BookingProgress'
 import {
@@ -207,18 +207,64 @@ export default function SeatsPage() {
   const [userPhone, setUserPhone] = useState('')
 
   useEffect(() => {
+    let active = true
+    const timer = setTimeout(() => {
+      if (!active) return
+      if (!isUserLoggedIn()) {
+        const dest =
+          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/seats'
+        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+      }
+    }, 900)
+
     const unsub = subscribeToAuth(async (user) => {
+      if (!active) return
       setCurrentUser(user)
       if (user && !user.isAnonymous) {
+        clearTimeout(timer)
         try {
           const { profile } = await fetchCurrentProfile()
-          if (profile?.name) setUserName(profile.name)
-          if (profile?.mobile) setUserPhone(profile.mobile)
+          if (active && profile?.name) setUserName(profile.name)
+          if (active && profile?.mobile) setUserPhone(profile.mobile)
         } catch {}
+      } else if (user === null && !isUserLoggedIn()) {
+        clearTimeout(timer)
+        const dest =
+          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/seats'
+        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
       }
     })
-    return () => unsub()
-  }, [])
+    return () => {
+      active = false
+      clearTimeout(timer)
+      unsub()
+    }
+  }, [router])
+
+  // Prevent skipping passenger details by editing the URL directly to /seats
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const sp = new URLSearchParams(window.location.search)
+    const route = sp.get('route') || journey.routeId || ''
+    const date = sp.get('date') || journey.date || ''
+    const tripId = sp.get('tripId') || sp.get('busId') || journey.tripId || ''
+    if (!tripId) {
+      router.replace('/availability')
+      return
+    }
+    const storeState = useBookingStore.getState()
+    const paxList = storeState.passengers || []
+    const hasDetails =
+      paxList.length > 0 &&
+      paxList.every((p) => Boolean(p?.name?.trim()) && Boolean(p?.age) && Boolean(p?.gender))
+    if (!hasDetails) {
+      const q = new URLSearchParams()
+      if (route) q.set('route', route)
+      if (date) q.set('date', date)
+      q.set('tripId', tripId)
+      router.replace(`/passengers?${q.toString()}`)
+    }
+  }, [journey.routeId, journey.date, journey.tripId, router])
 
   const handleLogout = async () => {
     await signOutUser()
@@ -314,13 +360,33 @@ export default function SeatsPage() {
       }
     }
 
-    // Always keep lightweight background polling active alongside onSnapshot + RTDB
-    // so new phone accounts / mobile networks never miss live seat changes
+    // Always keep lightweight background polling active alongside SSE + onSnapshot + RTDB
+    // so new phone accounts / mobile networks never miss live seat changes without flooding server
     const startLivePolling = () => {
       if (pollInterval) return
       pollInterval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
         void fetchFreshSeatsSnapshot()
-      }, 3500)
+      }, 8000)
+    }
+
+    let seatEventSource: EventSource | null = null
+    if (typeof EventSource !== 'undefined' && route && date && tripId) {
+      try {
+        seatEventSource = new EventSource(
+          `/api/seats/stream?route=${encodeURIComponent(route)}&date=${encodeURIComponent(date)}&tripId=${encodeURIComponent(tripId)}`
+        )
+        seatEventSource.onmessage = (ev) => {
+          if (!active) return
+          try {
+            const parsed = JSON.parse(ev.data || '{}')
+            if (parsed?.type === 'connected') return
+          } catch {}
+          void fetchFreshSeatsSnapshot()
+        }
+      } catch {
+        // Fallback polling stays active
+      }
     }
 
     // Fetch trip metadata from /api/seats
@@ -488,6 +554,11 @@ export default function SeatsPage() {
     return () => {
       active = false
       if (pollInterval) clearInterval(pollInterval)
+      if (seatEventSource) {
+        try {
+          seatEventSource.close()
+        } catch {}
+      }
       if (typeof window !== 'undefined') {
         window.removeEventListener('focus', handleVisibilityOrFocus)
         document.removeEventListener('visibilitychange', handleVisibilityOrFocus)

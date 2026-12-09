@@ -9,7 +9,7 @@ export const POST = withApiGateway(
   {
     name: 'seats.hold',
     auth: 'USER',
-    rateLimit: { bucket: 'seats_hold', max: 20, windowMs: 5 * 60_000, keyBy: 'ip+actor' },
+    rateLimit: { bucket: 'seats_hold', max: 60, windowMs: 5 * 60_000, keyBy: 'actor' },
     maxBodyBytes: 64 * 1024,
     bodySchema: SeatHoldRequestSchema,
     auditAction: 'SEAT_HOLD_CREATED',

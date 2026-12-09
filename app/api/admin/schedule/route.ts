@@ -173,7 +173,6 @@ export const GET = withApiGateway(
       scheduledTrips: tripsList,
     })
   } catch (err: any) {
-    console.warn('[Admin Schedule GET Error]:', err)
     return NextResponse.json(
       {
         success: false,
@@ -372,7 +371,6 @@ export const POST = withApiGateway(
       message: `✓ Route scheduled for ${date}! Assigned ${busName} (${busNumber}, ${templateId}) with ${totalCapacity} seats.`,
     })
   } catch (err: any) {
-    console.error('[Admin Schedule POST Error]:', err)
     return NextResponse.json(
       {
         error: {

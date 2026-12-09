@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import { verifyLocalSessionToken, safeConstantTimeEqual } from '@/lib/auth/password'
+import { getExpectedAdminToken, isValidAdminSecret } from '@/lib/server/admin-guard'
+import { verifyDriverToken } from '@/lib/driver/driver-token'
 
 const MAX_API_BODY_BYTES = 1024 * 1024 // 1 MB ceiling for API requests
 
@@ -25,6 +28,18 @@ const NO_STORE_API_PREFIXES = [
   '/api/driver/',
   '/api/bookings',
   '/api/tickets/',
+  '/api/auth/session',
+]
+
+const USER_PROTECTED_PAGE_PREFIXES = [
+  '/bookings',
+  '/wallet',
+  '/profile',
+  '/passengers',
+  '/seats',
+  '/booking',
+  '/review',
+  '/payment',
 ]
 
 function isOriginAllowed(origin: string | null, req: NextRequest): boolean {
@@ -51,8 +66,52 @@ function isOriginAllowed(origin: string | null, req: NextRequest): boolean {
   return allowlist.has(origin)
 }
 
+function hasValidUserSessionCookie(request: NextRequest): boolean {
+  try {
+    const sessionCookie = request.cookies.get('uday_session')?.value?.trim()
+    if (sessionCookie && verifyLocalSessionToken(sessionCookie)) {
+      return true
+    }
+    const fallbackCookie = request.cookies.get('uday_auth_token')?.value?.trim()
+    if (fallbackCookie && verifyLocalSessionToken(fallbackCookie)) {
+      return true
+    }
+  } catch {
+    return false
+  }
+  return false
+}
+
+function hasValidAdminSessionCookie(request: NextRequest): boolean {
+  try {
+    const adminCookie = request.cookies.get('uday_admin_token')?.value?.trim()
+    if (!adminCookie) return false
+    const expected = getExpectedAdminToken()
+    return safeConstantTimeEqual(adminCookie, expected) || isValidAdminSecret(adminCookie)
+  } catch {
+    return false
+  }
+}
+
+function applySecurityHeaders(response: NextResponse, noStore = false): NextResponse {
+  response.headers.set('X-Content-Type-Options', 'nosniff')
+  response.headers.set('X-Frame-Options', 'DENY')
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  if (noStore) {
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate')
+  }
+  return response
+}
+
+function redirectToLogin(request: NextRequest): NextResponse {
+  const { pathname, search } = request.nextUrl
+  const loginUrl = new URL('/login', request.url)
+  loginUrl.searchParams.set('redirect', `${pathname}${search}`)
+  return applySecurityHeaders(NextResponse.redirect(loginUrl), true)
+}
+
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl
+  const { pathname, searchParams } = request.nextUrl
   const isProd = process.env.NODE_ENV === 'production'
 
   // 1. Minimize attack surface: block debug/test routes & standalone payment test APIs in production
@@ -97,37 +156,101 @@ export function proxy(request: NextRequest) {
       }
       return preflight
     }
+
+    const requestId = request.headers.get('x-request-id') || crypto.randomUUID()
+    const requestHeaders = new Headers(request.headers)
+    requestHeaders.set('x-request-id', requestId)
+    for (const h of SPOOFABLE_INTERNAL_HEADERS) {
+      requestHeaders.delete(h)
+    }
+
+    const response = NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    })
+    response.headers.set('X-Request-Id', requestId)
+    response.headers.set('X-Content-Type-Options', 'nosniff')
+
+    if (NO_STORE_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+      response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate')
+    }
+
+    if (origin && isOriginAllowed(origin, request)) {
+      response.headers.set('Access-Control-Allow-Origin', origin)
+      response.headers.set('Access-Control-Allow-Credentials', 'true')
+      response.headers.set('Vary', 'Origin')
+    }
+
+    return response
   }
 
-  const requestId = request.headers.get('x-request-id') || crypto.randomUUID()
-  const requestHeaders = new Headers(request.headers)
-  requestHeaders.set('x-request-id', requestId)
-  for (const h of SPOOFABLE_INTERNAL_HEADERS) {
-    requestHeaders.delete(h)
+  // 3. Enforce strict server-side login & link-tampering protection across protected pages
+  const isAdmin = hasValidAdminSessionCookie(request)
+  const isUser = isAdmin || hasValidUserSessionCookie(request)
+
+  if (pathname.startsWith('/razorpay-test')) {
+    if (!isAdmin) {
+      return applySecurityHeaders(NextResponse.redirect(new URL('/admin', request.url)), true)
+    }
+    return applySecurityHeaders(NextResponse.next(), true)
   }
 
-  const response = NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  })
-  response.headers.set('X-Request-Id', requestId)
-  response.headers.set('X-Content-Type-Options', 'nosniff')
-
-  if (NO_STORE_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
-    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate')
+  if (pathname.startsWith('/driver/')) {
+    const token = pathname.slice('/driver/'.length).split('/')[0]
+    let validDriverToken = false
+    try {
+      validDriverToken = Boolean(token && verifyDriverToken(decodeURIComponent(token)))
+    } catch {
+      validDriverToken = false
+    }
+    if (!isAdmin && !validDriverToken) {
+      return applySecurityHeaders(NextResponse.redirect(new URL('/driver', request.url)), true)
+    }
+    return applySecurityHeaders(NextResponse.next(), true)
   }
 
-  const origin = request.headers.get('origin')
-  if (pathname.startsWith('/api/') && origin && isOriginAllowed(origin, request)) {
-    response.headers.set('Access-Control-Allow-Origin', origin)
-    response.headers.set('Access-Control-Allow-Credentials', 'true')
-    response.headers.set('Vary', 'Origin')
+  if (
+    USER_PROTECTED_PAGE_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    )
+  ) {
+    if (!isUser) {
+      return redirectToLogin(request)
+    }
+    return applySecurityHeaders(NextResponse.next(), true)
   }
 
-  return response
+  if (pathname.startsWith('/ticket/')) {
+    const hasScopedToken = Boolean(searchParams.get('token')?.trim() && searchParams.get('token')!.trim().length >= 8)
+    const mobileDigits = (searchParams.get('mobile') || '').replace(/\D/g, '')
+    const hasScopedMobile = mobileDigits.length >= 10
+    const isCancelSubroute = pathname.endsWith('/cancel')
+    const allowedTicketView = isUser || hasScopedToken || (!isCancelSubroute && hasScopedMobile)
+
+    if (!allowedTicketView) {
+      return redirectToLogin(request)
+    }
+    return applySecurityHeaders(NextResponse.next(), true)
+  }
+
+  return applySecurityHeaders(NextResponse.next(), true)
 }
 
 export const config = {
-  matcher: ['/api/:path*', '/razorpay-test/:path*'],
+  matcher: [
+    '/api/:path*',
+    '/razorpay-test/:path*',
+    '/bookings/:path*',
+    '/wallet/:path*',
+    '/profile/:path*',
+    '/passengers/:path*',
+    '/seats/:path*',
+    '/booking/:path*',
+    '/review/:path*',
+    '/payment/:path*',
+    '/ticket/:path*',
+    '/driver/:path*',
+    '/admin/:path*',
+  ],
 }

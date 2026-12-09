@@ -23,7 +23,6 @@ export const GET = withApiGateway(
       const list = await UsersRepository.getSavedPassengers(ctx.uid!)
       return NextResponse.json({ savedPassengers: list }, { status: 200 })
     } catch (err: unknown) {
-      console.error('[Passengers API] Error fetching saved passengers:', err)
       return NextResponse.json(
         { error: { code: 'FETCH_FAILED', message: 'Failed to retrieve saved passengers' } },
         { status: 500 }
@@ -51,7 +50,6 @@ export const POST = withApiGateway(
         { status: 201 }
       )
     } catch (err: unknown) {
-      console.error('[Passengers API] Error saving passenger:', err)
       return NextResponse.json(
         { error: { code: 'SAVE_FAILED', message: 'Failed to save passenger details' } },
         { status: 500 }

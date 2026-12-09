@@ -188,7 +188,7 @@ export class SeatsRepository {
     const docId = this.getDocId(tripId, date)
     const db = getAdminDb()
 
-    return await db.runTransaction(async (t) => {
+    return await (db as any).runTransaction(async (t: FirebaseFirestore.Transaction) => {
       firestoreMeter.recordRead('bus_seats', docId)
       const busDocRef = db.collection('bus_seats').doc(docId)
       const publicDocRef = db.collection('seat_public').doc(docId)
@@ -317,7 +317,7 @@ export class SeatsRepository {
       t.set(publicDocRef, publicDoc)
 
       return { freshPublicMap: publicDoc }
-    })
+    }, { maxAttempts: 15 })
   }
 
   /**

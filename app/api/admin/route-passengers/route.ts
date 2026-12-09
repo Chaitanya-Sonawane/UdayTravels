@@ -442,7 +442,6 @@ export const GET = withApiGateway(
       passengers,
     })
   } catch (err: any) {
-    console.error('[Route Passengers GET Error]:', err)
     return NextResponse.json(
       { success: false, error: err.message || 'Failed to fetch route passengers' },
       { status: 500 }
@@ -691,7 +690,6 @@ export const POST = withApiGateway(
       },
     })
   } catch (err: any) {
-    console.error('[Route Passengers POST Error]:', err)
     return NextResponse.json(
       {
         error: {

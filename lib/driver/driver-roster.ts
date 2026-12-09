@@ -268,10 +268,17 @@ export class DriverRosterRepository {
       }
     }
 
-    // Sort active trips first (soonest departure), then earliest TOO_EARLY unlock
+    // Sort active trips: upcoming active trips (soonest first) ahead of already-departed trips (most recent first)
+    const nowMs = now.getTime()
     const activeMatch = candidates
       .filter((c) => c.window.status === 'ACTIVE')
-      .sort((a, b) => a.window.departureMs - b.window.departureMs)[0]
+      .sort((a, b) => {
+        const aUpcoming = a.window.departureMs >= nowMs
+        const bUpcoming = b.window.departureMs >= nowMs
+        if (aUpcoming !== bUpcoming) return aUpcoming ? -1 : 1
+        if (aUpcoming) return a.window.departureMs - b.window.departureMs
+        return b.window.departureMs - a.window.departureMs
+      })[0]
 
     const upcomingMatch = candidates
       .filter((c) => c.window.status === 'TOO_EARLY')

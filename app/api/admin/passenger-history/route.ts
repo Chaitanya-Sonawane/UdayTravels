@@ -23,7 +23,6 @@ export const GET = withApiGateway(
         headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },
       })
     } catch (err: any) {
-      console.error('[Admin Passenger History API] Error:', err)
       return NextResponse.json(
         {
           error: {

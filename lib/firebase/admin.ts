@@ -89,6 +89,30 @@ function loadDevStore(): Map<string, any> {
   return store
 }
 
+let pendingDevSaveTimer: ReturnType<typeof setTimeout> | null = null
+let pendingDevSavePayload: string | null = null
+
+function flushDevStoreSync() {
+  if (isVitest || !pendingDevSavePayload) return
+  const payload = pendingDevSavePayload
+  pendingDevSavePayload = null
+  if (pendingDevSaveTimer) {
+    clearTimeout(pendingDevSaveTimer)
+    pendingDevSaveTimer = null
+  }
+  for (const p of getDevStoragePaths()) {
+    try {
+      fs.writeFileSync(p, payload, 'utf-8')
+    } catch {
+      // try next path if readonly
+    }
+  }
+}
+
+if (!isVitest && typeof process !== 'undefined' && typeof process.once === 'function') {
+  process.once('beforeExit', flushDevStoreSync)
+}
+
 function saveDevStore(store: Map<string, any>) {
   if (isVitest) {
     return
@@ -97,13 +121,19 @@ function saveDevStore(store: Map<string, any>) {
   for (const [k, v] of store.entries()) {
     obj[k] = v
   }
-  const serialized = JSON.stringify(obj, null, 2)
-  for (const p of getDevStoragePaths()) {
-    try {
-      fs.writeFileSync(p, serialized, 'utf-8')
-    } catch {
-      // try next path if readonly
+  pendingDevSavePayload = JSON.stringify(obj)
+  if (pendingDevSaveTimer) return
+  pendingDevSaveTimer = setTimeout(() => {
+    pendingDevSaveTimer = null
+    const payload = pendingDevSavePayload
+    pendingDevSavePayload = null
+    if (!payload) return
+    for (const p of getDevStoragePaths()) {
+      void fs.promises.writeFile(p, payload, 'utf-8').catch(() => {})
     }
+  }, 40)
+  if (typeof (pendingDevSaveTimer as any).unref === 'function') {
+    ;(pendingDevSaveTimer as any).unref()
   }
 }
 
@@ -691,8 +721,8 @@ export function getAdminApp(): App {
         databaseURL: resolveDatabaseUrl(projectId),
       })
       return adminApp
-    } catch (err) {
-      console.error('[Firebase Admin] Failed parsing FIREBASE_SERVICE_ACCOUNT_B64:', err)
+    } catch {
+      // Malformed FIREBASE_SERVICE_ACCOUNT_B64; fall through cleanly to projectId fallback
     }
   }
 
@@ -865,12 +895,12 @@ export function getAdminDb(): Firestore {
         }
 
         if (prop === 'runTransaction') {
-          return async <T>(updateFunction: any): Promise<T> => {
+          return async <T>(updateFunction: any, transactionOptions?: { maxAttempts?: number }): Promise<T> => {
             if (isLiveFirestoreUnavailable) {
               return devFirestoreInstance.runTransaction(updateFunction)
             }
             try {
-              return await origMethod.call(target, async (realTx: any) => {
+              const runner = async (realTx: any) => {
                 const txProxy = {
                   get: (docRef: any) => realTx.get(unwrapFirestoreRef(docRef)),
                   set: (docRef: any, data: any, options?: any) => {
@@ -891,7 +921,10 @@ export function getAdminDb(): Firestore {
                   },
                 }
                 return updateFunction(txProxy)
-              })
+              }
+              return transactionOptions
+                ? await origMethod.call(target, runner, transactionOptions)
+                : await origMethod.call(target, runner)
             } catch (err: any) {
               if (isNetworkUnavailableError(err)) {
                 triggerOfflineFallback(err)

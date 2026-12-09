@@ -38,7 +38,6 @@ export const POST = withApiGateway(
         message: `Ticket ${ticketNo} successfully cancelled with Admin Override. Seats released back to inventory.`,
       })
     } catch (err: unknown) {
-      console.error('[Admin Override Cancel API] Error:', err)
       return AppError.fromUnknown(err).toResponse()
     }
   }
