@@ -120,7 +120,28 @@ export default function RazorpayTestPage() {
             </div>
           )}
 
-          <div className="mt-6 p-3 rounded-lg bg-white/[0.03] border border-white/10 text-[11px] text-white/50 space-y-1">
+          <div className="mt-4 p-3.5 rounded-lg bg-[#F8B018]/10 border border-[#F8B018]/30 text-xs text-amber-100 space-y-1.5">
+            <p className="font-bold text-[#F8B018]">Razorpay Test Card &amp; UPI Details:</p>
+            <p>
+              • <strong>Visa Debit:</strong>{' '}
+              <code className="font-mono font-bold bg-black/40 px-1.5 py-0.5 rounded select-all">4100 2800 0000 1007</code>
+            </p>
+            <p>
+              • <strong>Mastercard / RuPay:</strong>{' '}
+              <code className="font-mono bg-black/40 px-1 rounded">5555 5100 0008 1006</code> /{' '}
+              <code className="font-mono bg-black/40 px-1 rounded">6527 6589 0000 1005</code>
+            </p>
+            <p>
+              • <strong>Expiry:</strong> <code className="font-mono">12/30</code> &bull; <strong>CVV:</strong>{' '}
+              <code className="font-mono">123</code> &bull; <strong>OTP:</strong>{' '}
+              <code className="font-mono">1234</code> (any 4+ digits)
+            </p>
+            <p>
+              • <strong>Test UPI:</strong> <code className="font-mono">success@razorpay</code>
+            </p>
+          </div>
+
+          <div className="mt-4 p-3 rounded-lg bg-white/[0.03] border border-white/10 text-[11px] text-white/50 space-y-1">
             <p className="flex items-center gap-1.5 text-white/70 font-semibold">
               <ShieldCheck size={14} className="text-[#F8B018]" /> Flow Details:
             </p>

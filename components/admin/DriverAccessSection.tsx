@@ -50,6 +50,13 @@ export function DriverAccessSection() {
   const [phone, setPhone] = useState('')
   const [driverName, setDriverName] = useState('')
   const [routeId, setRouteId] = useState<RouteId | 'ALL'>('AHM_PUN')
+  const [departureTime, setDepartureTime] = useState<string>('ANY')
+  const [routeTimings, setRouteTimings] = useState<Array<{ routeId: RouteId; departureTime: string }>>([
+    { routeId: 'AHM_PUN', departureTime: '05:30' },
+    { routeId: 'AHM_PUN', departureTime: '06:30' },
+    { routeId: 'PUN_AHM', departureTime: '16:30' },
+    { routeId: 'PUN_AHM', departureTime: '18:30' },
+  ])
 
   // Real-time Driver Board embedded natively in Admin Panel
   const [selectedMirrorPhone, setSelectedMirrorPhone] = useState<string>('')
@@ -118,7 +125,29 @@ export function DriverAccessSection() {
 
   useEffect(() => {
     loadRoster()
+    fetch('/api/admin/route-defaults', { cache: 'no-store', credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.success && Array.isArray(json.routes)) {
+          const parsed = json.routes
+            .filter((r: any) => r?.active !== false && r?.departureTime && r?.routeId)
+            .map((r: any) => ({
+              routeId: r.routeId as RouteId,
+              departureTime: String(r.departureTime),
+            }))
+          if (parsed.length > 0) setRouteTimings(parsed)
+        }
+      })
+      .catch(() => {})
   }, [loadRoster])
+
+  const availableTimingsForSelectedRoute = Array.from(
+    new Set(
+      routeTimings
+        .filter((t) => routeId === 'ALL' || t.routeId === routeId)
+        .map((t) => t.departureTime)
+    )
+  ).sort()
 
   const handleAuthorize = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -137,7 +166,7 @@ export function DriverAccessSection() {
           phone,
           driverName: driverName.trim() || undefined,
           routeId,
-          departureTime: 'ANY',
+          departureTime,
           travelDate: '',
         }),
       })
@@ -150,10 +179,11 @@ export function DriverAccessSection() {
         type: 'ok',
         text: `Saved +91 ${savedPhone} for ${
           routeId === 'ALL' ? 'All Routes' : ROUTES[routeId].name
-        }. Same live screen loaded below.`,
+        } (${departureTime === 'ANY' ? 'Any Bus Timing' : `${departureTime} Bus`}). Same live screen loaded below.`,
       })
       setPhone('')
       setDriverName('')
+      setDepartureTime('ANY')
       setSelectedMirrorPhone(savedPhone)
       await loadRoster()
       await loadMirror(savedPhone)
@@ -271,7 +301,7 @@ export function DriverAccessSection() {
           onSubmit={handleAuthorize}
           className="rounded-2xl bg-amber-50/50 border border-amber-200/80 p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
         >
-          <div className="sm:col-span-4">
+          <div className="sm:col-span-3">
             <label className="block text-[11px] font-bold text-gray-700 mb-1">
               Driver Mobile Number (10 digits)
             </label>
@@ -296,18 +326,38 @@ export function DriverAccessSection() {
               className="w-full h-10 px-3 rounded-xl border border-gray-300 bg-white text-xs font-bold text-gray-950 focus:outline-none focus:border-[#F8B018]"
             />
           </div>
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             <label className="block text-[11px] font-bold text-gray-700 mb-1">
-              Route (Auto-Opens 1h Before)
+              Route
             </label>
             <select
               value={routeId}
-              onChange={(e) => setRouteId(e.target.value as RouteId | 'ALL')}
+              onChange={(e) => {
+                setRouteId(e.target.value as RouteId | 'ALL')
+                setDepartureTime('ANY')
+              }}
               className="w-full h-10 px-3 rounded-xl border border-gray-300 bg-white text-xs font-bold text-gray-950 focus:outline-none focus:border-[#F8B018]"
             >
               <option value="AHM_PUN">Ahilyanagar → Pune</option>
               <option value="PUN_AHM">Pune → Ahilyanagar</option>
               <option value="ALL">All Routes (Both)</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-[11px] font-bold text-gray-700 mb-1">
+              Bus Timing (1h Rule)
+            </label>
+            <select
+              value={departureTime}
+              onChange={(e) => setDepartureTime(e.target.value)}
+              className="w-full h-10 px-3 rounded-xl border border-gray-300 bg-white text-xs font-bold text-gray-950 focus:outline-none focus:border-[#F8B018]"
+            >
+              <option value="ANY">Any Bus Timing</option>
+              {availableTimingsForSelectedRoute.map((dep) => (
+                <option key={dep} value={dep}>
+                  {dep} Departure
+                </option>
+              ))}
             </select>
           </div>
           <div className="sm:col-span-2">
@@ -396,6 +446,7 @@ export function DriverAccessSection() {
                         {drv.routeId === 'ALL'
                           ? 'All Routes'
                           : ROUTES[drv.routeId]?.name || drv.routeId}{' '}
+                        · {drv.departureTime && drv.departureTime !== 'ANY' ? `${drv.departureTime} Bus` : 'Any Bus'}{' '}
                         · {selected ? 'Viewing Live ✓' : 'Click to view live'}
                       </div>
                     </button>
@@ -449,9 +500,14 @@ export function DriverAccessSection() {
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     Synced 4s Live
                   </span>
+                  {mirrorState?.status === 'ACTIVE' && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-200 text-[10px] font-extrabold text-emerald-900">
+                      <CheckCircle2 size={10} /> Driver Portal UNLOCKED Now
+                    </span>
+                  )}
                   {mirrorState?.status === 'TOO_EARLY' && mirrorState.window?.unlockTimeLabel && (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-200 text-[10px] font-extrabold text-amber-900">
-                      <Clock size={10} /> Driver /driver unlocks at {mirrorState.window.unlockTimeLabel} IST
+                      <Clock size={10} /> Driver Locked (Unlocks at {mirrorState.window.unlockTimeLabel} IST · Admin Preview Open)
                     </span>
                   )}
                 </h2>

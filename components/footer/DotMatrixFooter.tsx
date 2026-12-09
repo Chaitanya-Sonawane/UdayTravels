@@ -330,21 +330,34 @@ export default function DotMatrixFooter() {
   }
 
   return (
-    <div
-      ref={containerRef}
-      className="w-full overflow-hidden bg-[#0A0C18] select-none border-t border-white/10 flex items-center justify-center"
-      aria-label="Uday Travels Dot Matrix Brand Banner"
-    >
-      <canvas
-        ref={canvasRef}
-        onMouseMove={handleMouseMove}
-        onMouseLeave={handleMouseLeave}
-        onClick={handleClick}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        className="block w-full max-w-full cursor-default touch-none"
-      />
-    </div>
+    <>
+      <div
+        ref={containerRef}
+        className="w-full overflow-hidden bg-[#0A0C18] select-none border-t border-white/10 flex items-center justify-center"
+        aria-label="Uday Travels Dot Matrix Brand Banner"
+      >
+        <canvas
+          ref={canvasRef}
+          onMouseMove={handleMouseMove}
+          onMouseLeave={handleMouseLeave}
+          onClick={handleClick}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          className="block w-full max-w-full cursor-default touch-none"
+        />
+      </div>
+      <div className="w-full bg-[#070912] border-t border-white/10 py-3 px-4 text-center text-xs text-neutral-400">
+        <span>
+          Develop By <strong className="text-white font-semibold">Chaitanya</strong> -&gt;{' '}
+          <a
+            href="tel:+919309210620"
+            className="text-[#F8B018] hover:underline font-mono font-semibold"
+          >
+            9309210620
+          </a>
+        </span>
+      </div>
+    </>
   )
 }

@@ -518,8 +518,8 @@ export default function Page() {
             </div>
           </div>
 
-          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - LIFTED FURTHER UPWARD (+15%) */}
-          <div className="w-full pt-1 sm:pt-4 pb-1 sm:pb-4 -translate-y-[27%] sm:-translate-y-[27%] md:-translate-y-[18vh] lg:-translate-y-[18vh] xl:-translate-y-[18vh]">
+          {/* BOTTOM SEARCH COLUMN ("FIND A BUS") DIRECTLY ON THE FULL IMAGE PAGE - MOBILE KEPT AT 27%, LAPTOP LOWERED BY 15% */}
+          <div className="w-full pt-1 sm:pt-4 pb-1 sm:pb-4 -translate-y-[27%] sm:-translate-y-[27%] md:-translate-y-[3vh] lg:-translate-y-[3vh] xl:-translate-y-[3vh]">
             <HomeBookingCard />
           </div>
         </div>

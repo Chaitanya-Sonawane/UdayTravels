@@ -97,12 +97,13 @@ export default function DriverPortalRestrictedPage() {
     }
   }, [performLogin])
 
-  // If logged in with NO_TRIPS or waiting overnight, periodically recheck every 30s
+  // If logged in with NO_TRIPS or waiting for the 1h pre-departure unlock (TOO_EARLY),
+  // periodically re-resolve the driver session so Admin schedule/timing updates take effect automatically
   useEffect(() => {
-    if (!session || session.driverToken) return
+    if (!session || session.status === 'ACTIVE') return
     const timer = setInterval(() => {
       void performLogin(session.phone, true)
-    }, 30_000)
+    }, 10_000)
     return () => clearInterval(timer)
   }, [session, performLogin])
 

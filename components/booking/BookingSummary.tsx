@@ -5,7 +5,7 @@ import { FareSection } from './FareSection'
 import { TripTimeline } from './TripTimeline'
 import { PassengerList, Passenger } from './PassengerList'
 import { formatCurrency } from '@/lib/formatCurrency'
-import { Lock, AlertTriangle, Zap } from 'lucide-react'
+import { Lock, AlertTriangle, Zap, Copy, Check } from 'lucide-react'
 import { useUserLanguage } from '@/lib/i18n/user-language'
 
 export type BookingSummaryProps = {
@@ -56,8 +56,17 @@ export function BookingSummary({
 }: BookingSummaryProps) {
   const { isMr } = useUserLanguage()
   const [timeLeft, setTimeLeft] = useState(holdSeconds)
+  const [copiedCard, setCopiedCard] = useState(false)
   const expiredRef = useRef(holdSeconds <= 0)
   const onExpireRef = useRef(onExpire)
+
+  const handleCopyTestCard = () => {
+    try {
+      navigator.clipboard?.writeText('4100280000001007')
+      setCopiedCard(true)
+      setTimeout(() => setCopiedCard(false), 1800)
+    } catch {}
+  }
 
   useEffect(() => {
     onExpireRef.current = onExpire
@@ -205,16 +214,42 @@ export function BookingSummary({
               )}
 
               {/* Razorpay Test Mode Helper Box */}
-              <div className="bg-amber-50/90 border border-amber-200/90 rounded-xl p-3 text-left space-y-1.5 text-xs text-amber-950 font-medium">
+              <div className="bg-amber-50/90 border border-amber-200/90 rounded-xl p-3 text-left space-y-2 text-xs text-amber-950 font-medium">
                 <div className="font-bold flex items-center gap-1.5 text-amber-900">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Razorpay Test Sandbox Guide:</span>
+                  <span>{isMr ? 'Razorpay टेस्ट पेमेंट माहिती:' : 'Razorpay Test Sandbox Guide:'}</span>
                 </div>
-                <div className="text-[11px] text-amber-900/90 space-y-1 pl-1">
-                  <div>• <strong>Fastest:</strong> Click the black <strong>1-Click Instant Test Booking</strong> button above.</div>
-                  <div>• <strong>Razorpay UPI:</strong> In the payment popup, enter <code className="bg-amber-200/70 font-mono font-bold px-1 rounded text-amber-950">success@razorpay</code>.</div>
-                  <div>• <strong>Netbanking:</strong> Select any test bank &rarr; click <strong>Success</strong>.</div>
-                  <div className="text-rose-700 font-semibold">• <em>Real UPI apps (GPay, PhonePe) are rejected by Razorpay in Test Mode.</em></div>
+                <div className="text-[11px] text-amber-900/90 space-y-1.5 pl-1">
+                  {onInstantTestPay && (
+                    <div>• <strong>Fastest:</strong> Click the black <strong>1-Click Instant Test Booking</strong> button above.</div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span>• <strong>{isMr ? 'टेस्ट कार्ड (Visa):' : 'Test Card (Visa):'}</strong></span>
+                    <code className="bg-amber-200/75 font-mono font-bold px-1.5 py-0.5 rounded text-amber-950 select-all">
+                      4100 2800 0000 1007
+                    </code>
+                    <button
+                      type="button"
+                      onClick={handleCopyTestCard}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-amber-300 bg-white hover:bg-amber-100 text-[10px] font-bold text-amber-950 cursor-pointer transition-colors"
+                      title="Copy Razorpay test card number"
+                    >
+                      {copiedCard ? <Check size={10} className="text-emerald-600" /> : <Copy size={10} />}
+                      <span>{copiedCard ? (isMr ? 'कॉपी झाले' : 'Copied') : (isMr ? 'कॉपी' : 'Copy')}</span>
+                    </button>
+                  </div>
+                  <div className="pl-2.5 text-amber-900/85">
+                    Expiry: <code className="bg-amber-200/60 font-mono font-bold px-1 rounded">12/30</code> &bull; CVV:{' '}
+                    <code className="bg-amber-200/60 font-mono font-bold px-1 rounded">123</code> &bull; OTP:{' '}
+                    <code className="bg-amber-200/60 font-mono font-bold px-1 rounded">1234</code>
+                    <span className="text-[10px] block text-amber-800/80 mt-0.5">
+                      Mastercard: <code className="font-mono font-semibold">5555 5100 0008 1006</code> &bull; RuPay:{' '}
+                      <code className="font-mono font-semibold">6527 6589 0000 1005</code>
+                    </span>
+                  </div>
+                  <div>• <strong>Razorpay UPI:</strong> {isMr ? 'पेमेंट पॉपअपमध्ये' : 'In the payment popup, enter'} <code className="bg-amber-200/70 font-mono font-bold px-1 rounded text-amber-950">success@razorpay</code>.</div>
+                  <div>• <strong>Netbanking:</strong> {isMr ? 'कोणतीही टेस्ट बँक निवडा → Success वर क्लिक करा.' : <>Select any test bank &rarr; click <strong>Success</strong>.</>}</div>
+                  <div className="text-rose-700 font-semibold">• <em>{isMr ? 'टेस्ट मोडमध्ये खरे UPI अ‍ॅप्स (GPay, PhonePe) चालणार नाहीत.' : 'Real UPI apps (GPay, PhonePe) are rejected by Razorpay in Test Mode.'}</em></div>
                 </div>
               </div>
             </div>
