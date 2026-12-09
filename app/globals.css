@@ -377,9 +377,9 @@
 .account-label { display: block; margin-bottom: .35rem; color: #374151; font-size: .72rem; font-weight: 700; }
 .account-label i { color: #F8B018; font-style: normal; }
 .account-label span { color: #9CA3AF; font-weight: 500; }
-.account-page input:not([type="checkbox"]):not([type="radio"]), .account-page select { box-sizing: border-box; width: 100%; height: 48px; border: 1px solid #D1D5DB; border-radius: .75rem; background: #F9FAFB; padding: 0 .8rem; color: #111827; font-size: .9rem; outline: none; }
+.account-page input:not([type="checkbox"]):not([type="radio"]):not(.personal-info-input), .account-page select:not(.personal-info-input) { box-sizing: border-box; width: 100%; height: 48px; border: 1px solid #D1D5DB; border-radius: .75rem; background: #F9FAFB; padding: 0 .8rem; color: #111827; font-size: .9rem; outline: none; }
 .account-page input[type="checkbox"], .account-page input[type="radio"] { width: 18px !important; height: 18px !important; min-width: 18px !important; accent-color: #F8B018; margin: 0; cursor: pointer; }
-.account-page input:not([type="checkbox"]):not([type="radio"]):focus, .account-page select:focus { border-color: #F8B018; outline: none; box-shadow: 0 0 0 3px rgba(248,176,24,.25); }
+.account-page input:not([type="checkbox"]):not([type="radio"]):not(.personal-info-input):focus, .account-page select:not(.personal-info-input):focus { border-color: #F8B018; outline: none; box-shadow: 0 0 0 3px rgba(248,176,24,.25); }
 .select-wrap { position: relative; }
 .select-wrap select { appearance: none; padding-right: 2rem; }
 .select-wrap svg { position: absolute; top: 16px; right: .65rem; pointer-events: none; color: #6B7280; }
@@ -404,7 +404,7 @@
 .network-error { margin: 0; border-radius: .7rem; background: #FEF2F2; padding: .7rem; color: #DC2626; font-size: .75rem; }
 .account-bottom { position: sticky; bottom: 0; z-index: 3; margin: 0 -1rem -2rem; border-top: 1px solid #E5E7EB; background: rgba(255,255,255,.96); padding: .85rem 1rem calc(.85rem + env(safe-area-inset-bottom)); text-align: center; backdrop-filter: blur(10px); }
 .account-primary { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; min-height: 48px; width: 100%; border: 0; border-radius: .75rem; background: #F8B018; color: #fff; font-size: .9rem; font-weight: 800; text-decoration: none; transition: background .15s ease, transform .15s ease; }
-.account-primary:hover { background: #E64A12; }
+.account-primary:hover { background: #E09E14; }
 .account-primary:active { transform: scale(.99); }
 .account-primary:disabled { opacity: .55; cursor: not-allowed; }
 .account-bottom p, .account-bottom small { display: block; margin: .6rem 0 0; color: #6B7280; font-size: .72rem; }
@@ -1566,7 +1566,8 @@
 .availability-page { min-height:100vh; background:#F3F4F6; color:#111827; padding-bottom:3.5rem; }
 .availability-header { position: -webkit-sticky; position: sticky; top: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 1rem; background: #ffffff; border-bottom: 1px solid #E5E7EB; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
 .availability-page > .availability-header { position: static; }
-.availability-header button { display:grid; place-items:center; width:44px; height:44px; border:0; background:none; color:#374151; }
+.availability-page.account-page > .account-header { position: sticky; top: 0; z-index: 100; }
+.availability-header button:not(.uday-lang-toggle) { display:grid; place-items:center; width:44px; height:44px; border:0; background:none; color:#374151; }
 .availability-logo { display:flex; align-items:center; gap:.6rem; color:#111827; text-decoration:none; font-size:.75rem; letter-spacing:.15em; }
 .availability-hero,
 .seats-hero {

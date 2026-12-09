@@ -30,6 +30,7 @@ import HomeBookingCard from '@/components/home/HomeBookingCard'
 import PremiumTravelExperienceSection from '@/components/home/PremiumTravelExperienceSection'
 import { useSiteSettings } from '@/lib/client/site-settings'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
+import { InitialLaunchSplash } from '@/components/ui/InitialLaunchSplash'
 import { useUserLanguage } from '@/lib/i18n/user-language'
 
 const heroImage =
@@ -166,6 +167,7 @@ export default function Page() {
 
   return (
     <main className="min-h-screen w-full max-w-full overflow-x-clip bg-[#0B0F19] text-white">
+      <InitialLaunchSplash />
 
       {/* ------------------------------------------------------------- */}
       {/* FULL-SCREEN HERO SECTION WITH BLACK FADE & FULL BG IMAGE      */}

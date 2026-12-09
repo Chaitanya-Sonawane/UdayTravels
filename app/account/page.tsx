@@ -492,6 +492,15 @@ export function AccountPageContent({
         throw new Error(errJson?.error?.message || 'Failed to update profile')
       }
 
+      const patchJson = await res.json().catch(() => null)
+      const nextSavedPassengers: SavedPassenger[] = Array.isArray(patchJson?.savedPassengers)
+        ? patchJson.savedPassengers
+        : savedPassengers.map((p) =>
+            p.isSelf
+              ? { ...p, name: editName.trim(), age: ageNum, gender: editGender }
+              : p
+          )
+
       const updatedProfile: UserProfile = {
         ...(profile as UserProfile),
         name: editName.trim(),
@@ -500,9 +509,11 @@ export function AccountPageContent({
         email: editEmail.trim() || '',
         dob: editDob || '',
         state: editState || '',
+        savedPassengers: nextSavedPassengers,
         updatedAt: new Date().toISOString(),
       }
       setProfile(updatedProfile)
+      setSavedPassengers(nextSavedPassengers)
       setEditAge(String(ageNum))
       syncAccountToBookingStore(updatedProfile)
       if (typeof window !== 'undefined') {
@@ -799,9 +810,17 @@ export function AccountPageContent({
     setWalletTransactions([])
     setBookings([])
     setEditName('')
+    setEditAge('')
     setEditDob('')
     setEditState('')
     setEditEmail('')
+    setProfileNotice(null)
+    setPassengerNotice(null)
+    setErrorMessage('')
+    setAuthError(null)
+    setSuccessMessage('')
+    setShowAddPassenger(false)
+    setPassengerToDelete(null)
     setSheet(false)
     setActiveSection('overview')
     setAuthMode('login')
@@ -948,10 +967,26 @@ export function AccountPageContent({
   return (
     <main className="availability-page account-page font-jakarta min-h-screen !bg-white">
       {/* Header matching availability brand standard */}
-      <header className="availability-header account-header sticky top-0 z-50 bg-white border-b border-gray-200 shadow-xs flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <header className="availability-header account-header sticky top-0 z-50 bg-white border-b border-gray-200 shadow-xs flex items-center justify-between px-3 sm:px-6">
+        <div className="flex items-center gap-2 sm:gap-3">
           <Link href="/" className="account-back" aria-label="Back to home">
             <ArrowLeft size={18} />
+          </Link>
+          <Link
+            href="/"
+            className="page-brand flex items-center gap-2 group"
+            aria-label="Uday Travels Home"
+            title="Uday Travels Home"
+          >
+            <span
+              className="page-brand-mark bg-[#F8B018] font-black rounded-lg w-8 h-8 sm:w-9 sm:h-9 flex items-center justify-center text-xs tracking-wider shadow-xs group-hover:scale-105 transition-transform"
+              style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
+            >
+              UT
+            </span>
+            <span className="page-brand-name font-black tracking-widest text-xs sm:text-sm text-gray-950 group-hover:text-[#D97706] transition-colors whitespace-nowrap">
+              UDAY TRAVELS
+            </span>
           </Link>
         </div>
 
@@ -972,7 +1007,7 @@ export function AccountPageContent({
             <button
               type="button"
               onClick={() => setSheet(true)}
-              className="!flex items-center gap-2 px-3.5 py-1.5 rounded-none bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-sm cursor-pointer !w-auto !h-9"
+              className="!flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-sm cursor-pointer !w-auto !h-9"
             >
               <UserRound size={14} className="stroke-[2.2]" />
               <span>{currentUser ? (profile?.name || currentUser.displayName || (isMr ? 'माझे खाते' : 'My Account')) : (isMr ? 'खाते' : 'Account')}</span>
@@ -1306,9 +1341,11 @@ export function AccountPageContent({
                       ) : nextUpcomingTrip ? (
                         (() => {
                           const fromCity =
-                            nextUpcomingTrip.routeId === 'PUN_AHM' ? 'Pune' : 'Ahilyanagar'
+                            nextUpcomingTrip.route?.from ||
+                            (String(nextUpcomingTrip.routeId || '').toUpperCase().startsWith('PUN') ? 'Pune' : 'Ahilyanagar')
                           const toCity =
-                            nextUpcomingTrip.routeId === 'PUN_AHM' ? 'Ahilyanagar' : 'Pune'
+                            nextUpcomingTrip.route?.to ||
+                            (String(nextUpcomingTrip.routeId || '').toUpperCase().startsWith('PUN') ? 'Ahilyanagar' : 'Pune')
                           const depRaw =
                             nextUpcomingTrip.pickup?.pickupTime ||
                             nextUpcomingTrip.pickup?.time ||
@@ -1707,8 +1744,12 @@ export function AccountPageContent({
                           const cancelled = isTicketCancelledStatus(b)
                           const canCancelTicket =
                             !cancelled && (!b.travelDate || String(b.travelDate) >= todayStr)
-                          const fromCity = b.routeId === 'PUN_AHM' ? 'Pune' : 'Ahilyanagar'
-                          const toCity = b.routeId === 'PUN_AHM' ? 'Ahilyanagar' : 'Pune'
+                          const fromCity =
+                            b.route?.from ||
+                            (String(b.routeId || '').toUpperCase().startsWith('PUN') ? 'Pune' : 'Ahilyanagar')
+                          const toCity =
+                            b.route?.to ||
+                            (String(b.routeId || '').toUpperCase().startsWith('PUN') ? 'Ahilyanagar' : 'Pune')
                           const depRaw = b.pickup?.pickupTime || b.pickup?.time || b.departureTime || '05:30'
                           const seatList = Array.isArray(b.passengers)
                             ? b.passengers.map((p: any) => p.seat || p.seatId).filter(Boolean)
@@ -2101,7 +2142,7 @@ export function AccountPageContent({
                               onBlur={() => setEditName(formatTitleCaseClean(editName))}
                               placeholder="Enter your name"
                               required
-                              className="w-full bg-transparent border-0 outline-none text-sm sm:text-base font-bold text-gray-950 p-0 focus:ring-0"
+                              className="personal-info-input w-full bg-transparent border-0 outline-none text-sm sm:text-base font-bold text-gray-950 p-0 focus:ring-0"
                             />
                           </div>
 
@@ -2119,8 +2160,13 @@ export function AccountPageContent({
                                 type="date"
                                 value={editDob}
                                 max={todayIST()}
-                                onChange={(e) => setEditDob(e.target.value)}
-                                className="w-full bg-transparent border-0 outline-none text-sm sm:text-base font-bold text-gray-950 p-0 focus:ring-0"
+                                onChange={(e) => {
+                                  const nextDob = e.target.value
+                                  setEditDob(nextDob)
+                                  const computedAge = deriveAgeFromDob(nextDob)
+                                  if (computedAge !== null) setEditAge(String(computedAge))
+                                }}
+                                className="personal-info-input w-full bg-transparent border-0 outline-none text-sm sm:text-base font-bold text-gray-950 p-0 focus:ring-0"
                               />
                             </div>
                           </div>
@@ -2182,7 +2228,7 @@ export function AccountPageContent({
                                 id="personal-info-state"
                                 value={editState}
                                 onChange={(e) => setEditState(e.target.value)}
-                                className="w-full bg-transparent border-0 outline-none text-sm sm:text-base font-bold text-gray-950 p-0 focus:ring-0 cursor-pointer"
+                                className="personal-info-input w-full bg-transparent border-0 outline-none text-sm sm:text-base font-bold text-gray-950 p-0 focus:ring-0 cursor-pointer"
                               >
                                 <option value="">Select state</option>
                                 {INDIAN_STATES.map((st) => (
@@ -2229,7 +2275,7 @@ export function AccountPageContent({
                               value={editEmail}
                               onChange={(e) => setEditEmail(e.target.value)}
                               placeholder="you@example.com"
-                              className="w-full bg-transparent border-0 outline-none text-sm font-bold text-gray-900 placeholder:text-gray-400 p-0 focus:ring-0"
+                              className="personal-info-input w-full bg-transparent border-0 outline-none text-sm font-bold text-gray-900 placeholder:text-gray-400 p-0 focus:ring-0"
                             />
                           </div>
                         </div>
@@ -2639,7 +2685,7 @@ export function AccountPageContent({
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 font-jakarta"
+          className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200 font-jakarta"
         >
           <div className="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-gray-100 text-center space-y-4 animate-in zoom-in-95 duration-200">
             <div className="w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center mx-auto">

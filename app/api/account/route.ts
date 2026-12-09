@@ -138,14 +138,49 @@ export const PATCH = withApiGateway(
       const db = getAdminDb()
       firestoreMeter.recordWrite('users', uid)
 
-      const updateData = {
+      const existingUser = await UsersRepository.getUser(uid)
+      const now = new Date().toISOString()
+
+      const nextName = ctx.body.name ?? existingUser?.name ?? 'Passenger'
+      const nextAge = ctx.body.age ?? existingUser?.age ?? 25
+      const nextGender = ctx.body.gender ?? existingUser?.gender ?? 'Male'
+
+      const currentSaved = Array.isArray(existingUser?.savedPassengers)
+        ? existingUser.savedPassengers
+        : []
+      const hasSelf = currentSaved.some((p) => p.isSelf || p.id === `sp_self_${uid}`)
+      const nextSavedPassengers: SavedPassenger[] = hasSelf
+        ? currentSaved.map((p) =>
+            p.isSelf || p.id === `sp_self_${uid}`
+              ? { ...p, name: nextName, age: nextAge, gender: nextGender, isSelf: true }
+              : p
+          )
+        : [
+            {
+              id: `sp_self_${uid}`,
+              name: nextName,
+              age: nextAge,
+              gender: nextGender,
+              isSelf: true,
+            },
+            ...currentSaved,
+          ]
+
+      const updateData: Record<string, unknown> = {
         ...ctx.body,
-        updatedAt: new Date().toISOString(),
+        savedPassengers: nextSavedPassengers,
+        updatedAt: now,
+      }
+      if (!existingUser) {
+        updateData.createdAt = now
       }
 
-      await db.collection('users').doc(uid).update(updateData)
+      await db.collection('users').doc(uid).set(updateData, { merge: true })
 
-      return NextResponse.json({ updated: true }, { status: 200 })
+      return NextResponse.json(
+        { updated: true, savedPassengers: nextSavedPassengers },
+        { status: 200 }
+      )
     } catch (err: unknown) {
       return NextResponse.json(
         {
