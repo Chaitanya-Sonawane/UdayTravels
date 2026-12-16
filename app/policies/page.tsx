@@ -8,9 +8,11 @@ import { subscribeToAuth, hasDeviceAccount, isUserLoggedIn } from '@/lib/auth/cl
 import { User } from 'firebase/auth'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage } from '@/lib/i18n/user-language'
+import { NativeAppHeader, useNativeCustomerAppMode } from '@/components/native/NativeAppHeader'
 
 export default function PoliciesPage() {
   const { isMr } = useUserLanguage()
+  const nativeAppMode = useNativeCustomerAppMode()
   const router = useRouter()
   const [openPolicy, setOpenPolicy] = useState<string | null>('01')
   const [currentUser, setCurrentUser] = useState<User | null>(null)
@@ -132,25 +134,29 @@ export default function PoliciesPage() {
   ]
 
   return (
-    <main className="min-h-screen bg-[#0B0F19] text-white font-jakarta">
-      <header className="border-b border-white/10 bg-[#0B0F19]/90 px-5 py-5 md:px-10 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md">
-        <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors">
-          <ArrowLeft size={16} /> {isMr ? 'मुख्य पानावर जा' : 'Back to home'}
-        </Link>
-        <div className="flex items-center gap-3">
-          <LanguageToggle variant="dark" compact />
-          <Link href="/" className="inline-flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0" title="Uday Travels Home">
-            <span className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans text-[11px] sm:text-sm tracking-tight shadow-md transition-transform group-hover:scale-105 shrink-0" style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}>
-              UT
-            </span>
-            <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-white leading-none whitespace-nowrap hidden sm:inline">
-              UDAY <span className="text-[#F8B018]">TRAVELS</span>
-            </span>
+    <main className={nativeAppMode ? 'native-light-surface min-h-screen bg-[#F7F7F5] text-gray-950 font-sans' : 'min-h-screen bg-[#0B0F19] text-white font-jakarta'}>
+      {nativeAppMode ? (
+        <NativeAppHeader backHref="/" title={isMr ? 'नियम आणि अटी' : 'Terms & Policies'} />
+      ) : (
+        <header className="border-b border-white/10 bg-[#0B0F19]/90 px-5 py-5 md:px-10 flex items-center justify-between sticky top-0 z-30 backdrop-blur-md">
+          <Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-neutral-400 hover:text-white transition-colors">
+            <ArrowLeft size={16} /> {isMr ? 'मुख्य पानावर जा' : 'Back to home'}
           </Link>
-        </div>
-      </header>
+          <div className="flex items-center gap-3">
+            <LanguageToggle variant="dark" compact />
+            <Link href="/" className="inline-flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0" title="Uday Travels Home">
+              <span className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans text-[11px] sm:text-sm tracking-tight shadow-md transition-transform group-hover:scale-105 shrink-0" style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}>
+                UT
+              </span>
+              <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-white leading-none whitespace-nowrap hidden sm:inline">
+                UDAY <span className="text-[#F8B018]">TRAVELS</span>
+              </span>
+            </Link>
+          </div>
+        </header>
+      )}
 
-      <section className="max-w-[1440px] w-full mx-auto px-5 py-12 md:py-20 md:px-10 xl:px-16 space-y-12">
+      <section className={nativeAppMode ? 'max-w-lg w-full mx-auto px-4 py-4 space-y-4' : 'max-w-[1440px] w-full mx-auto px-5 py-12 md:py-20 md:px-10 xl:px-16 space-y-12'}>
         <div className="border-b border-white/10 pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
             <span className="text-xs uppercase tracking-widest text-[#F8B018] font-mono font-bold block mb-2">

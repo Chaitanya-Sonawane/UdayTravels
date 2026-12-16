@@ -38,6 +38,7 @@ import { LoadingSplash } from '@/components/ui/LoadingSplash'
 import { BookingOptionsMenu } from '@/components/bookings/BookingOptionsMenu'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage, cityLabel, dateLabel } from '@/lib/i18n/user-language'
+import { NativeAppHeader, useNativeCustomerAppMode } from '@/components/native/NativeAppHeader'
 
 function isTicketCancelled(t: any): boolean {
   if (!t) return false
@@ -114,6 +115,7 @@ type BookingFilter = 'ALL' | 'UPCOMING' | 'COMPLETED' | 'CANCELLED'
 export default function BookingsPage() {
   const router = useRouter()
   const { lang, isMr } = useUserLanguage()
+  const nativeAppMode = useNativeCustomerAppMode()
   const [tickets, setTickets] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -350,70 +352,73 @@ export default function BookingsPage() {
   }, [classifiedBookings, activeFilter, searchQuery])
 
   return (
-    <main className="hub-page min-h-screen bg-[#F8FAFC] text-gray-900 pb-14 font-jakarta">
-      {/* Sticky Top Header */}
-      <header className="availability-header hub-header sticky top-0 z-50 bg-white border-b border-gray-200 shadow-xs flex items-center justify-between px-3 sm:px-6 h-16">
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <Link
-            href="/"
-            aria-label="Back home"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-gray-600 hover:text-gray-950 hover:bg-gray-100 transition-colors"
-          >
-            <ArrowLeft size={19} />
-          </Link>
-          <Link
-            href="/"
-            className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0"
-            aria-label="Uday Travels Home"
-            title="Uday Travels Home"
-          >
-            <span
-              className="brand-logo-mark bg-[#F8B018] font-black rounded-lg w-7 h-7 sm:w-9 sm:h-9 flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
-              style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
+    <main className={`hub-page min-h-screen text-gray-900 font-jakarta ${nativeAppMode ? 'bg-[#F7F7F5] pb-24' : 'bg-[#F8FAFC] pb-14'}`}>
+      {nativeAppMode ? (
+        <NativeAppHeader backHref="/" title={isMr ? 'माझी तिकिटे' : 'My Bookings'} />
+      ) : (
+        <header className="availability-header hub-header sticky top-0 z-50 bg-white border-b border-gray-200 shadow-xs flex items-center justify-between px-3 sm:px-6 h-16">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <Link
+              href="/"
+              aria-label="Back home"
+              className="w-9 h-9 rounded-xl flex items-center justify-center text-gray-600 hover:text-gray-950 hover:bg-gray-100 transition-colors"
             >
-              UT
-            </span>
-            <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
-              UDAY <span className="text-[#F8B018]">TRAVELS</span>
-            </span>
-          </Link>
-        </div>
-
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
-            <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
-              {isMr ? 'सीट बुक करा' : 'Book a seat'}
-            </Link>
-            <Link href="/about" className="hover:text-[#D97706] transition-colors">
-              {isMr ? 'आमची माहिती' : 'About Us'}
-            </Link>
-            <Link href="/policies" className="hover:text-[#D97706] transition-colors">
-              {isMr ? 'नियम' : 'Policies'}
-            </Link>
-            <Link href="/contact" className="hover:text-[#D97706] transition-colors">
-              {isMr ? 'संपर्क' : 'Contact Us'}
+              <ArrowLeft size={19} />
             </Link>
             <Link
-              href="/account"
-              aria-label={isMr ? 'माझे खाते' : 'My Account'}
-              className="!flex items-center gap-2 px-3.5 py-1.5 rounded-none bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-2xs"
+              href="/"
+              className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0"
+              aria-label="Uday Travels Home"
+              title="Uday Travels Home"
             >
-              <User size={14} className="stroke-[2.2]" />
-              <span>{currentUser ? (userName || (isMr ? 'माझे खाते' : 'My Account')) : (isMr ? 'खाते' : 'Account')}</span>
+              <span
+                className="brand-logo-mark bg-[#F8B018] font-black rounded-lg w-7 h-7 sm:w-9 sm:h-9 flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
+                style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
+              >
+                UT
+              </span>
+              <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
+                UDAY <span className="text-[#F8B018]">TRAVELS</span>
+              </span>
             </Link>
-          </nav>
+          </div>
 
-          <LanguageToggle variant="light" compact />
-          <button
-            type="button"
-            onClick={() => setSheet(true)}
-            aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}
-            className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
-          >
-            <Menu size={22} />
-          </button>
-        </div>
-      </header>
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
+              <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
+                {isMr ? 'सीट बुक करा' : 'Book a seat'}
+              </Link>
+              <Link href="/about" className="hover:text-[#D97706] transition-colors">
+                {isMr ? 'आमची माहिती' : 'About Us'}
+              </Link>
+              <Link href="/policies" className="hover:text-[#D97706] transition-colors">
+                {isMr ? 'नियम' : 'Policies'}
+              </Link>
+              <Link href="/contact" className="hover:text-[#D97706] transition-colors">
+                {isMr ? 'संपर्क' : 'Contact Us'}
+              </Link>
+              <Link
+                href="/account"
+                aria-label={isMr ? 'माझे खाते' : 'My Account'}
+                className="!flex items-center gap-2 px-3.5 py-1.5 rounded-none bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-2xs"
+              >
+                <User size={14} className="stroke-[2.2]" />
+                <span>{currentUser ? (userName || (isMr ? 'माझे खाते' : 'My Account')) : (isMr ? 'खाते' : 'Account')}</span>
+              </Link>
+            </nav>
+
+            <LanguageToggle variant="light" compact />
+            <button
+              type="button"
+              onClick={() => setSheet(true)}
+              aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}
+              className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
+            >
+              <Menu size={22} />
+            </button>
+          </div>
+        </header>
+      )}
 
       {/* Clean Title & Summary Ribbon */}
       <section className="bg-white border-b border-gray-200/80 py-5 sm:py-6 px-4 sm:px-6 lg:px-8 shadow-2xs">

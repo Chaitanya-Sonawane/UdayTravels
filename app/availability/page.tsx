@@ -27,6 +27,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { isNativeCapacitor } from '@/lib/native/capacitor-bridge'
+import { NativeAppHeader } from '@/components/native/NativeAppHeader'
 import { RouteId, ROUTES } from '@/lib/config/routes'
 import { todayIST, weekdayLabel } from '@/lib/time/ist'
 import { TripAvailabilityItem, AvailabilityResponse } from '@/lib/schema/availability'
@@ -259,37 +260,27 @@ function AvailabilityContent() {
   return (
     <main className="availability-page font-jakarta">
       {nativeAppMode ? (
-        <header className="sticky top-0 z-50 bg-[#FBF9F3]/95 backdrop-blur-lg border-b border-amber-200/60 px-4 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Link
-              href="/"
-              aria-label={isMr ? 'मागे जा' : 'Back'}
-              className="w-9 h-9 rounded-xl bg-white border border-stone-200 text-gray-900 flex items-center justify-center no-underline shrink-0 active:scale-95"
+        <NativeAppHeader
+          backHref="/"
+          title={
+            route === 'PUN_AHM'
+              ? `${cityLabel('Pune', isMr ? 'mr' : 'en')} → ${cityLabel('Ahilyanagar', isMr ? 'mr' : 'en')}`
+              : `${cityLabel('Ahilyanagar', isMr ? 'mr' : 'en')} → ${cityLabel('Pune', isMr ? 'mr' : 'en')}`
+          }
+          subtitle={`${date ? formatDate(date) : ''} • ${passengerCount} ${
+            isMr ? 'प्रवासी' : passengerCount === 1 ? 'Passenger' : 'Passengers'
+          }`}
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => setShowModifySearch((v) => !v)}
+              className="inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-[#F9FAFB] border border-stone-200 text-gray-900 text-xs font-semibold cursor-pointer shrink-0 active:scale-95"
             >
-              <ArrowLeft size={17} strokeWidth={2.4} />
-            </Link>
-            <div className="min-w-0">
-              <div className="text-sm font-black text-gray-950 truncate leading-tight">
-                {route === 'PUN_AHM'
-                  ? `${cityLabel('Pune', isMr ? 'mr' : 'en')} → ${cityLabel('Ahilyanagar', isMr ? 'mr' : 'en')}`
-                  : `${cityLabel('Ahilyanagar', isMr ? 'mr' : 'en')} → ${cityLabel('Pune', isMr ? 'mr' : 'en')}`}
-              </div>
-              <div className="text-[11px] font-semibold text-stone-500 truncate">
-                {date ? formatDate(date) : ''} • {passengerCount}{' '}
-                {isMr ? 'प्रवासी' : passengerCount === 1 ? 'Passenger' : 'Passengers'}
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowModifySearch((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-gray-900 text-xs font-extrabold cursor-pointer shrink-0 active:scale-95"
-          >
-            <SlidersHorizontal size={13} className="text-[#D97706]" />
-            <span>{isMr ? 'बदला' : showModifySearch ? 'Close' : 'Edit'}</span>
-          </button>
-        </header>
+              <SlidersHorizontal size={13} className="text-[#D97706]" />
+              <span>{isMr ? 'बदला' : showModifySearch ? 'Close' : 'Edit'}</span>
+            </button>
+          }
+        />
       ) : (
         <>
           <AppHeader
@@ -314,14 +305,14 @@ function AvailabilityContent() {
                   key={dStr}
                   type="button"
                   onClick={() => selectDate(dStr)}
-                  className={`py-2 px-1 rounded-2xl border text-center transition-all cursor-pointer active:scale-95 ${
+                  className={`min-h-[48px] py-1.5 px-1 rounded-xl border text-center transition-colors cursor-pointer active:scale-95 ${
                     active
-                      ? 'bg-[#F8B018] border-[#F8B018] text-gray-950 shadow-sm'
-                      : 'bg-white border-stone-200 text-gray-800 hover:border-amber-300'
+                      ? 'bg-[#F8B018] border-[#F8B018] text-gray-950'
+                      : 'bg-white border-stone-200 text-gray-800 hover:border-stone-300'
                   }`}
                 >
-                  <span className="text-[10px] font-bold block opacity-75">{dayName}</span>
-                  <span className="text-xs font-black block mt-0.5">{dayNum}</span>
+                  <span className="text-[10.5px] font-medium block opacity-75">{dayName}</span>
+                  <span className="text-[12px] font-semibold block mt-0.5">{dayNum}</span>
                 </button>
               )
             })}

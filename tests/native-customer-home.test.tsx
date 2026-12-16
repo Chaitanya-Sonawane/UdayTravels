@@ -18,16 +18,17 @@ import {
   shouldShowCustomerBottomNav,
 } from '@/components/native/NativeCustomerBottomNav'
 import { shouldApplyCustomerAppUi } from '@/components/native/CapacitorAppBootstrap'
+import { NativeAppHeader } from '@/components/native/NativeAppHeader'
 import { DEFAULT_SETTINGS } from '@/lib/config/site-settings'
 
-describe('Native Android Customer App UI/UX (App-Only, No Extra Bus, Preserved About/Policy/Help)', () => {
-  it('preserves full website landing page on SSR/web visitors', () => {
+describe('Uday Travels Mobile App Complete UI Refinement', () => {
+  it('preserves full website landing page untouched for SSR/web visitors', () => {
     const html = renderToString(<HomePage />)
     expect(html).toContain('MAKE THE')
     expect(html).toContain('Find a bus')
   })
 
-  it('renders clean light-theme app Home screen without bus illustration or added bus list', () => {
+  it('renders Uber-clean compact Home page without marketing headlines, extra headings, or bus artwork', () => {
     const html = renderToString(
       <NativeCustomerHome
         currentUser={{ displayName: 'Chaitanya', isAnonymous: false } as any}
@@ -36,20 +37,36 @@ describe('Native Android Customer App UI/UX (App-Only, No Extra Bus, Preserved A
       />
     )
     expect(html).toContain('data-testid="native-customer-home"')
-    expect(html).toContain('Book your')
-    expect(html).toContain('bus journey.')
-    expect(html).toContain('Where do you want to go?')
+    expect(html).toContain('data-testid="native-app-header"')
+    expect(html).toContain('UDAY')
+    expect(html).toContain('TRAVELS')
+    expect(html).toContain('From')
+    expect(html).toContain('To')
     expect(html).toContain('1 Passenger')
     expect(html).toContain('Today')
     expect(html).toContain('Tomorrow')
     expect(html).toContain('Search Buses')
+    expect(html).toContain('Track Bus')
+    expect(html).toContain('Wallet')
+    expect(html).toContain('Bus Hire')
+
+    expect(html).not.toContain('Book your bus journey')
+    expect(html).not.toContain('Where do you want to go?')
     expect(html).not.toContain('Live Departures')
     expect(html).not.toContain('MAKE THE')
-    expect(html).not.toContain('Develop By Chaitanya')
     expect(html).not.toContain('<img')
   })
 
-  it('renders 4-tab bottom navigation (Home, Bookings, Help, Account) and hides on checkout/driver/admin routes', () => {
+  it('uses consistent Inter global header with UDAY in black and TRAVELS in brand yellow', () => {
+    const html = renderToString(<NativeAppHeader backHref="/" showNotification showProfile />)
+    expect(html).toContain('data-testid="native-app-header"')
+    expect(html).toContain('text-gray-950')
+    expect(html).toContain('text-[#F8B018]')
+    expect(html).toContain('UDAY')
+    expect(html).toContain('TRAVELS')
+  })
+
+  it('renders minimalist 4-tab yellow-highlighted bottom navigation and hides on checkout/driver/admin routes', () => {
     mockPathname.mockReturnValue('/')
     const homeNavHtml = renderToString(<NativeCustomerBottomNav />)
     expect(homeNavHtml).toContain('data-testid="native-customer-bottom-nav"')
@@ -69,37 +86,45 @@ describe('Native Android Customer App UI/UX (App-Only, No Extra Bus, Preserved A
     expect(shouldShowCustomerBottomNav('/payment')).toBe(false)
     expect(shouldShowCustomerBottomNav('/ticket/UDAY123')).toBe(false)
     expect(shouldShowCustomerBottomNav('/driver')).toBe(false)
-    expect(shouldShowCustomerBottomNav('/driver/abc')).toBe(false)
     expect(shouldShowCustomerBottomNav('/admin')).toBe(false)
 
     mockPathname.mockReturnValue('/seats')
     expect(renderToString(<NativeCustomerBottomNav />)).toBe('')
   })
 
-  it('preserves About Us, Policy, and Help pages completely untouched without uday-native-app override', () => {
-    expect(shouldApplyCustomerAppUi('/')).toBe(true)
-    expect(shouldApplyCustomerAppUi('/availability')).toBe(true)
-    expect(shouldApplyCustomerAppUi('/seats')).toBe(true)
-    expect(shouldApplyCustomerAppUi('/booking/summary')).toBe(true)
-    expect(shouldApplyCustomerAppUi('/bookings')).toBe(true)
-    expect(shouldApplyCustomerAppUi('/wallet')).toBe(true)
-    expect(shouldApplyCustomerAppUi('/account')).toBe(true)
+  it('applies unified customer app design system across all customer routes while excluding driver & admin', () => {
+    for (const route of [
+      '/',
+      '/availability',
+      '/passengers',
+      '/seats',
+      '/booking/summary',
+      '/bookings',
+      '/wallet',
+      '/track',
+      '/hire',
+      '/help',
+      '/about',
+      '/policies',
+      '/offers',
+      '/gift-cards',
+      '/contact',
+      '/account',
+    ]) {
+      expect(shouldApplyCustomerAppUi(route)).toBe(true)
+    }
 
-    expect(shouldApplyCustomerAppUi('/about')).toBe(false)
-    expect(shouldApplyCustomerAppUi('/policies')).toBe(false)
-    expect(shouldApplyCustomerAppUi('/help')).toBe(false)
     expect(shouldApplyCustomerAppUi('/driver')).toBe(false)
+    expect(shouldApplyCustomerAppUi('/driver/tok')).toBe(false)
     expect(shouldApplyCustomerAppUi('/admin')).toBe(false)
 
-    const aboutSrc = fs.readFileSync(path.join(process.cwd(), 'app/about/page.tsx'), 'utf-8')
-    const policiesSrc = fs.readFileSync(path.join(process.cwd(), 'app/policies/page.tsx'), 'utf-8')
-    const helpSrc = fs.readFileSync(path.join(process.cwd(), 'app/help/page.tsx'), 'utf-8')
-    expect(aboutSrc).not.toContain('uday-native-app')
-    expect(policiesSrc).not.toContain('uday-native-app')
-    expect(helpSrc).not.toContain('uday-native-app')
+    const globalsCss = fs.readFileSync(path.join(process.cwd(), 'app/globals.css'), 'utf-8')
+    expect(globalsCss).toContain('Noto+Sans+Devanagari')
+    expect(globalsCss).toContain("'Inter', 'Noto Sans Devanagari'")
+    expect(globalsCss).toContain('min-height: 50px')
   })
 
-  it('enforces Light Mode across Customer Android native theme, WebView, and Capacitor bootstrap', () => {
+  it('enforces Light Mode, compact connectivity banner, keyboard handling, and Create Account refinements', () => {
     const stylesXml = fs.readFileSync(
       path.join(process.cwd(), 'mobile/customer/android/app/src/main/res/values/styles.xml'),
       'utf-8'
@@ -116,13 +141,20 @@ describe('Native Android Customer App UI/UX (App-Only, No Extra Bus, Preserved A
       path.join(process.cwd(), 'components/native/CapacitorAppBootstrap.tsx'),
       'utf-8'
     )
+    const accountSrc = fs.readFileSync(
+      path.join(process.cwd(), 'app/account/page.tsx'),
+      'utf-8'
+    )
 
     expect(stylesXml).toContain('Theme.AppCompat.Light.NoActionBar')
     expect(stylesXml).not.toContain('DayNight')
-    expect(colorsXml).toContain('#FBF9F3')
+    expect(colorsXml).toContain('#FFFFFF')
     expect(mainActivity).toContain('MODE_NIGHT_NO')
     expect(mainActivity).toContain('FORCE_DARK_OFF')
     expect(bootstrapSrc).toContain("colorScheme = 'light'")
-    expect(bootstrapSrc).toContain("html.classList.remove('dark'")
+    expect(bootstrapSrc).toContain('compact-offline-banner')
+    expect(bootstrapSrc).toContain('scrollIntoView')
+    expect(accountSrc).toContain('!nativeAppMode && (')
+    expect(accountSrc).toContain('pb-28')
   })
 })

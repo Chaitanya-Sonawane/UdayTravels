@@ -26,6 +26,7 @@ import { type HireRequestDoc } from '@/lib/hire/schema'
 import HireStatusBadge from '@/components/hire/HireStatusBadge'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage, cityLabel, dateLabel } from '@/lib/i18n/user-language'
+import { NativeAppHeader, useNativeCustomerAppMode } from '@/components/native/NativeAppHeader'
 
 const QUICK_CITY_SUGGESTIONS = [
   'Ahilyanagar',
@@ -45,6 +46,7 @@ const QUICK_CITY_SUGGESTIONS = [
 
 export default function BusHirePage() {
   const { lang, isMr } = useUserLanguage()
+  const nativeAppMode = useNativeCustomerAppMode()
   const minDate = useMemo(() => todayIST(), [])
   const defaultStart = useMemo(() => getNextDate(minDate, 1), [minDate])
 
@@ -141,35 +143,39 @@ export default function BusHirePage() {
 
   return (
     <main className="help-page font-jakarta">
-      <div className="w-full bg-white border-b border-gray-200/90 shadow-2xs">
-        <header className="help-header !border-b-0 bg-white">
-          <Link
-            href="/"
-            className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0"
-            aria-label="Uday Travels home"
-          >
-            <span
-              className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
-              style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
-            >
-              UT
-            </span>
-            <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
-              UDAY <span className="text-[#F8B018]">TRAVELS</span>
-            </span>
-          </Link>
-
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <LanguageToggle variant="light" compact />
+      {nativeAppMode ? (
+        <NativeAppHeader backHref="/" title={isMr ? 'बस भाड्याने घ्या' : 'Bus Hire'} />
+      ) : (
+        <div className="w-full bg-white border-b border-gray-200/90 shadow-2xs">
+          <header className="help-header !border-b-0 bg-white">
             <Link
-              href="/availability"
-              className="help-book-link !border-gray-900 !text-gray-900 hover:!bg-gray-100 transition-colors whitespace-nowrap"
+              href="/"
+              className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0"
+              aria-label="Uday Travels home"
             >
-              {isMr ? 'रोजच्या बसेस' : 'Daily Buses'} <ArrowUpRight size={15} aria-hidden="true" />
+              <span
+                className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
+                style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
+              >
+                UT
+              </span>
+              <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
+                UDAY <span className="text-[#F8B018]">TRAVELS</span>
+              </span>
             </Link>
-          </div>
-        </header>
-      </div>
+
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <LanguageToggle variant="light" compact />
+              <Link
+                href="/availability"
+                className="help-book-link !border-gray-900 !text-gray-900 hover:!bg-gray-100 transition-colors whitespace-nowrap"
+              >
+                {isMr ? 'रोजच्या बसेस' : 'Daily Buses'} <ArrowUpRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
+          </header>
+        </div>
+      )}
 
       {/* Hero Header */}
       <section className="help-hero-band">

@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpRight, BadgePercent, BusFront, ChevronDown, CircleHelp, CreditCard, Headset, MapPinned, MessageCircle, Phone, Search, Ticket, UserRound, WalletCards, type LucideIcon } from 'lucide-react'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage } from '@/lib/i18n/user-language'
+import { NativeAppHeader, useNativeCustomerAppMode } from '@/components/native/NativeAppHeader'
 
 type HelpCategory = 'booking' | 'changes' | 'travel' | 'payments' | 'offers' | 'account' | 'other'
 type HelpItem = { question: string; questionMr: string; answer: string; answerMr: string; category: HelpCategory }
@@ -109,6 +110,7 @@ const questions: HelpItem[] = [
 
 export default function HelpCenter() {
   const { isMr } = useUserLanguage()
+  const nativeAppMode = useNativeCustomerAppMode()
   const [category, setCategory] = useState<'all' | HelpCategory>('all')
   const [query, setQuery] = useState('')
   const [openQuestion, setOpenQuestion] = useState(questions[0]?.question ?? '')
@@ -137,30 +139,34 @@ export default function HelpCenter() {
 
   return (
     <main className="help-page font-jakarta">
-      <div className="w-full bg-white border-b border-gray-200/90 shadow-2xs">
-        <header className="help-header !border-b-0 bg-white">
-          <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0" aria-label={isMr ? 'उदय ट्रॅव्हल्स मुख्य पान' : 'Uday Travels home'}>
-            <span
-              className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md transition-transform group-hover:scale-105 shrink-0"
-              style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
-            >
-              UT
-            </span>
-            <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
-              UDAY <span className="text-[#F8B018]">TRAVELS</span>
-            </span>
-          </Link>
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <LanguageToggle variant="light" compact />
-            <Link
-              href="/availability"
-              className="help-book-link !border-gray-900 !text-gray-900 hover:!bg-gray-100 transition-colors whitespace-nowrap"
-            >
-              {isMr ? 'तिकीट बुक करा' : 'Plan a trip'} <ArrowUpRight size={15} aria-hidden="true" />
+      {nativeAppMode ? (
+        <NativeAppHeader backHref="/" title={isMr ? 'मदत केंद्र' : 'Help Centre'} />
+      ) : (
+        <div className="w-full bg-white border-b border-gray-200/90 shadow-2xs">
+          <header className="help-header !border-b-0 bg-white">
+            <Link href="/" className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0" aria-label={isMr ? 'उदय ट्रॅव्हल्स मुख्य पान' : 'Uday Travels home'}>
+              <span
+                className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md transition-transform group-hover:scale-105 shrink-0"
+                style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
+              >
+                UT
+              </span>
+              <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
+                UDAY <span className="text-[#F8B018]">TRAVELS</span>
+              </span>
             </Link>
-          </div>
-        </header>
-      </div>
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <LanguageToggle variant="light" compact />
+              <Link
+                href="/availability"
+                className="help-book-link !border-gray-900 !text-gray-900 hover:!bg-gray-100 transition-colors whitespace-nowrap"
+              >
+                {isMr ? 'तिकीट बुक करा' : 'Plan a trip'} <ArrowUpRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
+          </header>
+        </div>
+      )}
 
       <section className="help-hero-band">
         <div className="help-hero-copy">

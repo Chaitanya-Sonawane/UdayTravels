@@ -38,9 +38,9 @@ export function NativeCustomerBottomNav() {
     <nav
       aria-label={isMr ? 'अॅप मुख्य नॅव्हिगेशन' : 'App bottom navigation'}
       data-testid="native-customer-bottom-nav"
-      className="fixed bottom-0 inset-x-0 z-[90] bg-white/95 backdrop-blur-xl border-t border-stone-200/90 shadow-[0_-6px_24px_rgba(17,24,39,0.06)] px-3 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))]"
+      className="fixed bottom-0 inset-x-0 z-[90] bg-white border-t border-stone-200 px-2 pb-[env(safe-area-inset-bottom)] font-sans"
     >
-      <div className="max-w-lg mx-auto grid grid-cols-4 items-center gap-1.5">
+      <div className="max-w-lg mx-auto grid grid-cols-4 items-stretch">
         {tabs.map((tab) => {
           const isActive = tab.matchExact
             ? pathname === '/'
@@ -51,18 +51,26 @@ export function NativeCustomerBottomNav() {
             <Link
               key={tab.href}
               href={tab.href}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition-all no-underline active:scale-95 ${
-                isActive ? 'text-gray-950' : 'text-stone-400 hover:text-stone-700'
+              className={`relative min-h-[56px] flex flex-col items-center justify-center gap-1 py-1.5 no-underline transition-colors ${
+                isActive ? 'text-[#B45309]' : 'text-stone-500 hover:text-gray-900'
               }`}
             >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 w-10 h-[3px] rounded-b-full bg-[#F8B018]"
+                />
+              )}
+              <Icon
+                size={20}
+                strokeWidth={isActive ? 2.25 : 1.75}
+                className={isActive ? 'text-[#F8B018]' : 'text-stone-500'}
+              />
               <span
-                className={`w-12 h-7 rounded-xl flex items-center justify-center transition-colors ${
-                  isActive ? 'bg-[#F8B018]/25 text-gray-950' : 'bg-transparent'
+                className={`text-[11.5px] leading-none tracking-tight ${
+                  isActive ? 'font-semibold text-gray-950' : 'font-medium text-stone-500'
                 }`}
               >
-                <Icon size={18} strokeWidth={isActive ? 2.5 : 2} className={isActive ? 'text-[#B45309]' : ''} />
-              </span>
-              <span className={`text-[11px] leading-none tracking-tight ${isActive ? 'font-extrabold text-gray-950' : 'font-semibold'}`}>
                 {tab.label}
               </span>
             </Link>

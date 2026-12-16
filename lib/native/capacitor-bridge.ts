@@ -54,13 +54,35 @@ export async function configureNativeChrome(role?: UdayAppRole): Promise<void> {
     const statusBar = getCapacitorPlugin('StatusBar')
     await statusBar?.setStyle?.({ style: isCustomer ? 'LIGHT' : 'DARK' }).catch(() => {})
     await statusBar
-      ?.setBackgroundColor?.({ color: isCustomer ? '#FBF9F3' : '#0A0C18' })
+      ?.setBackgroundColor?.({ color: isCustomer ? '#FFFFFF' : '#0A0C18' })
       .catch(() => {})
   } catch {}
   try {
     const splash = getCapacitorPlugin('SplashScreen')
     await splash?.hide?.({ fadeOutDuration: 250 }).catch(() => {})
   } catch {}
+}
+
+export function isCustomerAppContext(): boolean {
+  if (typeof window === 'undefined') return false
+  if (isNativeCapacitor()) {
+    return !window.location.pathname.startsWith('/driver') && !window.location.pathname.startsWith('/admin')
+  }
+  try {
+    const appParam = new URLSearchParams(window.location.search).get('app')
+    if (appParam === '1') {
+      window.sessionStorage.setItem('uday_app_preview', '1')
+      return !window.location.pathname.startsWith('/driver') && !window.location.pathname.startsWith('/admin')
+    }
+    if (appParam === '0') {
+      window.sessionStorage.removeItem('uday_app_preview')
+      return false
+    }
+    if (window.sessionStorage.getItem('uday_app_preview') === '1') {
+      return !window.location.pathname.startsWith('/driver') && !window.location.pathname.startsWith('/admin')
+    }
+  } catch {}
+  return false
 }
 
 /**

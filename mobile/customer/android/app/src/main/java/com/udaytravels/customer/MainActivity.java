@@ -29,7 +29,7 @@ public class MainActivity extends BridgeActivity {
 
         if (this.bridge != null && this.bridge.getWebView() != null) {
             WebView webView = this.bridge.getWebView();
-            webView.setBackgroundColor(Color.parseColor("#FBF9F3"));
+            webView.setBackgroundColor(Color.parseColor("#F7F7F5"));
             WebSettings settings = webView.getSettings();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 settings.setForceDark(WebSettings.FORCE_DARK_OFF);

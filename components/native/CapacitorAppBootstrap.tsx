@@ -7,6 +7,7 @@ import {
   configureNativeChrome,
   detectAppRole,
   getCapacitorPlugin,
+  isCustomerAppContext,
   isNativeCapacitor,
   registerNativePushNotifications,
   type UdayAppRole,
@@ -18,11 +19,11 @@ import {
 } from '@/components/native/NativeCustomerBottomNav'
 
 const PROTECTED_NO_EXIT_PREFIXES = ['/booking/summary', '/payment', '/seats', '/passengers']
-const PRESERVE_AS_IS_PREFIXES = ['/about', '/policies', '/help', '/driver', '/admin']
+const NON_CUSTOMER_PREFIXES = ['/driver', '/admin']
 
 export function shouldApplyCustomerAppUi(pathname: string | null): boolean {
   const path = pathname || '/'
-  return !PRESERVE_AS_IS_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+  return !NON_CUSTOMER_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
 }
 
 function parseDeepLinkTarget(urlStr: string): string | null {
@@ -45,17 +46,15 @@ export function CapacitorAppBootstrap() {
   const [offline, setOffline] = useState(false)
   const [appRole, setAppRole] = useState<UdayAppRole>('web')
 
-  useEffect(() => {
-    const previewCustomer =
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('app') === '1' &&
-      !pathname?.startsWith('/admin') &&
-      !pathname?.startsWith('/driver')
-
-    if (!isNativeCapacitor()) {
-      if (previewCustomer) setAppRole('customer')
-      return
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return
+    if (!isNativeCapacitor() && isCustomerAppContext() && shouldApplyCustomerAppUi(pathname)) {
+      setAppRole('customer')
     }
+  }, [pathname])
+
+  useEffect(() => {
+    if (!isNativeCapacitor()) return
     let active = true
     const cleanups: Array<() => void> = []
 
@@ -104,16 +103,41 @@ export function CapacitorAppBootstrap() {
       })
     }
 
-    // 2. Network state listener for clean offline retry banner
+    // 2. Genuine offline connectivity tracking (plugin + browser navigator.onLine verification)
+    const syncNavigatorOnline = () => {
+      if (active && typeof navigator !== 'undefined') {
+        setOffline(navigator.onLine === false)
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', syncNavigatorOnline)
+      window.addEventListener('offline', syncNavigatorOnline)
+      cleanups.push(() => {
+        window.removeEventListener('online', syncNavigatorOnline)
+        window.removeEventListener('offline', syncNavigatorOnline)
+      })
+    }
+
     const netPlugin = getCapacitorPlugin('Network')
     if (netPlugin?.getStatus) {
-      netPlugin.getStatus().then((st: { connected?: boolean }) => {
-        if (active && st && st.connected === false) setOffline(true)
-      }).catch(() => {})
+      netPlugin
+        .getStatus()
+        .then((st: { connected?: boolean }) => {
+          const browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false
+          if (active && st?.connected === false && browserOffline) {
+            setOffline(true)
+          }
+        })
+        .catch(() => {})
     }
     if (netPlugin?.addListener) {
       const netSub = netPlugin.addListener('networkStatusChange', (st: { connected?: boolean }) => {
-        if (active) setOffline(st?.connected === false)
+        if (!active) return
+        if (st?.connected === false) {
+          setOffline(typeof navigator === 'undefined' ? true : navigator.onLine === false)
+        } else if (st?.connected === true) {
+          setOffline(false)
+        }
       })
       cleanups.push(() => {
         void Promise.resolve(netSub).then((h) => h?.remove?.()).catch(() => {})
@@ -152,9 +176,9 @@ export function CapacitorAppBootstrap() {
       html.classList.add('uday-native-app')
       html.classList.remove('dark', 'bg-[#0B0F19]')
       html.style.colorScheme = 'light'
-      html.style.backgroundColor = '#FBF9F3'
+      html.style.backgroundColor = '#F7F7F5'
       body.classList.remove('bg-[#0B0F19]', 'text-white')
-      body.style.backgroundColor = '#FBF9F3'
+      body.style.backgroundColor = '#F7F7F5'
       body.style.color = '#111827'
     } else {
       html.classList.remove('uday-native-app')
@@ -174,10 +198,32 @@ export function CapacitorAppBootstrap() {
     }
   }, [applyCustomerAppUi])
 
+  // Auto-scroll focused form inputs into view smoothly above soft Android keyboard
+  useEffect(() => {
+    if (!applyCustomerAppUi || typeof document === 'undefined') return
+    let timer: number | null = null
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null
+      if (!target) return
+      const tag = target.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        if (timer) window.clearTimeout(timer)
+        timer = window.setTimeout(() => {
+          target.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+        }, 280)
+      }
+    }
+    document.addEventListener('focusin', handleFocusIn, { passive: true })
+    return () => {
+      if (timer) window.clearTimeout(timer)
+      document.removeEventListener('focusin', handleFocusIn)
+    }
+  }, [applyCustomerAppUi])
+
   useEffect(() => {
     if (typeof document === 'undefined' || !showCustomerBottomNav) return
     const prevPadding = document.body.style.paddingBottom
-    document.body.style.paddingBottom = '76px'
+    document.body.style.paddingBottom = '80px'
     return () => {
       document.body.style.paddingBottom = prevPadding
     }
@@ -191,29 +237,21 @@ export function CapacitorAppBootstrap() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed ${showCustomerBottomNav ? 'bottom-20' : 'bottom-4'} left-4 right-4 z-[9999] rounded-2xl px-4 py-3 shadow-2xl flex items-center justify-between gap-3 border ${
-            appRole === 'customer'
-              ? 'bg-white border-amber-300 text-gray-950'
-              : 'bg-[#0A0C18] border-amber-400/50 text-white'
-          }`}
+          data-testid="compact-offline-banner"
+          className="sticky top-0 z-[95] w-full bg-amber-50 border-b border-amber-200 px-4 py-2 flex items-center justify-between gap-2 font-sans"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <WifiOff size={18} className="text-[#F8B018] shrink-0" />
-            <div className="min-w-0">
-              <div className={`text-xs font-black ${appRole === 'customer' ? 'text-gray-950' : 'text-white'}`}>
-                No Internet Connection
-              </div>
-              <div className={`text-[11px] truncate ${appRole === 'customer' ? 'text-stone-600' : 'text-neutral-300'}`}>
-                Cached tickets remain viewable; live bookings require internet.
-              </div>
-            </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <WifiOff size={15} className="text-[#D97706] shrink-0" />
+            <span className="text-[12px] font-medium text-gray-900 truncate">
+              Offline mode — showing saved tickets
+            </span>
           </div>
           <button
             type="button"
             onClick={() => typeof window !== 'undefined' && window.location.reload()}
-            className="px-3 py-1.5 rounded-xl bg-[#F8B018] text-gray-950 font-black text-xs inline-flex items-center gap-1 shrink-0 cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-[#F8B018] text-gray-950 font-semibold text-[11px] inline-flex items-center gap-1 shrink-0 cursor-pointer border-0"
           >
-            <RefreshCw size={12} />
+            <RefreshCw size={11} />
             <span>Retry</span>
           </button>
         </div>

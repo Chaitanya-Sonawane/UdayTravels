@@ -24,25 +24,25 @@ const config: CapacitorConfig = {
     ],
   },
   android: {
-    backgroundColor: '#FBF9F3',
+    backgroundColor: '#F7F7F5',
     allowMixedContent: false,
     captureInput: true,
     webContentsDebuggingEnabled: process.env.NODE_ENV !== 'production',
   },
   plugins: {
     SplashScreen: {
-      launchShowDuration: 1200,
+      launchShowDuration: 1000,
       launchAutoHide: true,
-      backgroundColor: '#FBF9F3',
+      backgroundColor: '#FFFFFF',
       androidSplashResourceName: 'splash',
       androidScaleType: 'CENTER_CROP',
       showSpinner: true,
-      spinnerColor: '#D97706',
+      spinnerColor: '#F8B018',
     },
     StatusBar: {
       overlaysWebView: false,
       style: 'LIGHT',
-      backgroundColor: '#FBF9F3',
+      backgroundColor: '#FFFFFF',
     },
     PushNotifications: {
       presentationOptions: ['badge', 'sound', 'alert'],

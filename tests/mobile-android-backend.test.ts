@@ -11,22 +11,32 @@ import { todayIST } from '@/lib/time/ist'
 import { NextRequest } from 'next/server'
 import { proxy } from '@/proxy'
 
-function makeActiveDepartureHhMm(): string {
+function makeActiveDepartureSlot(): { travelDate: string; departureTime: string } {
   const dt = new Date(Date.now() + 25 * 60 * 1000)
-  const parts = new Intl.DateTimeFormat('en-US', {
+  const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
     hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
   }).formatToParts(dt)
+  const y = parts.find((p) => p.type === 'year')?.value ?? '2026'
+  const mo = parts.find((p) => p.type === 'month')?.value ?? '12'
+  const d = parts.find((p) => p.type === 'day')?.value ?? '17'
   const h = parts.find((p) => p.type === 'hour')?.value ?? '12'
   const m = parts.find((p) => p.type === 'minute')?.value ?? '00'
-  return `${h === '24' ? '00' : h}:${m}`
+  return {
+    travelDate: `${y}-${mo}-${d}`,
+    departureTime: `${h === '24' ? '00' : h}:${m}`,
+  }
 }
 
 describe('Capacitor Android Backend — QR Verification, Push Registration, Background GPS & Role Isolation', () => {
-  const today = todayIST()
-  const activeDep = makeActiveDepartureHhMm()
+  const activeSlot = makeActiveDepartureSlot()
+  const today = activeSlot.travelDate
+  const activeDep = activeSlot.departureTime
   const tripId = `trip_PUN_AHM_${activeDep.replace(':', '')}_${today.replace(/-/g, '')}`
 
   beforeEach(async () => {

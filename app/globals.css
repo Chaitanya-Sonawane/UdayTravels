@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600;1,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600;1,700&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Bruno+Ace&family=Chakra+Petch:wght@500;600;700;800;900&family=Oxanium:wght@200..800&family=Russo+One&family=Tektur:wght@400..900&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
@@ -2968,43 +2968,268 @@ html.lenis body {
 }
 
 /* ==========================================================================
-   ANDROID CUSTOMER APP UI/UX OVERRIDES (EXCLUDES /about, /policies, /help)
+   ANDROID CUSTOMER APP SHARED DESIGN SYSTEM (UBER-INSPIRED, LIGHT ONLY)
    ========================================================================== */
 html.uday-native-app,
 html.uday-native-app body {
   color-scheme: light !important;
-  background-color: #FBF9F3 !important;
+  background-color: #F7F7F5 !important;
   color: #111827 !important;
+  font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif !important;
+  overflow-x: clip !important;
 }
 
-html.uday-native-app .availability-page {
-  background: linear-gradient(180deg, #FFF6D6 0%, #FBF9F3 260px, #FFFFFF 100%) !important;
+html.uday-native-app *,
+html.uday-native-app .font-jakarta,
+html.uday-native-app .font-chakra {
+  font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+html.uday-native-app h1 {
+  font-size: clamp(22px, 5.5vw, 26px) !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  letter-spacing: -0.02em !important;
+}
+
+html.uday-native-app h2,
+html.uday-native-app h3 {
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  letter-spacing: -0.01em !important;
+}
+
+html.uday-native-app label,
+html.uday-native-app .account-label {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+}
+
+html.uday-native-app .availability-page,
+html.uday-native-app .account-page,
+html.uday-native-app .hub-page,
+html.uday-native-app .ticket-page,
+html.uday-native-app .help-page {
+  background: #F7F7F5 !important;
+  color: #111827 !important;
+  padding-bottom: 92px !important;
 }
 
 html.uday-native-app .availability-hero,
 html.uday-native-app .seats-hero,
-html.uday-native-app footer.availability-footer {
+html.uday-native-app footer.availability-footer,
+html.uday-native-app footer.help-footer,
+html.uday-native-app .help-hero-art,
+html.uday-native-app .account-header nav,
+html.uday-native-app .availability-header nav {
   display: none !important;
 }
 
-html.uday-native-app .booking-shell,
-html.uday-native-app .account-form {
-  margin-top: 0.75rem !important;
-}
-
 html.uday-native-app .availability-header,
-html.uday-native-app .account-header {
+html.uday-native-app .account-header,
+html.uday-native-app .hub-header,
+html.uday-native-app .help-header {
+  min-height: 58px !important;
   height: 58px !important;
-  background: rgba(251, 249, 243, 0.94) !important;
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(245, 158, 11, 0.18) !important;
+  padding: 0 16px !important;
+  background: #FFFFFF !important;
+  border-bottom: 1px solid #E5E7EB !important;
   box-shadow: none !important;
 }
 
+html.uday-native-app .brand-logo-mark {
+  width: 28px !important;
+  height: 28px !important;
+  font-size: 11px !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+html.uday-native-app .availability-header .font-chakra,
+html.uday-native-app .account-header .font-chakra,
+html.uday-native-app .hub-header .font-chakra,
+html.uday-native-app .help-header .font-chakra {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+}
+
+html.uday-native-app .availability-header .font-chakra span,
+html.uday-native-app .account-header .font-chakra span,
+html.uday-native-app .hub-header .font-chakra span,
+html.uday-native-app .help-header .font-chakra span {
+  color: #F8B018 !important;
+}
+
+html.uday-native-app .booking-shell,
+html.uday-native-app .account-form,
+html.uday-native-app .availability-search,
+html.uday-native-app .availability-results,
+html.uday-native-app .ticket-shell {
+  margin-top: 0 !important;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  padding-top: 12px !important;
+}
+
 html.uday-native-app .bus-card,
-html.uday-native-app .search-card {
-  border-radius: 1.25rem !important;
-  border-color: #E7E5E4 !important;
+html.uday-native-app .search-card,
+html.uday-native-app .profile-card,
+html.uday-native-app .consent-card,
+html.uday-native-app .account-created-card,
+html.uday-native-app .assignment-card,
+html.uday-native-app .passenger-card {
+  border-radius: 14px !important;
+  border: 1px solid #E5E7EB !important;
+  padding: 14px !important;
+  box-shadow: none !important;
+  background-color: #FFFFFF !important;
+}
+
+html.uday-native-app .consent-card {
+  background-color: #FFFDF5 !important;
+  border-color: #FDE68A !important;
+  gap: 8px !important;
+}
+
+html.uday-native-app .consent-card label {
+  font-size: 12.5px !important;
+  line-height: 1.4 !important;
+}
+
+html.uday-native-app .account-page input:not([type="checkbox"]):not([type="radio"]):not(.personal-info-input),
+html.uday-native-app .account-page select:not(.personal-info-input),
+html.uday-native-app .themed-dropdown-container > button,
+html.uday-native-app .booking-shell input:not([type="checkbox"]):not([type="radio"]),
+html.uday-native-app .booking-shell select,
+html.uday-native-app .hub-page input:not([type="checkbox"]):not([type="radio"]),
+html.uday-native-app .hub-page select {
+  height: 50px !important;
+  min-height: 50px !important;
+  border-radius: 10px !important;
+  font-size: 15px !important;
+  font-weight: 500 !important;
+}
+
+html.uday-native-app .phone-field {
+  display: flex !important;
+  align-items: stretch !important;
+  border: 1px solid #D1D5DB !important;
+  border-radius: 10px !important;
+  background: #F9FAFB !important;
+  overflow: hidden !important;
+  height: 50px !important;
+}
+
+html.uday-native-app .phone-field span {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 52px !important;
+  border: 0 !important;
+  border-right: 1px solid #E5E7EB !important;
+  border-radius: 0 !important;
+  background: #F3F4F6 !important;
+  color: #111827 !important;
+  font-family: 'Inter', sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+}
+
+html.uday-native-app .phone-field input {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  box-shadow: none !important;
+}
+
+html.uday-native-app .account-primary {
+  min-height: 50px !important;
+  height: 50px !important;
+  border-radius: 12px !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: #111827 !important;
+  box-shadow: none !important;
+}
+
+html.uday-native-app [class*="purple"],
+html.uday-native-app [class*="bg-[#FAF5FF]"],
+html.uday-native-app [class*="indigo"] {
+  background-color: #FFFBEB !important;
+  border-color: #FDE68A !important;
+  color: #111827 !important;
+}
+
+html.uday-native-app .help-hero-band {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid #E5E7EB !important;
+  padding: 16px !important;
+}
+
+html.uday-native-app .help-hero-copy h1 em {
+  color: #D97706 !important;
+  font-style: normal !important;
+}
+
+html.uday-native-app .help-workspace {
+  padding: 16px !important;
+  gap: 16px !important;
+}
+
+html.uday-native-app .native-light-surface {
+  background: #F7F7F5 !important;
+  color: #111827 !important;
+  padding-bottom: 92px !important;
+}
+
+html.uday-native-app .native-light-surface h1 {
+  text-transform: none !important;
+}
+
+html.uday-native-app .native-light-surface strong.text-\[\#F8B018\],
+html.uday-native-app .native-light-surface span.text-\[\#F8B018\] {
+  color: #B45309 !important;
+}
+
+html.uday-native-app .native-light-surface .text-white,
+html.uday-native-app .native-light-surface .text-white\/95,
+html.uday-native-app .native-light-surface .text-white\/90,
+html.uday-native-app .native-light-surface .text-white\/80 {
+  color: #111827 !important;
+}
+
+html.uday-native-app .native-light-surface .text-neutral-300,
+html.uday-native-app .native-light-surface .text-neutral-400,
+html.uday-native-app .native-light-surface .text-white\/70,
+html.uday-native-app .native-light-surface .text-white\/60,
+html.uday-native-app .native-light-surface .text-white\/50,
+html.uday-native-app .native-light-surface .text-white\/40 {
+  color: #4B5563 !important;
+}
+
+html.uday-native-app .native-light-surface [class*="bg-white\/"],
+html.uday-native-app .native-light-surface .bg-\[\#0F1420\] {
+  background-color: #FFFFFF !important;
+  border-color: #E5E7EB !important;
+  box-shadow: none !important;
+}
+
+html.uday-native-app .native-light-surface .border-white\/10,
+html.uday-native-app .native-light-surface .border-white\/15 {
+  border-color: #E5E7EB !important;
+}
+
+html.uday-native-app .native-light-surface input {
+  background-color: #F9FAFB !important;
+  border-color: #D1D5DB !important;
+  color: #111827 !important;
+  height: 50px !important;
+  border-radius: 10px !important;
 }
 
 

@@ -31,7 +31,7 @@ import PremiumTravelExperienceSection from '@/components/home/PremiumTravelExper
 import { useSiteSettings } from '@/lib/client/site-settings'
 import { InitialLaunchSplash } from '@/components/ui/InitialLaunchSplash'
 import { useUserLanguage } from '@/lib/i18n/user-language'
-import { isNativeCapacitor } from '@/lib/native/capacitor-bridge'
+import { isCustomerAppContext } from '@/lib/native/capacitor-bridge'
 import { NativeCustomerHome } from '@/components/native/NativeCustomerHome'
 
 const heroImage =
@@ -51,9 +51,7 @@ export default function Page() {
   const [scrolled, setScrolled] = useState<boolean>(false)
 
   useLayoutEffect(() => {
-    if (typeof window === 'undefined') return
-    const previewApp = new URLSearchParams(window.location.search).get('app') === '1'
-    if (isNativeCapacitor() || previewApp) {
+    if (isCustomerAppContext()) {
       setNativeAppMode(true)
     }
   }, [])

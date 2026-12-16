@@ -57,6 +57,7 @@ import { EmptyBookingsState } from '@/components/bookings/EmptyBookingsState'
 import { BookingOptionsMenu } from '@/components/bookings/BookingOptionsMenu'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage } from '@/lib/i18n/user-language'
+import { NativeAppHeader, useNativeCustomerAppMode } from '@/components/native/NativeAppHeader'
 
 function formatDisplayMobile(val: string | null | undefined): string {
   if (!val) return '—'
@@ -200,6 +201,7 @@ export function AccountPageContent({
   initialSection?: AccountSection
 } = {}) {
   const { isMr } = useUserLanguage()
+  const nativeAppMode = useNativeCustomerAppMode()
   const searchParams = useSearchParams()
   const router = useRouter()
   const redirectUrl = sanitizeRedirectPath(searchParams.get('redirect'))
@@ -965,119 +967,129 @@ export function AccountPageContent({
   }
 
   return (
-    <main className="availability-page account-page font-jakarta min-h-screen !bg-white">
-      {/* Header matching availability brand standard */}
-      <header className="availability-header account-header sticky top-0 z-50 bg-white border-b border-gray-200 shadow-xs flex items-center justify-between px-3 sm:px-6">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Link href="/" className="account-back" aria-label="Back to home">
-            <ArrowLeft size={18} />
-          </Link>
-          <Link
-            href="/"
-            className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0"
-            aria-label="Uday Travels Home"
-            title="Uday Travels Home"
-          >
-            <span
-              className="brand-logo-mark bg-[#F8B018] font-black rounded-lg w-7 h-7 sm:w-9 sm:h-9 flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
-              style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
-            >
-              UT
-            </span>
-            <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
-              UDAY <span className="text-[#F8B018]">TRAVELS</span>
-            </span>
-          </Link>
-        </div>
+    <main className={`availability-page account-page font-jakarta min-h-screen ${nativeAppMode ? '!bg-[#F7F7F5]' : '!bg-white'}`}>
+      {nativeAppMode ? (
+        <NativeAppHeader
+          backHref="/"
+          showNotification
+          rightSlot={null}
+        />
+      ) : (
+        <>
+          {/* Header matching availability brand standard */}
+          <header className="availability-header account-header sticky top-0 z-50 bg-white border-b border-gray-200 shadow-xs flex items-center justify-between px-3 sm:px-6">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <Link href="/" className="account-back" aria-label="Back to home">
+                <ArrowLeft size={18} />
+              </Link>
+              <Link
+                href="/"
+                className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0"
+                aria-label="Uday Travels Home"
+                title="Uday Travels Home"
+              >
+                <span
+                  className="brand-logo-mark bg-[#F8B018] font-black rounded-lg w-7 h-7 sm:w-9 sm:h-9 flex items-center justify-center font-sans tracking-tight text-[11px] sm:text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform"
+                  style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
+                >
+                  UT
+                </span>
+                <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap">
+                  UDAY <span className="text-[#F8B018]">TRAVELS</span>
+                </span>
+              </Link>
+            </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
-            <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
-              {isMr ? 'सीट बुक करा' : 'Book a seat'}
-            </Link>
-            <Link href="/about" className="hover:text-[#D97706] transition-colors">
-              {isMr ? 'आमची माहिती' : 'About Us'}
-            </Link>
-            <Link href="/policies" className="hover:text-[#D97706] transition-colors">
-              {isMr ? 'नियम' : 'Policies'}
-            </Link>
-            <Link href="/contact" className="hover:text-[#D97706] transition-colors">
-              {isMr ? 'संपर्क' : 'Contact Us'}
-            </Link>
-            <button
-              type="button"
-              onClick={() => setSheet(true)}
-              className="!flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-sm cursor-pointer !w-auto !h-9"
-            >
-              <UserRound size={14} className="stroke-[2.2]" />
-              <span>{currentUser ? (profile?.name || currentUser.displayName || (isMr ? 'माझे खाते' : 'My Account')) : (isMr ? 'खाते' : 'Account')}</span>
-              <ChevronDown size={13} className="opacity-75" />
-            </button>
-          </nav>
-          <LanguageToggle variant="light" compact />
-          <button
-            type="button"
-            onClick={() => setSheet((prev) => !prev)}
-            aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}
-            className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
-          >
-            <Menu size={22} />
-          </button>
-        </div>
-      </header>
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.14em] text-gray-700 md:flex">
+                <Link href="/availability" className="font-bold text-[#D97706] hover:text-[#B45309]">
+                  {isMr ? 'सीट बुक करा' : 'Book a seat'}
+                </Link>
+                <Link href="/about" className="hover:text-[#D97706] transition-colors">
+                  {isMr ? 'आमची माहिती' : 'About Us'}
+                </Link>
+                <Link href="/policies" className="hover:text-[#D97706] transition-colors">
+                  {isMr ? 'नियम' : 'Policies'}
+                </Link>
+                <Link href="/contact" className="hover:text-[#D97706] transition-colors">
+                  {isMr ? 'संपर्क' : 'Contact Us'}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSheet(true)}
+                  className="!flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-amber-50 border border-[#F8B018]/50 text-[#B45309] hover:bg-[#F8B018] hover:text-black font-semibold text-xs tracking-wider transition-all duration-200 shadow-sm cursor-pointer !w-auto !h-9"
+                >
+                  <UserRound size={14} className="stroke-[2.2]" />
+                  <span>{currentUser ? (profile?.name || currentUser.displayName || (isMr ? 'माझे खाते' : 'My Account')) : (isMr ? 'खाते' : 'Account')}</span>
+                  <ChevronDown size={13} className="opacity-75" />
+                </button>
+              </nav>
+              <LanguageToggle variant="light" compact />
+              <button
+                type="button"
+                onClick={() => setSheet((prev) => !prev)}
+                aria-label={isMr ? 'मेनू उघडा' : 'Open menu'}
+                className="p-2 text-gray-700 hover:text-[#D97706] hover:bg-amber-50 rounded-xl cursor-pointer bg-transparent border-0 transition-colors"
+              >
+                <Menu size={22} />
+              </button>
+            </div>
+          </header>
 
-      {/* Hero Section with Purple Coach, yellow eyebrow and two-tone bold typography matching Availability Page */}
-      <section className="availability-hero">
-        <div className="availability-hero-overlay" />
-        <div className="availability-hero-copy">
-          <h1 suppressHydrationWarning>
-            {currentUser ? (
-              isMr ? (
-                <>
-                  माझे
-                  <br />
-                  <span>खाते.</span>
-                </>
-              ) : (
-                <>
-                  MY
-                  <br />
-                  <span>ACCOUNT.</span>
-                </>
-              )
-            ) : authMode === 'register' ? (
-              isMr ? (
-                <>
-                  नवीन खाते
-                  <br />
-                  <span>तयार करा.</span>
-                </>
-              ) : (
-                <>
-                  CREATE YOUR
-                  <br />
-                  <span>ACCOUNT.</span>
-                </>
-              )
-            ) : isMr ? (
-              <>
-                पुन्हा स्वागत
-                <br />
-                <span>आहे.</span>
-              </>
-            ) : (
-              <>
-                WELCOME
-                <br />
-                <span>BACK.</span>
-              </>
-            )}
-          </h1>
-        </div>
-      </section>
+          {/* Hero Section with Purple Coach, yellow eyebrow and two-tone bold typography matching Availability Page */}
+          <section className="availability-hero">
+            <div className="availability-hero-overlay" />
+            <div className="availability-hero-copy">
+              <h1 suppressHydrationWarning>
+                {currentUser ? (
+                  isMr ? (
+                    <>
+                      माझे
+                      <br />
+                      <span>खाते.</span>
+                    </>
+                  ) : (
+                    <>
+                      MY
+                      <br />
+                      <span>ACCOUNT.</span>
+                    </>
+                  )
+                ) : authMode === 'register' ? (
+                  isMr ? (
+                    <>
+                      नवीन खाते
+                      <br />
+                      <span>तयार करा.</span>
+                    </>
+                  ) : (
+                    <>
+                      CREATE YOUR
+                      <br />
+                      <span>ACCOUNT.</span>
+                    </>
+                  )
+                ) : isMr ? (
+                  <>
+                    पुन्हा स्वागत
+                    <br />
+                    <span>आहे.</span>
+                  </>
+                ) : (
+                  <>
+                    WELCOME
+                    <br />
+                    <span>BACK.</span>
+                  </>
+                )}
+              </h1>
+            </div>
+          </section>
+        </>
+      )}
 
       {/* Main Form & Profile Content Stack */}
-      <div className="account-form w-full max-w-[390px] sm:max-w-[460px] md:max-w-none lg:max-w-none mx-auto px-3 sm:px-6 md:px-8 lg:px-12 -mt-6 relative z-[1] space-y-5 pb-24">
+      <div className={`account-form w-full max-w-[390px] sm:max-w-[460px] md:max-w-none lg:max-w-none mx-auto relative z-[1] ${nativeAppMode ? 'px-4 pt-3 pb-28 space-y-3' : 'px-3 sm:px-6 md:px-8 lg:px-12 -mt-6 space-y-5 pb-24'}`}>
         {/* Loading Spinner */}
         {loadingAuth && (
           <div className="text-center py-12 bg-white rounded-2xl border border-gray-200 shadow-sm max-w-[460px] mx-auto">
@@ -2338,12 +2350,12 @@ export function AccountPageContent({
             </div>
 
             {/* Right side (Mobile: 100%, Laptop/Desktop: Full Right Half): Mode Tabs + Auth Form */}
-            <div className="w-full md:col-span-6 lg:col-span-6 space-y-3.5">
+            <div className={`w-full md:col-span-6 lg:col-span-6 ${nativeAppMode ? 'space-y-3' : 'space-y-3.5'}`}>
               {redirectUrl && (
-                <div className="rounded-xl border border-[#F8B018]/40 bg-[#F8B018]/10 p-3.5 text-xs text-[#8c5900] flex items-center gap-2.5 shadow-sm">
+                <div className="rounded-xl border border-[#F8B018]/40 bg-[#F8B018]/10 p-3 text-xs text-[#8c5900] flex items-center gap-2.5">
                   <Sparkles className="w-5 h-5 flex-shrink-0 text-[#F8B018]" />
                   <div>
-                    <strong className="block text-gray-900 font-bold mb-0.5">
+                    <strong className="block text-gray-900 font-semibold mb-0.5">
                       {authMode === 'register' ? 'Create an account to continue' : 'Sign in to continue'}
                     </strong>
                     <span className="text-gray-700">
@@ -2363,28 +2375,28 @@ export function AccountPageContent({
               )}
 
               {/* Mode Tabs Card */}
-              <div className="bg-white rounded-xl border border-gray-200 p-1 flex shadow-sm">
+              <div className="bg-white rounded-xl border border-stone-200 p-1 flex h-11 items-stretch">
                 <button
                   type="button"
                   onClick={() => handleSwitchTab('register')}
-                  className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                  className={`flex-1 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer border-0 ${
                     authMode === 'register'
-                      ? 'bg-[#F8B018] text-white shadow-sm'
-                      : 'text-gray-500 hover:text-gray-900'
+                      ? 'bg-[#F8B018] text-gray-950'
+                      : 'bg-transparent text-stone-600 hover:text-gray-950'
                   }`}
                 >
-                  {isMr ? 'नवीन खाते तयार करा' : 'Create Account'}
+                  {isMr ? 'नवीन खाते' : 'Create Account'}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSwitchTab('login')}
-                  className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                  className={`flex-1 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer border-0 ${
                     authMode === 'login'
-                      ? 'bg-[#F8B018] text-white shadow-sm'
-                      : 'text-gray-500 hover:text-gray-900'
+                      ? 'bg-[#F8B018] text-gray-950'
+                      : 'bg-transparent text-stone-600 hover:text-gray-950'
                   }`}
                 >
-                  {isMr ? 'लॉगिन करा' : 'Log In'}
+                  {isMr ? 'लॉगिन' : 'Log In'}
                 </button>
               </div>
 
@@ -2408,17 +2420,19 @@ export function AccountPageContent({
 
               {/* TAB 1: CREATE ACCOUNT FORM */}
               {authMode === 'register' && (
-                <form onSubmit={handleRegister} noValidate className="space-y-3">
-                  <section className="profile-card">
-                    <div className="profile-card-title">
-                      <div>
-                        <UserRound size={18} />
-                        <h2>{isMr ? 'प्रवाशाची माहिती' : 'Passenger details'}</h2>
+                <form onSubmit={handleRegister} noValidate className={nativeAppMode ? 'space-y-2.5' : 'space-y-3'}>
+                  <section className={`profile-card ${nativeAppMode ? '!p-3.5 !gap-2.5' : ''}`}>
+                    {!nativeAppMode && (
+                      <div className="profile-card-title">
+                        <div>
+                          <UserRound size={18} />
+                          <h2>{isMr ? 'प्रवाशाची माहिती' : 'Passenger details'}</h2>
+                        </div>
+                        <span>{isMr ? '* आवश्यक' : '* Required'}</span>
                       </div>
-                      <span>{isMr ? '* आवश्यक' : '* Required'}</span>
-                    </div>
+                    )}
 
-                    <div className="space-y-3">
+                    <div className={nativeAppMode ? 'space-y-2.5' : 'space-y-3'}>
                       <div>
                         <label htmlFor="regName" className="account-label">
                           {isMr ? 'पूर्ण नाव' : 'Full name'} <i>*</i>
@@ -2428,15 +2442,15 @@ export function AccountPageContent({
                           value={regName}
                           onChange={(e) => setRegName(formatTitleCaseWhileTyping(e.target.value))}
                           onBlur={() => setRegName(formatTitleCaseClean(regName))}
-                          placeholder={isMr ? 'ओळखपत्राप्रमाणे नाव' : 'As per ID proof'}
+                          placeholder={nativeAppMode ? '' : isMr ? 'ओळखपत्राप्रमाणे नाव' : 'As per ID proof'}
                           required
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-2 gap-2.5">
                         <div>
                           <label htmlFor="regGender" className="account-label">
-                            {isMr ? 'लिंग (महिला/पुरुष)' : 'Gender'} <i>*</i>
+                            {isMr ? 'लिंग' : 'Gender'} <i>*</i>
                           </label>
                           <ThemedDropdown
                             id="regGender"
@@ -2463,7 +2477,7 @@ export function AccountPageContent({
                             max={100}
                             value={regAge}
                             onChange={(e) => setRegAge(e.target.value)}
-                            placeholder={isMr ? 'वय' : 'Age'}
+                            placeholder={nativeAppMode ? '' : isMr ? 'वय' : 'Age'}
                             required
                           />
                         </div>
@@ -2482,7 +2496,7 @@ export function AccountPageContent({
                             maxLength={10}
                             value={regMobile}
                             onChange={(e) => setRegMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                            placeholder="98XXXXXXXX"
+                            placeholder={nativeAppMode ? '10-digit number' : '98XXXXXXXX'}
                             required
                           />
                         </div>
@@ -2491,7 +2505,7 @@ export function AccountPageContent({
                       <div>
                         <label htmlFor="regEmail" className="account-label">
                           {isMr ? 'ईमेल पत्ता' : 'Email address'}{' '}
-                          <span>{isMr ? '(ऐच्छिक - तिकिटाच्या प्रतीसाठी)' : '(Optional for ticket copy)'}</span>
+                          <span>{isMr ? '(ऐच्छिक)' : '(Optional)'}</span>
                         </label>
                         <input
                           id="regEmail"
@@ -2499,13 +2513,13 @@ export function AccountPageContent({
                           autoComplete="email"
                           value={regEmail}
                           onChange={(e) => setRegEmail(e.target.value)}
-                          placeholder="you@example.com"
+                          placeholder={nativeAppMode ? 'name@example.com' : 'you@example.com'}
                         />
                       </div>
 
                       <div>
                         <label htmlFor="regPassword" className="account-label">
-                          {isMr ? 'पासवर्ड तयार करा' : 'Create Password'} <i>*</i>
+                          {isMr ? 'पासवर्ड तयार करा' : 'Create password'} <i>*</i>
                         </label>
                         <div className="relative">
                           <input
@@ -2514,7 +2528,7 @@ export function AccountPageContent({
                             autoComplete="new-password"
                             value={regPassword}
                             onChange={(e) => setRegPassword(e.target.value)}
-                            placeholder={isMr ? 'किमान ६ अक्षरे' : 'At least 6 characters'}
+                            placeholder={isMr ? 'किमान ६ अक्षरे' : 'Min. 6 characters'}
                             style={{ paddingRight: '2.75rem' }}
                             required
                           />
@@ -2532,7 +2546,7 @@ export function AccountPageContent({
                     </div>
                   </section>
 
-                  <div className="consent-card">
+                  <div className={`consent-card ${nativeAppMode ? '!p-3 !gap-2' : ''}`}>
                     <label>
                       <input
                         type="checkbox"
@@ -2541,7 +2555,7 @@ export function AccountPageContent({
                         onChange={(e) => setRegIdentityConsent(e.target.checked)}
                       />
                       <span>
-                        {isMr ? 'माझे नाव आणि लिंग ओळखपत्राप्रमाणे बरोबर असल्याची खात्री करतो.' : 'I confirm my gender and name are accurate as per ID proof.'} <b>*</b>
+                        {isMr ? 'माझे नाव आणि लिंग ओळखपत्राप्रमाणे बरोबर आहे.' : 'My name and gender match my ID proof.'} <b>*</b>
                       </span>
                     </label>
                     <label>
@@ -2566,7 +2580,7 @@ export function AccountPageContent({
                     </label>
                   </div>
 
-                  <div className="space-y-2 pt-1">
+                  <div className="space-y-2 pt-0.5">
                     <button type="submit" className="account-primary cursor-pointer" disabled={submitting}>
                       {submitting ? (
                         <>
@@ -2574,16 +2588,16 @@ export function AccountPageContent({
                         </>
                       ) : (
                         <>
-                          <LockKeyhole size={17} /> {isMr ? 'खाते तयार करा व पुढे जा' : 'Create account & Continue'}
+                          <LockKeyhole size={16} /> {isMr ? 'खाते तयार करा व पुढे जा' : 'Create account & Continue'}
                         </>
                       )}
                     </button>
-                    <p className="text-center text-xs text-gray-500">
+                    <p className="text-center text-xs text-stone-500">
                       {isMr ? 'आधीच खाते आहे का?' : 'Already have an account?'}{' '}
                       <button
                         type="button"
                         onClick={() => handleSwitchTab('login')}
-                        className="font-bold text-[#F8B018] hover:underline cursor-pointer"
+                        className="font-semibold text-[#B45309] hover:underline cursor-pointer bg-transparent border-0 p-0"
                       >
                         {isMr ? 'येथे लॉगिन करा' : 'Log in here'}
                       </button>
@@ -2594,20 +2608,22 @@ export function AccountPageContent({
 
               {/* TAB 2: LOG IN FORM */}
               {authMode === 'login' && (
-                <form onSubmit={handleLogin} noValidate className="space-y-3">
-                  <section className="profile-card">
-                    <div className="profile-card-title">
-                      <div>
-                        <LockKeyhole size={18} />
-                        <h2>{isMr ? 'खात्यात लॉगिन करा' : 'Account Login'}</h2>
+                <form onSubmit={handleLogin} noValidate className={nativeAppMode ? 'space-y-2.5' : 'space-y-3'}>
+                  <section className={`profile-card ${nativeAppMode ? '!p-3.5 !gap-2.5' : ''}`}>
+                    {!nativeAppMode && (
+                      <div className="profile-card-title">
+                        <div>
+                          <LockKeyhole size={18} />
+                          <h2>{isMr ? 'खात्यात लॉगिन करा' : 'Account Login'}</h2>
+                        </div>
+                        <span>{isMr ? 'नोंदणीकृत प्रवासी' : 'Returning Traveller'}</span>
                       </div>
-                      <span>{isMr ? 'नोंदणीकृत प्रवासी' : 'Returning Traveller'}</span>
-                    </div>
+                    )}
 
-                    <div className="space-y-3">
+                    <div className={nativeAppMode ? 'space-y-2.5' : 'space-y-3'}>
                       <div>
                         <label htmlFor="loginIdentifier" className="account-label">
-                          {isMr ? 'मोबाईल नंबर किंवा ईमेल' : 'Mobile Number or Email'} <i>*</i>
+                          {isMr ? 'मोबाईल नंबर किंवा ईमेल' : 'Mobile number or email'} <i>*</i>
                         </label>
                         <input
                           id="loginIdentifier"
@@ -2615,7 +2631,7 @@ export function AccountPageContent({
                           autoComplete="username"
                           value={loginIdentifier}
                           onChange={(e) => setLoginIdentifier(e.target.value)}
-                          placeholder={isMr ? '९८XXXXXXXX किंवा ईमेल' : '98XXXXXXXX or email'}
+                          placeholder={nativeAppMode ? '10-digit mobile or email' : isMr ? '९८XXXXXXXX किंवा ईमेल' : '98XXXXXXXX or email'}
                           required
                         />
                       </div>
@@ -2631,7 +2647,7 @@ export function AccountPageContent({
                             autoComplete="current-password"
                             value={loginPassword}
                             onChange={(e) => setLoginPassword(e.target.value)}
-                            placeholder={isMr ? 'तुमचा पासवर्ड लिहा' : 'Enter your password'}
+                            placeholder={nativeAppMode ? '' : isMr ? 'तुमचा पासवर्ड लिहा' : 'Enter your password'}
                             style={{ paddingRight: '2.75rem' }}
                             required
                           />
@@ -2649,7 +2665,7 @@ export function AccountPageContent({
                     </div>
                   </section>
 
-                  <div className="space-y-2 pt-1">
+                  <div className="space-y-2 pt-0.5">
                     <button type="submit" className="account-primary cursor-pointer" disabled={submitting}>
                       {submitting ? (
                         <>
@@ -2657,16 +2673,16 @@ export function AccountPageContent({
                         </>
                       ) : (
                         <>
-                          <LockKeyhole size={17} /> {isMr ? 'माझ्या खात्यात लॉगिन करा' : 'Log in to My Account'}
+                          <LockKeyhole size={16} /> {isMr ? 'माझ्या खात्यात लॉगिन करा' : 'Log in to My Account'}
                         </>
                       )}
                     </button>
-                    <p className="text-center text-xs text-gray-500">
+                    <p className="text-center text-xs text-stone-500">
                       {isMr ? 'अजून खाते नाही का?' : "Don't have an account yet?"}{' '}
                       <button
                         type="button"
                         onClick={() => handleSwitchTab('register')}
-                        className="font-bold text-[#F8B018] hover:underline cursor-pointer"
+                        className="font-semibold text-[#B45309] hover:underline cursor-pointer bg-transparent border-0 p-0"
                       >
                         {isMr ? 'येथे नवीन खाते तयार करा' : 'Create account here'}
                       </button>

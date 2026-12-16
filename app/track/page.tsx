@@ -21,9 +21,11 @@ import { subscribeToTracking, RtdbTrackingState } from '@/lib/firebase/rtdb-clie
 import { LoadingSplash } from '@/components/ui/LoadingSplash'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage, cityLabel } from '@/lib/i18n/user-language'
+import { NativeAppHeader, useNativeCustomerAppMode } from '@/components/native/NativeAppHeader'
 
 function TrackContent() {
   const { lang, isMr } = useUserLanguage()
+  const nativeAppMode = useNativeCustomerAppMode()
   const searchParams = useSearchParams()
   const initialTripId = searchParams.get('tripId') || 'AHM_PUN_0530'
   const ticketNo = searchParams.get('ticketNo')
@@ -70,54 +72,61 @@ function TrackContent() {
       : 'bg-blue-500'
 
   return (
-    <main className="min-h-screen bg-[#F8F9FA] text-[#111] pb-16">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-sm">
-        <Link
-          href="/"
-          className="p-2 -ml-2 text-gray-700 hover:text-black rounded-lg transition"
-          aria-label="Back home"
-        >
-          <ArrowLeft size={20} />
-        </Link>
-        <div className="text-center">
-          <h1 className="text-base font-bold tracking-tight">
-            {isMr ? 'लाईव्ह बस लोकेशन (GPS)' : 'Live Bus GPS Tracking'}
-          </h1>
-          <p className="text-[11px] font-medium text-gray-500 flex items-center justify-center gap-1.5 mt-0.5">
-            {!connected ? (
-              <span className="inline-flex items-center gap-1.5 text-[#B45309]">
-                <Loader2 size={12} className="animate-spin text-[#F8B018]" />
-                {isMr ? 'GPS सिग्नल जोडत आहे...' : 'Connecting GPS signal...'}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold">
-                <span className={`inline-block w-2 h-2 rounded-full ${statusColor} animate-pulse`} />
-                {isMr ? 'लाईव्ह GPS सुरू आहे' : 'Live GPS Active'}
-              </span>
-            )}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <LanguageToggle variant="light" compact />
+    <main className={`min-h-screen text-[#111] ${nativeAppMode ? 'bg-[#F7F7F5] pb-24 font-sans' : 'bg-[#F8F9FA] pb-16'}`}>
+      {nativeAppMode ? (
+        <NativeAppHeader
+          backHref="/"
+          title={isMr ? 'लाईव्ह बस ट्रॅकिंग' : 'Track Bus'}
+          subtitle={!connected ? (isMr ? 'GPS जोडत आहे...' : 'Connecting GPS...') : isMr ? 'लाईव्ह GPS सुरू' : 'Live GPS Active'}
+        />
+      ) : (
+        <header className="sticky top-0 z-40 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between shadow-sm">
           <Link
             href="/"
-            className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0"
-            title={isMr ? 'उदय ट्रॅव्हल्स मुख्य पान' : 'Uday Travels Home'}
-            aria-label="Uday Travels Home"
+            className="p-2 -ml-2 text-gray-700 hover:text-black rounded-lg transition"
+            aria-label="Back home"
           >
-            <span
-              className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black text-[11px] sm:text-sm flex items-center justify-center font-sans tracking-tight shadow-md transition-transform group-hover:scale-105 shrink-0"
-              style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
-            >
-              UT
-            </span>
-            <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap hidden sm:inline">
-              UDAY <span className="text-[#F8B018]">TRAVELS</span>
-            </span>
+            <ArrowLeft size={20} />
           </Link>
-        </div>
-      </header>
+          <div className="text-center">
+            <h1 className="text-base font-bold tracking-tight">
+              {isMr ? 'लाईव्ह बस लोकेशन (GPS)' : 'Live Bus GPS Tracking'}
+            </h1>
+            <p className="text-[11px] font-medium text-gray-500 flex items-center justify-center gap-1.5 mt-0.5">
+              {!connected ? (
+                <span className="inline-flex items-center gap-1.5 text-[#B45309]">
+                  <Loader2 size={12} className="animate-spin text-[#F8B018]" />
+                  {isMr ? 'GPS सिग्नल जोडत आहे...' : 'Connecting GPS signal...'}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-emerald-600 font-semibold">
+                  <span className={`inline-block w-2 h-2 rounded-full ${statusColor} animate-pulse`} />
+                  {isMr ? 'लाईव्ह GPS सुरू आहे' : 'Live GPS Active'}
+                </span>
+              )}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <LanguageToggle variant="light" compact />
+            <Link
+              href="/"
+              className="flex items-center gap-2 sm:gap-2.5 group no-underline shrink-0"
+              title={isMr ? 'उदय ट्रॅव्हल्स मुख्य पान' : 'Uday Travels Home'}
+              aria-label="Uday Travels Home"
+            >
+              <span
+                className="brand-logo-mark w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-[#F8B018] text-[#0B0F19] font-black text-[11px] sm:text-sm flex items-center justify-center font-sans tracking-tight shadow-md transition-transform group-hover:scale-105 shrink-0"
+                style={{ backgroundColor: '#F8B018', color: '#0B0F19', fontWeight: 900 }}
+              >
+                UT
+              </span>
+              <span className="font-chakra text-sm sm:text-xl font-black uppercase tracking-tight text-gray-950 leading-none whitespace-nowrap hidden sm:inline">
+                UDAY <span className="text-[#F8B018]">TRAVELS</span>
+              </span>
+            </Link>
+          </div>
+        </header>
+      )}
 
       <div className="max-w-xl mx-auto px-4 pt-4 space-y-4">
         {/* Trip Selector & Ticket info */}
