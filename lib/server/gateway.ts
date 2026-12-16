@@ -62,6 +62,8 @@ const ALLOWED_CORS_ORIGINS = [
   'https://uday-travels.vercel.app',
   'https://udaytravels.com',
   'https://www.udaytravels.com',
+  'https://localhost',
+  'capacitor://localhost',
 ]
 
 function isAllowedBrowserOrigin(origin: string, reqUrl: string): boolean {

@@ -305,7 +305,13 @@ function BookingSummaryContent() {
     setStatusMessage('⚠️ Hold session expired! Please re-select your seats.')
   }, [isProceeding, paymentState])
 
-  const isSandboxDevMode = process.env.NODE_ENV !== 'production'
+  const isSandboxDevMode =
+    process.env.NODE_ENV !== 'production' &&
+    !(process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '').trim().startsWith('rzp_live_') &&
+    process.env.NEXT_PUBLIC_RAZORPAY_MODE !== 'live'
+  const isLiveRazorpay =
+    (process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '').trim().startsWith('rzp_live_') ||
+    process.env.NEXT_PUBLIC_RAZORPAY_MODE === 'live'
 
   const redirectToConfirmedTicket = useCallback((verifyPayload: any) => {
     const destTicket = verifyPayload?.ticketNo || verifyPayload?.pnr || verifyPayload?.ticket?.ticketNo
@@ -727,6 +733,7 @@ function BookingSummaryContent() {
           onExpire={handleExpire}
           onProceed={handleProceed}
           onInstantTestPay={isSandboxDevMode ? handleInstantTestPay : undefined}
+          isLiveMode={isLiveRazorpay}
         >
           {/* Payment Methods Selection matching User Mockup */}
           <section className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-3 font-jakarta">
@@ -760,9 +767,15 @@ function BookingSummaryContent() {
                       <span className="text-sm font-bold text-slate-900 block leading-tight">
                         {isMr ? 'सुरक्षित ऑनलाईन पेमेंट (Razorpay)' : 'Razorpay Secure'}
                       </span>
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300/80">
-                        {isMr ? 'टेस्ट मोड' : 'Test Mode'}
-                      </span>
+                      {!isLiveRazorpay ? (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300/80">
+                          {isMr ? 'टेस्ट मोड' : 'Test Mode'}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300/80">
+                          {isMr ? 'लाइव्ह पेमेंट' : 'Live'}
+                        </span>
+                      )}
                     </div>
                     <span className="text-xs text-slate-500 font-medium block mt-0.5">
                       {isMr ? 'UPI / कार्ड / नेटबँकिंग' : 'UPI / Cards / NetBanking'}

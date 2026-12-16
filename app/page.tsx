@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useTransition, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useState, useTransition, useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -31,6 +31,8 @@ import PremiumTravelExperienceSection from '@/components/home/PremiumTravelExper
 import { useSiteSettings } from '@/lib/client/site-settings'
 import { InitialLaunchSplash } from '@/components/ui/InitialLaunchSplash'
 import { useUserLanguage } from '@/lib/i18n/user-language'
+import { isNativeCapacitor } from '@/lib/native/capacitor-bridge'
+import { NativeCustomerHome } from '@/components/native/NativeCustomerHome'
 
 const heroImage =
   'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/uday-travels-homepage-background%20%281%29-zMwZmyD7R7O8ItfYIMzzIrrJEy2TQT.png'
@@ -42,10 +44,19 @@ export default function Page() {
   const [isPending, startTransition] = useTransition()
   const [menuOpen, setMenuOpen] = useState(false)
   const [isMounted, setIsMounted] = useState(false)
+  const [nativeAppMode, setNativeAppMode] = useState(false)
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [userName, setUserName] = useState<string>('')
   const [deviceHasAccount, setDeviceHasAccount] = useState<boolean>(false)
   const [scrolled, setScrolled] = useState<boolean>(false)
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return
+    const previewApp = new URLSearchParams(window.location.search).get('app') === '1'
+    if (isNativeCapacitor() || previewApp) {
+      setNativeAppMode(true)
+    }
+  }, [])
 
   // Default dates
   const todayStr = useMemo(() => todayIST(), [])
@@ -162,6 +173,16 @@ export default function Page() {
     passengerCount: number
   }) => {
     setSearchParams(params)
+  }
+
+  if (nativeAppMode) {
+    return (
+      <NativeCustomerHome
+        currentUser={currentUser}
+        userName={userName}
+        siteSettings={siteSettings}
+      />
+    )
   }
 
   return (

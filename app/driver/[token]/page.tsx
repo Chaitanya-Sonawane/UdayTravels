@@ -1,21 +1,30 @@
 'use client'
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react'
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useParams } from 'next/navigation'
 import {
   BusFront,
   Calendar,
+  Camera,
   CheckCircle2,
   Clock,
   Lock,
   MapPin,
+  Navigation,
   Phone,
+  QrCode,
+  Radio,
   RefreshCw,
   Search,
   ShieldAlert,
   Users,
   XCircle,
 } from 'lucide-react'
+import {
+  scanTicketQrNative,
+  startDriverBackgroundGps,
+  type BackgroundGpsController,
+} from '@/lib/native/capacitor-bridge'
 import { formatTime12h, formatDateWithDay } from '@/lib/time/cancellation-format'
 import type {
   DriverTripStage,
@@ -86,6 +95,30 @@ export function DriverPortalClient({
   const [updatingStage, setUpdatingStage] = useState(false)
   const [showCancelled, setShowCancelled] = useState(false)
 
+  // Native QR Ticket Scanner & Verification state
+  const [qrVerifying, setQrVerifying] = useState(false)
+  const [qrManualOpen, setQrManualOpen] = useState(false)
+  const [qrManualInput, setQrManualInput] = useState('')
+  const [qrResult, setQrResult] = useState<{
+    verified: boolean
+    message: string
+    ticketNo?: string
+    seats?: string[]
+    pickupStop?: string
+  } | null>(null)
+
+  // Live Background GPS Tracking state
+  const [gpsEnabled, setGpsEnabled] = useState(false)
+  const [gpsManualPaused, setGpsManualPaused] = useState(false)
+  const [gpsCoords, setGpsCoords] = useState<{
+    latitude: number
+    longitude: number
+    speedKmh: number
+    updatedAt: string
+  } | null>(null)
+  const [gpsError, setGpsError] = useState<string | null>(null)
+  const gpsControllerRef = useRef<BackgroundGpsController | null>(null)
+
   const loadDriverManifest = useCallback(
     async (background = false) => {
       if (!background) setLoading(true)
@@ -144,6 +177,122 @@ export function DriverPortalClient({
     }, 4000)
     return () => clearInterval(timer)
   }, [loadDriverManifest])
+
+  const submitQrVerification = useCallback(
+    async (rawQrData: string) => {
+      const cleaned = rawQrData.trim()
+      if (!cleaned) return
+      setQrVerifying(true)
+      setQrResult(null)
+      setErrorMsg('')
+      try {
+        const res = await fetch('/api/driver/verify-qr', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Driver-Token': token,
+          },
+          body: JSON.stringify({ token, qrData: cleaned, markBoarded: true }),
+        })
+        const data = await res.json().catch(() => null)
+        if (!res.ok || !data?.verified) {
+          setQrResult({
+            verified: false,
+            message: data?.error?.message || data?.message || 'Ticket verification failed.',
+            ticketNo: data?.ticketNo,
+          })
+          return
+        }
+        setQrResult({
+          verified: true,
+          message: data.message || `Verified & Boarded ${data.ticketNo}`,
+          ticketNo: data.ticketNo,
+          seats: data.seats,
+          pickupStop: data.pickupStop,
+        })
+        setQrManualOpen(false)
+        setQrManualInput('')
+        await loadDriverManifest(true)
+      } catch (err: any) {
+        setQrResult({
+          verified: false,
+          message: err?.message || 'Network error verifying QR ticket.',
+        })
+      } finally {
+        setQrVerifying(false)
+      }
+    },
+    [token, loadDriverManifest]
+  )
+
+  const handleScanQrClick = async () => {
+    setQrResult(null)
+    const scanRes = await scanTicketQrNative()
+    if (scanRes.ok) {
+      await submitQrVerification(scanRes.qrData)
+      return
+    }
+    if (scanRes.reason === 'UNAVAILABLE') {
+      // Browser / desktop fallback: open manual PNR or QR token verification box
+      setQrManualOpen((v) => !v)
+      return
+    }
+    if (scanRes.reason !== 'CANCELLED' && scanRes.message) {
+      setQrResult({ verified: false, message: scanRes.message })
+    }
+  }
+
+  // Background GPS Lifecycle: Auto-start when Driver marks trip DEPARTED (stop on COMPLETED/unmount)
+  const shouldBroadcastGps = Boolean(
+    !embedded &&
+      !tripInfo?.adminPreview &&
+      tripInfo?.tripId &&
+      manifest?.tripStage === 'DEPARTED' &&
+      !gpsManualPaused
+  )
+
+  useEffect(() => {
+    let active = true
+    if (!shouldBroadcastGps || !tripInfo?.tripId) {
+      if (gpsControllerRef.current) {
+        void gpsControllerRef.current.stop()
+        gpsControllerRef.current = null
+      }
+      setGpsEnabled(false)
+      return
+    }
+
+    setGpsError(null)
+    void startDriverBackgroundGps({
+      tripId: tripInfo.tripId,
+      driverToken: token,
+      onPosition: (coords) => {
+        if (!active) return
+        setGpsEnabled(true)
+        setGpsCoords(coords)
+        setGpsError(null)
+      },
+      onError: (msg) => {
+        if (!active) return
+        setGpsError(msg)
+      },
+    }).then((controller) => {
+      if (!active) {
+        void controller?.stop()
+        return
+      }
+      gpsControllerRef.current = controller
+      if (controller) setGpsEnabled(true)
+    })
+
+    return () => {
+      active = false
+      if (gpsControllerRef.current) {
+        void gpsControllerRef.current.stop()
+        gpsControllerRef.current = null
+      }
+    }
+  }, [shouldBroadcastGps, tripInfo?.tripId, token])
 
   const handleSetBoarding = async (pax: ManifestPassenger, targetBoarded: boolean) => {
     if (pax.status === 'NOT_COMING') return
@@ -495,6 +644,117 @@ export function DriverPortalClient({
                 </strong>
               </div>
             </div>
+
+            {/* Driver Quick Controls: Native QR Ticket Scanner & Background GPS Status */}
+            {!embedded && (
+              <div className="pt-1 space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={qrVerifying}
+                    onClick={() => void handleScanQrClick()}
+                    className="min-h-[44px] px-4 rounded-xl bg-gray-950 hover:bg-black text-amber-400 font-black text-xs inline-flex items-center justify-center gap-2 cursor-pointer transition-all shadow-xs"
+                  >
+                    <QrCode size={15} />
+                    <span>{qrVerifying ? 'Verifying QR...' : 'Scan / Verify Ticket QR'}</span>
+                  </button>
+
+                  {manifest.tripStage === 'DEPARTED' ? (
+                    <button
+                      type="button"
+                      onClick={() => setGpsManualPaused((v) => !v)}
+                      className={`min-h-[44px] px-4 rounded-xl border font-extrabold text-xs inline-flex items-center justify-center gap-2 cursor-pointer transition-all ${
+                        gpsEnabled && !gpsManualPaused
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                          : 'bg-gray-50 border-gray-300 text-gray-800'
+                      }`}
+                    >
+                      <Radio size={14} className={gpsEnabled && !gpsManualPaused ? 'text-emerald-600 animate-pulse' : 'text-gray-500'} />
+                      <span>
+                        {gpsManualPaused
+                          ? 'GPS Paused (Tap to Resume)'
+                          : gpsCoords
+                          ? `Live GPS On (${gpsCoords.speedKmh} km/h)`
+                          : 'Broadcasting Live GPS...'}
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGpsManualPaused(false)
+                        void handleStageChange('DEPARTED')
+                      }}
+                      className="min-h-[44px] px-4 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-950 font-extrabold text-xs inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
+                    >
+                      <Navigation size={14} className="text-[#D97706]" />
+                      <span>Start Trip &amp; Live GPS</span>
+                    </button>
+                  )}
+                </div>
+
+                {gpsError && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-900">
+                    {gpsError}
+                  </div>
+                )}
+
+                {qrManualOpen && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void submitQrVerification(qrManualInput)
+                    }}
+                    className="rounded-2xl bg-slate-50 border border-slate-200 p-3 flex flex-col sm:flex-row gap-2"
+                  >
+                    <input
+                      type="text"
+                      value={qrManualInput}
+                      onChange={(e) => setQrManualInput(e.target.value)}
+                      placeholder="Enter Ticket No / QR Code (e.g. UT-PA-SMP001)"
+                      className="flex-1 h-10 px-3 rounded-xl border border-gray-300 bg-white font-mono text-xs font-bold text-gray-950 focus:outline-none focus:border-[#F8B018]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={qrVerifying || !qrManualInput.trim()}
+                      className="h-10 px-4 rounded-xl bg-[#F8B018] hover:bg-[#e5a010] text-gray-950 font-black text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    >
+                      <Camera size={13} />
+                      <span>Verify &amp; Board</span>
+                    </button>
+                  </form>
+                )}
+
+                {qrResult && (
+                  <div
+                    className={`rounded-2xl border p-3 text-xs font-bold flex items-start justify-between gap-2 ${
+                      qrResult.verified
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+                        : 'bg-rose-50 border-rose-300 text-rose-900'
+                    }`}
+                  >
+                    <div className="space-y-0.5">
+                      <div className="font-black">
+                        {qrResult.verified ? '✓ QR Ticket Verified' : '✕ Verification Rejected'}
+                      </div>
+                      <div>{qrResult.message}</div>
+                      {qrResult.verified && qrResult.pickupStop && (
+                        <div className="text-[11px] text-emerald-800">
+                          Pickup: {qrResult.pickupStop} {qrResult.seats?.length ? `· Seats: ${qrResult.seats.join(', ')}` : ''}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setQrResult(null)}
+                      className="text-[11px] underline shrink-0 cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </section>
         )}
 

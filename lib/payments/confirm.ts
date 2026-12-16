@@ -18,6 +18,7 @@ import { notifySeatChartUpdate } from '../server/realtime-bus'
 import { getRoute } from '../config/routes'
 import { isProductionRuntime } from '../server/env'
 import { validatePaise } from '../money'
+import { sendBookingConfirmedPush } from '../notifications/push'
 
 export interface ConfirmBookingParams {
   grp: string
@@ -428,6 +429,15 @@ export async function confirmBooking(
       date: existingOrder.travelDate,
       route: existingOrder.routeId,
     })
+
+    // Fire-and-forget Android FCM confirmation notification
+    void sendBookingConfirmedPush({
+      uid: existingOrder.uid,
+      ticketNo: confirmation.ticketNo,
+      routeLabel: existingOrder.routeId === 'AHM_PUN' ? 'Ahilyanagar → Pune' : 'Pune → Ahilyanagar',
+      travelDate: existingOrder.travelDate,
+      seats: existingOrder.seatIds,
+    }).catch(() => {})
 
     return confirmation
   } catch (err: unknown) {

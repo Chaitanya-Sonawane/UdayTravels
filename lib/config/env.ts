@@ -28,8 +28,9 @@ const envSchema = z.object({
 export type AppEnv = z.infer<typeof envSchema>
 
 function validateEnv(): AppEnv {
-  const mode = (process.env.RAZORPAY_MODE || 'test') as 'test' | 'live'
   const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_U00WmPMLownfgs'
+  const inferredMode: 'test' | 'live' = keyId.startsWith('rzp_live_') ? 'live' : 'test'
+  const mode = (process.env.RAZORPAY_MODE || inferredMode) as 'test' | 'live'
 
   // Security guard: Ensure key prefix matches the designated mode
   if (mode === 'test' && keyId && !keyId.startsWith('rzp_test_')) {
@@ -45,12 +46,12 @@ function validateEnv(): AppEnv {
   }
 
   const parsed = envSchema.safeParse({
-    RAZORPAY_MODE: process.env.RAZORPAY_MODE || 'test',
+    RAZORPAY_MODE: mode,
     RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
     RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
     RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET,
     NEXT_PUBLIC_RAZORPAY_KEY_ID: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
-    NEXT_PUBLIC_RAZORPAY_MODE: process.env.NEXT_PUBLIC_RAZORPAY_MODE || 'test',
+    NEXT_PUBLIC_RAZORPAY_MODE: process.env.NEXT_PUBLIC_RAZORPAY_MODE || inferredMode,
     NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
     NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
@@ -84,5 +85,9 @@ export const env = validateEnv()
  * Returns true if Razorpay is running in TEST MODE.
  */
 export function isRazorpayTestMode(): boolean {
-  return (process.env.RAZORPAY_MODE || 'test') === 'test'
+  const explicitMode = process.env.RAZORPAY_MODE
+  if (explicitMode === 'live') return false
+  if (explicitMode === 'test') return true
+  const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || ''
+  return !keyId.trim().startsWith('rzp_live_')
 }

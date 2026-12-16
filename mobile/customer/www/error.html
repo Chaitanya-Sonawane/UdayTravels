@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <title>Uday Travels</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: linear-gradient(180deg, #fff6d6 0%, #fbf9f3 100%);
+        color: #111827;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+      }
+      .card {
+        max-width: 340px;
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #e7e5e4;
+        border-radius: 20px;
+        padding: 28px 20px;
+        box-shadow: 0 14px 36px rgba(17, 24, 39, 0.08);
+      }
+      .logo {
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+        background: #f8b018;
+        color: #111827;
+        font-weight: 900;
+        font-size: 20px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 14px;
+      }
+      h1 { font-size: 18px; margin: 0 0 8px; color: #111827; }
+      p { font-size: 13px; color: #57534e; margin: 0 0 20px; line-height: 1.5; }
+      button {
+        width: 100%;
+        height: 46px;
+        border: none;
+        border-radius: 12px;
+        background: #f8b018;
+        color: #111827;
+        font-weight: 800;
+        font-size: 14px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="logo">UT</div>
+      <h1>Connection Unavailable</h1>
+      <p>Unable to reach Uday Travels servers right now. Check your mobile data or Wi-Fi connection and tap Retry.</p>
+      <button onclick="window.location.href='https://uday-travels.vercel.app/'">Retry</button>
+    </div>
+  </body>
+</html>

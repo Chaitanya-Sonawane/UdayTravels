@@ -11,6 +11,7 @@ import { isCancellationAllowed, RefundBreakdown } from '../money/refund'
 import { compute2575Refund } from '../time/cancellation-format'
 import { RefundDoc, TicketDoc } from '../schemas/ticket.schema'
 import { notifySeatChartUpdate } from '../server/realtime-bus'
+import { sendCancellationPush } from '../notifications/push'
 
 export interface CancelBookingParams {
   ticketNo: string
@@ -267,6 +268,16 @@ export async function cancelBooking(
   })
 
   const updatedTicket = (await TicketsRepository.getTicket(ticketNo)) || ticket
+
+  if (updatedTicket.uid && !updatedTicket.uid.startsWith('admin_')) {
+    void sendCancellationPush({
+      uid: updatedTicket.uid,
+      ticketNo: updatedTicket.ticketNo,
+      refundRupees: Math.round((refundBreakdown.netRefundPaise || 0) / 100),
+      isPartial,
+    }).catch(() => {})
+  }
+
   return {
     ticket: updatedTicket,
     refund: refundBreakdown,

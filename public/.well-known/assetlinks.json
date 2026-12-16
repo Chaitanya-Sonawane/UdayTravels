@@ -1,0 +1,22 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.udaytravels.customer",
+      "sha256_cert_fingerprints": [
+        "98:AC:40:75:7F:55:8A:BC:2A:7E:1F:8E:EE:52:C5:12:F6:88:46:F2:FD:71:AF:23:63:A1:49:15:F2:54:C8:1A"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.udaytravels.driver",
+      "sha256_cert_fingerprints": [
+        "B0:2B:9E:C2:6B:E8:13:AE:46:9A:84:02:5A:B7:58:CC:F4:25:27:5B:9C:0A:D5:2E:E2:4E:FA:20:70:FE:9D:BE"
+      ]
+    }
+  }
+]

@@ -3,10 +3,11 @@
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage, cityLabel, dateLabel } from '@/lib/i18n/user-language'
 
-import { Suspense, useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
+  ArrowLeft,
   ArrowLeftRight,
   ArrowUpDown,
   ArrowRight,
@@ -19,11 +20,13 @@ import {
   Menu,
   X,
   RefreshCw,
+  SlidersHorizontal,
   UserRound,
   Minus,
   Plus,
   Loader2,
 } from 'lucide-react'
+import { isNativeCapacitor } from '@/lib/native/capacitor-bridge'
 import { RouteId, ROUTES } from '@/lib/config/routes'
 import { todayIST, weekdayLabel } from '@/lib/time/ist'
 import { TripAvailabilityItem, AvailabilityResponse } from '@/lib/schema/availability'
@@ -79,12 +82,26 @@ function AvailabilityContent() {
   const [retryKey, setRetryKey] = useState(0)
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [userName, setUserName] = useState<string>('')
+  const [nativeAppMode, setNativeAppMode] = useState(false)
+  const [showModifySearch, setShowModifySearch] = useState(false)
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return
+    if (isNativeCapacitor() || searchParams.get('app') === '1') {
+      setNativeAppMode(true)
+    }
+  }, [searchParams])
 
   useEffect(() => {
     const r = (searchParams.get('route') as UserRoute | null) || 'AHM_PUN'
     const d = searchParams.get('date') || tomorrow
+    const pax = Number(searchParams.get('pax'))
     if (r) setRoute(r)
     if (d) setDate(d)
+    if (pax >= 1 && pax <= 6) {
+      setPassengerCount(pax)
+      useBookingStore.getState().setPassengerCount(pax)
+    }
   }, [searchParams, tomorrow])
 
   useEffect(() => {
@@ -234,16 +251,86 @@ function AvailabilityContent() {
 
   const allClosed = buses.length > 0 && buses.every((b) => b.status === 'closed' || b.seatsLeft <= 0)
 
+  const dateStrip = useMemo(
+    () => [0, 1, 2, 3].map((offset) => getNextDate(today, offset)),
+    [today]
+  )
+
   return (
     <main className="availability-page font-jakarta">
-      <AppHeader
-        onMenu={() => setSheet((prev) => !prev)}
-        currentUser={currentUser}
-        userName={userName}
-      />
-      <Hero />
+      {nativeAppMode ? (
+        <header className="sticky top-0 z-50 bg-[#FBF9F3]/95 backdrop-blur-lg border-b border-amber-200/60 px-4 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href="/"
+              aria-label={isMr ? 'मागे जा' : 'Back'}
+              className="w-9 h-9 rounded-xl bg-white border border-stone-200 text-gray-900 flex items-center justify-center no-underline shrink-0 active:scale-95"
+            >
+              <ArrowLeft size={17} strokeWidth={2.4} />
+            </Link>
+            <div className="min-w-0">
+              <div className="text-sm font-black text-gray-950 truncate leading-tight">
+                {route === 'PUN_AHM'
+                  ? `${cityLabel('Pune', isMr ? 'mr' : 'en')} → ${cityLabel('Ahilyanagar', isMr ? 'mr' : 'en')}`
+                  : `${cityLabel('Ahilyanagar', isMr ? 'mr' : 'en')} → ${cityLabel('Pune', isMr ? 'mr' : 'en')}`}
+              </div>
+              <div className="text-[11px] font-semibold text-stone-500 truncate">
+                {date ? formatDate(date) : ''} • {passengerCount}{' '}
+                {isMr ? 'प्रवासी' : passengerCount === 1 ? 'Passenger' : 'Passengers'}
+              </div>
+            </div>
+          </div>
 
-      <section className="availability-search">
+          <button
+            type="button"
+            onClick={() => setShowModifySearch((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-gray-900 text-xs font-extrabold cursor-pointer shrink-0 active:scale-95"
+          >
+            <SlidersHorizontal size={13} className="text-[#D97706]" />
+            <span>{isMr ? 'बदला' : showModifySearch ? 'Close' : 'Edit'}</span>
+          </button>
+        </header>
+      ) : (
+        <>
+          <AppHeader
+            onMenu={() => setSheet((prev) => !prev)}
+            currentUser={currentUser}
+            userName={userName}
+          />
+          <Hero />
+        </>
+      )}
+
+      {nativeAppMode && (
+        <section className="max-w-lg mx-auto px-4 pt-3">
+          <div className="grid grid-cols-4 gap-2">
+            {dateStrip.map((dStr) => {
+              const active = date === dStr
+              const parts = formatDate(dStr).split(',')
+              const dayName = parts[0]?.trim() || ''
+              const dayNum = parts[1]?.trim() || formatDate(dStr)
+              return (
+                <button
+                  key={dStr}
+                  type="button"
+                  onClick={() => selectDate(dStr)}
+                  className={`py-2 px-1 rounded-2xl border text-center transition-all cursor-pointer active:scale-95 ${
+                    active
+                      ? 'bg-[#F8B018] border-[#F8B018] text-gray-950 shadow-sm'
+                      : 'bg-white border-stone-200 text-gray-800 hover:border-amber-300'
+                  }`}
+                >
+                  <span className="text-[10px] font-bold block opacity-75">{dayName}</span>
+                  <span className="text-xs font-black block mt-0.5">{dayNum}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {(!nativeAppMode || showModifySearch) && (
+        <section className="availability-search">
         {isWomenBooking && (
           <div className="bg-pink-50/90 border border-pink-200 text-pink-950 rounded-2xl p-3.5 mb-4 flex items-center gap-3 shadow-2xs animate-in fade-in duration-200">
             <div className="w-8 h-8 rounded-xl bg-pink-100 flex items-center justify-center text-pink-600 shrink-0 text-base">
@@ -271,6 +358,7 @@ function AvailabilityContent() {
           onPassengerCount={handlePassengerCountChange}
         />
       </section>
+      )}
 
       <section className="availability-results">
         {!ready && <IdleState route={route} />}

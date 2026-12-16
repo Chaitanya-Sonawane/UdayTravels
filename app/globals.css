@@ -2967,5 +2967,45 @@ html.lenis body {
   }
 }
 
+/* ==========================================================================
+   ANDROID CUSTOMER APP UI/UX OVERRIDES (EXCLUDES /about, /policies, /help)
+   ========================================================================== */
+html.uday-native-app,
+html.uday-native-app body {
+  color-scheme: light !important;
+  background-color: #FBF9F3 !important;
+  color: #111827 !important;
+}
+
+html.uday-native-app .availability-page {
+  background: linear-gradient(180deg, #FFF6D6 0%, #FBF9F3 260px, #FFFFFF 100%) !important;
+}
+
+html.uday-native-app .availability-hero,
+html.uday-native-app .seats-hero,
+html.uday-native-app footer.availability-footer {
+  display: none !important;
+}
+
+html.uday-native-app .booking-shell,
+html.uday-native-app .account-form {
+  margin-top: 0.75rem !important;
+}
+
+html.uday-native-app .availability-header,
+html.uday-native-app .account-header {
+  height: 58px !important;
+  background: rgba(251, 249, 243, 0.94) !important;
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(245, 158, 11, 0.18) !important;
+  box-shadow: none !important;
+}
+
+html.uday-native-app .bus-card,
+html.uday-native-app .search-card {
+  border-radius: 1.25rem !important;
+  border-color: #E7E5E4 !important;
+}
+
 
 

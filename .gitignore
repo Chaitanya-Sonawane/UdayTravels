@@ -31,3 +31,19 @@ scratch/
 !public/
 .vercel
 .env*
+
+# Android / Capacitor build artifacts & release signing credentials
+mobile/*/android/.gradle/
+mobile/*/android/build/
+mobile/*/android/app/build/
+mobile/*/android/app/release/
+mobile/*/android/captures/
+**/local.properties
+**/keystore.properties
+mobile/*/android/local.properties
+mobile/*/android/keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+google-services.json

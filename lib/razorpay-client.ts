@@ -1,3 +1,5 @@
+import { isNativeCapacitor, tryNativeRazorpayCheckout } from '@/lib/native/capacitor-bridge'
+
 export type RazorpaySuccessResponse = {
   razorpay_payment_id: string
   razorpay_order_id: string
@@ -197,6 +199,59 @@ export function openCheckout(options: CheckoutOptions): void {
 
   if (!options.key || options.key === 'rzp_test_dummy_key_id' || isDevOrder) {
     throw new Error('This payment session is unavailable. Reselect your seats and try again.')
+  }
+
+  // Native Android Razorpay Checkout (supports native GPay / PhonePe / Paytm UPI intent switching)
+  if (isNativeCapacitor()) {
+    void tryNativeRazorpayCheckout({
+      key: options.key,
+      amount: options.amount,
+      currency: options.currency,
+      name: options.name,
+      description: options.description,
+      order_id: options.order_id,
+      prefill: options.prefill,
+      theme: options.theme,
+    }).then((nativeRes) => {
+      if (!nativeRes.handled) {
+        // Fallback cleanly to web checkout modal if native plugin wasn't bundled
+        const razorpay = (window as unknown as { Razorpay?: RazorpayConstructor }).Razorpay
+        if (razorpay) {
+          const instance = new razorpay(options)
+          if (options.onPaymentFailed) instance.on('payment.failed', options.onPaymentFailed)
+          instance.open()
+          return
+        }
+        options.onPaymentFailed?.({
+          error: {
+            code: 'CHECKOUT_UNAVAILABLE',
+            description: 'Razorpay checkout could not open on this device.',
+            source: 'checkout',
+            step: 'initialization',
+            reason: 'unavailable',
+            metadata: { order_id: options.order_id },
+          },
+        })
+        return
+      }
+      if (nativeRes.ok) {
+        options.handler(nativeRes.response)
+      } else if (nativeRes.cancelled) {
+        options.modal?.ondismiss?.()
+      } else {
+        options.onPaymentFailed?.({
+          error: {
+            code: 'NATIVE_PAYMENT_FAILED',
+            description: nativeRes.errorMessage,
+            source: 'gateway',
+            step: 'payment_authentication',
+            reason: 'native_checkout_failed',
+            metadata: { order_id: options.order_id },
+          },
+        })
+      }
+    })
+    return
   }
 
   const reportUnavailable = () => {

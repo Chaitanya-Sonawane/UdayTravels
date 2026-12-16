@@ -10,6 +10,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'https://uday-travels.vercel.app',
   'https://udaytravels.com',
   'https://www.udaytravels.com',
+  'https://localhost',
+  'capacitor://localhost',
 ]
 
 const SPOOFABLE_INTERNAL_HEADERS = [
@@ -186,6 +188,14 @@ export function proxy(request: NextRequest) {
   }
 
   // 3. Enforce strict server-side login & link-tampering protection across protected pages
+  const appClient = request.headers.get('x-app-client')?.toLowerCase().trim()
+  if (appClient === 'uday-customer' && (pathname.startsWith('/admin') || pathname.startsWith('/driver'))) {
+    return applySecurityHeaders(NextResponse.redirect(new URL('/', request.url)), true)
+  }
+  if (appClient === 'uday-driver' && pathname.startsWith('/admin')) {
+    return applySecurityHeaders(NextResponse.redirect(new URL('/driver', request.url)), true)
+  }
+
   const isAdmin = hasValidAdminSessionCookie(request)
   const isUser = isAdmin || hasValidUserSessionCookie(request)
 

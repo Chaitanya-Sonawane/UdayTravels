@@ -1,6 +1,11 @@
 'use client'
 
 import { getApiAuthHeaders } from '@/lib/firebase/client'
+import {
+  isNativeCapacitor,
+  openExternalUrlNative,
+  saveAndSharePdfNative,
+} from '@/lib/native/capacitor-bridge'
 
 export interface ShareTicketWhatsAppInput {
   ticketNo: string
@@ -121,6 +126,20 @@ export async function shareTicketPdfToWhatsApp(
     // Proceed with direct authenticated link in WhatsApp message if pre-fetch fails
   }
 
+  // Native Android Capacitor flow: write PDF via Filesystem and trigger Android Share / WhatsApp
+  if (pdfBlob && isNativeCapacitor()) {
+    const shared = await saveAndSharePdfNative({
+      blob: pdfBlob,
+      fileName: `UdayTravels-${input.ticketNo}.pdf`,
+      title: `Uday Travels Ticket ${input.ticketNo}`,
+      text: links.messageText,
+      preferShareSheet: true,
+    })
+    if (shared.ok) {
+      return { mode: 'native_file', message: 'Ticket PDF shared via Android share sheet.' }
+    }
+  }
+
   if (pdfBlob && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {
       const pdfFile = new File([pdfBlob], `UdayTravels-${input.ticketNo}.pdf`, {
@@ -158,7 +177,11 @@ export async function shareTicketPdfToWhatsApp(
   }
 
   if (typeof window !== 'undefined') {
-    window.open(links.whatsappUrl, '_blank', 'noopener,noreferrer')
+    if (isNativeCapacitor()) {
+      await openExternalUrlNative(links.whatsappUrl)
+    } else {
+      window.open(links.whatsappUrl, '_blank', 'noopener,noreferrer')
+    }
   }
 
   return {

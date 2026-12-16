@@ -32,6 +32,7 @@ import { CancelBookingButton } from '@/components/ui/CancelBookingButton'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { CancellationModal } from '@/components/cancellation/CancellationModal'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
+import { isNativeCapacitor, saveAndSharePdfNative } from '@/lib/native/capacitor-bridge'
 import { LoadingSplash } from '@/components/ui/LoadingSplash'
 import { shareTicketPdfToWhatsApp } from '@/lib/client/whatsapp-share'
 import { EditTicketDetailsModal } from '@/components/admin/EditTicketDetailsModal'
@@ -710,6 +711,15 @@ export default function TicketPage() {
                       const res = await fetch(pdfUrl, { headers })
                       if (!res.ok) throw new Error('Download failed')
                       const blob = await res.blob()
+                      if (isNativeCapacitor()) {
+                        const saved = await saveAndSharePdfNative({
+                          blob,
+                          fileName: `UdayTravels-${ticket.ticketNo}.pdf`,
+                          title: `Uday Travels Ticket ${ticket.ticketNo}`,
+                          preferShareSheet: false,
+                        })
+                        if (saved.ok) return
+                      }
                       const url = URL.createObjectURL(blob)
                       const link = document.createElement('a')
                       link.href = url

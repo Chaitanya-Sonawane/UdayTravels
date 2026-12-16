@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { UserLanguageProvider } from '@/lib/i18n/user-language'
 import { SmoothScrollProvider } from '@/components/animations/SmoothScrollProvider'
+import { CapacitorAppBootstrap } from '@/components/native/CapacitorAppBootstrap'
 import './globals.css'
 
 const PRELOAD_VISUAL_ASSETS = [
@@ -59,6 +60,7 @@ export default function RootLayout({
     <html lang="en" translate="no" className="dark bg-[#0B0F19] notranslate">
       <body className="antialiased bg-[#0B0F19] text-white overflow-x-clip min-h-screen">
         <UserLanguageProvider>
+          <CapacitorAppBootstrap />
           <SmoothScrollProvider preloadImages={PRELOAD_VISUAL_ASSETS}>
             {children}
           </SmoothScrollProvider>

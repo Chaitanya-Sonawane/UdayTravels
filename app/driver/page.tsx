@@ -12,6 +12,12 @@ import {
   ShieldAlert,
 } from 'lucide-react'
 import { DriverPortalClient } from '@/app/driver/[token]/page'
+import {
+  getNativePref,
+  registerNativePushNotifications,
+  removeNativePref,
+  saveNativePref,
+} from '@/lib/native/capacitor-bridge'
 
 const STORAGE_KEY = 'uday_driver_phone'
 
@@ -57,7 +63,7 @@ export default function DriverPortalRestrictedPage() {
       const json = await res.json().catch(() => null)
       if (!res.ok || !json?.success) {
         if (typeof window !== 'undefined' && res.status === 403) {
-          window.localStorage.removeItem(STORAGE_KEY)
+          void removeNativePref(STORAGE_KEY)
         }
         setSession(null)
         if (!silent) {
@@ -69,8 +75,13 @@ export default function DriverPortalRestrictedPage() {
         return
       }
 
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(STORAGE_KEY, json.phone || digits)
+      const persistedPhone = json.phone || digits
+      void saveNativePref(STORAGE_KEY, persistedPhone)
+      if (json.driverToken) {
+        void registerNativePushNotifications({
+          role: 'driver',
+          driverToken: json.driverToken,
+        })
       }
       setSession({
         phone: json.phone || digits,
@@ -90,11 +101,12 @@ export default function DriverPortalRestrictedPage() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const saved = window.localStorage.getItem(STORAGE_KEY)
-    if (saved && /^\d{10}$/.test(saved)) {
-      setPhoneInput(saved)
-      void performLogin(saved, false)
-    }
+    void getNativePref(STORAGE_KEY).then((saved) => {
+      if (saved && /^\d{10}$/.test(saved)) {
+        setPhoneInput(saved)
+        void performLogin(saved, false)
+      }
+    })
   }, [performLogin])
 
   // If logged in with NO_TRIPS or waiting for the 1h pre-departure unlock (TOO_EARLY),
@@ -108,9 +120,7 @@ export default function DriverPortalRestrictedPage() {
   }, [session, performLogin])
 
   const handleLogout = () => {
-    if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(STORAGE_KEY)
-    }
+    void removeNativePref(STORAGE_KEY)
     setSession(null)
     setPhoneInput('')
     setErrorMsg('')
