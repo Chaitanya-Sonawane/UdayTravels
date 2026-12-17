@@ -173,15 +173,15 @@ describe('Booking Summary Page UI/UX Consistency', () => {
     expect(html).toMatch(/Boarding:.*Sangamwadi/)
     expect(html).not.toContain('Sangamwadi — 6:30 PM')
     // Boarding landmark for Sangamwadi should be Pune-specific, NOT Maliwada
-    expect(html).toContain('Sangamwadi Parking No. 1, Near Pune RTO')
+    expect(html).toContain('Sangamwadi Parking Area • Near Pune RTO')
     expect(html).not.toMatch(/Boarding:.*Sangamwadi[\s\S]*Near Maliwada/)
     // Drop landmark for Ekvira Chowk should be Ahilyanagar-specific, NOT Central Pune Terminal
     expect(html).toMatch(/Drop:.*Ekvira Chowk/)
-    expect(html).toContain('Ekvira Chowk Junction • Nagar-Pune Highway Bypass')
+    expect(html).toContain('Ekveera Chowk, Savedi, Ahilyanagar')
     expect(html).not.toMatch(/Drop:.*Ekvira Chowk[\s\S]*Central Pune Terminal/)
   })
 
-  it('13. TripTimeline provides active Google Maps search links for both boarding and drop locations', () => {
+  it('13. TripTimeline provides exact Google Maps pin links for both boarding and drop locations', () => {
     const trip = {
       departure: {
         time: '10:00',
@@ -193,13 +193,13 @@ describe('Booking Summary Page UI/UX Consistency', () => {
         time: '13:15',
         date: 'Nov 25',
         place: 'Ahilyanagar',
-        dropPoint: 'Ekvira Chowk',
+        dropPoint: 'Ekveera Chowk',
       },
       duration: '3h 15m',
     }
     const html = renderToString(<TripTimeline passengerCount={1} trip={trip} />)
-    expect(html).toContain('href="https://www.google.com/maps/search/?api=1&amp;query=Sangamwadi%2C%20Pune"')
-    expect(html).toContain('href="https://www.google.com/maps/search/?api=1&amp;query=Ekvira%20Chowk%2C%20Ahilyanagar"')
+    expect(html).toContain('href="https://www.google.com/maps/search/?api=1&amp;query=18.5386048,73.8648498"')
+    expect(html).toContain('https://maps.google.com/?q=Ekveera+Chowk,+Savedi,+Ahilyanagar,+Maharashtra+414003&amp;ftid=0x3bdcba8fed710d0d:0x47482ece308e4dfe')
     expect(html).toContain('View Map')
     expect(html).toContain('Drop:')
   })

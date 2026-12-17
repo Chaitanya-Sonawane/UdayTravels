@@ -20,6 +20,7 @@ import {
   UserRound,
   Loader2,
   X,
+  ExternalLink,
 } from 'lucide-react'
 import { useEffect, useState, useMemo } from 'react'
 import { useBookingStore, type RiderGender, type PassengerPrefs, type Passenger } from '@/lib/booking-store'
@@ -36,6 +37,7 @@ import {
   getAdjustedPickupTime,
 } from '@/lib/routes/route-client'
 import { Route, resolveRouteId, format12hTime } from '@/lib/types/route'
+import { getStopMapUrl, resolveStopLocation } from '@/lib/routes/stop-locations'
 import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { ThemedDropdown } from '@/components/ui/ThemedDropdown'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
@@ -979,76 +981,139 @@ export default function PassengersPage() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <ThemedDropdown
-                    id="pickup-select"
-                    label={isMr ? `बसमध्ये चढण्याचे ठिकाण (${cityLabel(journey.from, lang)})` : `Pick-up point (${journey.from})`}
-                    placeholder={isMr ? 'चढण्याचा स्टॉप निवडा' : 'Select pickup point'}
-                    value={pickupSnapshot?.pointId || ''}
-                    required
-                    options={(routeData?.pickupPoints || [])
-                      .filter((p) => p.active !== false)
-                      .sort((a, b) => a.sequence - b.sequence)
-                      .map((point) => {
-                        const routeBase = routeData?.pickupPoints?.[0]?.pickupTime
-                        const adjusted = getAdjustedPickupTime(
-                          point.pickupTime,
-                          journey.departure,
-                          routeBase
-                        )
-                        return {
+                  <div>
+                    <ThemedDropdown
+                      id="pickup-select"
+                      label={isMr ? `बसमध्ये चढण्याचे ठिकाण (${cityLabel(journey.from, lang)})` : `Pick-up point (${journey.from})`}
+                      placeholder={isMr ? 'चढण्याचा स्टॉप निवडा' : 'Select pickup point'}
+                      value={pickupSnapshot?.pointId || ''}
+                      required
+                      options={(routeData?.pickupPoints || [])
+                        .filter((p) => p.active !== false)
+                        .sort((a, b) => a.sequence - b.sequence)
+                        .map((point) => {
+                          const routeBase = routeData?.pickupPoints?.[0]?.pickupTime
+                          const adjusted = getAdjustedPickupTime(
+                            point.pickupTime,
+                            journey.departure,
+                            routeBase
+                          )
+                          return {
+                            value: point.id,
+                            label: point.name,
+                            subLabel: format12hTime(adjusted),
+                          }
+                        })}
+                      onChange={(selectedId) => {
+                        const p = (routeData?.pickupPoints || []).find((item) => item.id === selectedId)
+                        if (p) {
+                          const routeBase = routeData?.pickupPoints?.[0]?.pickupTime
+                          const adjusted = getAdjustedPickupTime(
+                            p.pickupTime,
+                            journey.departure,
+                            routeBase
+                          )
+                          const meta = resolveStopLocation(p.name, journey.from)
+                          setStops(
+                            formatPickupDisplay(p, journey.departure, routeBase),
+                            dropping,
+                            {
+                              pointId: p.id,
+                              name: p.name,
+                              pickupTime: adjusted,
+                              mapUrl: p.mapUrl || meta?.mapUrl,
+                              ...(p.lat !== undefined ? { lat: p.lat, lng: p.lng } : meta?.lat !== undefined ? { lat: meta.lat, lng: meta.lng } : {}),
+                            },
+                            dropSnapshot
+                          )
+                        } else {
+                          setStops('', dropping, null, dropSnapshot)
+                        }
+                      }}
+                    />
+                    {pickupSnapshot?.name && (() => {
+                      const pObj = (routeData?.pickupPoints || []).find((item) => item.id === pickupSnapshot.pointId)
+                      const meta = resolveStopLocation(pickupSnapshot.name, journey.from)
+                      const mapHref = getStopMapUrl(pickupSnapshot.name, journey.from, pickupSnapshot.mapUrl || pObj?.mapUrl)
+                      const landmarkText = pObj?.landmark || meta?.landmark
+                      return (
+                        <div className="mt-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-700 font-medium truncate">
+                            {landmarkText || pickupSnapshot.name}
+                          </span>
+                          <a
+                            href={mapHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-amber-800 font-bold shrink-0 hover:underline"
+                          >
+                            <MapPin size={12} />
+                            <span>{isMr ? 'नकाशा' : 'View Map'}</span>
+                            <ExternalLink size={11} />
+                          </a>
+                        </div>
+                      )
+                    })()}
+                  </div>
+
+                  <div>
+                    <ThemedDropdown
+                      id="drop-select"
+                      label={isMr ? `उतरण्याचे ठिकाण (${cityLabel(journey.to, lang)})` : `Drop point (${journey.to})`}
+                      placeholder={isMr ? 'उतरण्याचा स्टॉप निवडा' : 'Select drop point'}
+                      value={dropSnapshot?.pointId || ''}
+                      required
+                      options={(routeData?.dropPoints || [])
+                        .filter((d) => d.active !== false)
+                        .sort((a, b) => a.sequence - b.sequence)
+                        .map((point) => ({
                           value: point.id,
                           label: point.name,
-                          subLabel: format12hTime(adjusted),
+                        }))}
+                      onChange={(selectedId) => {
+                        const d = (routeData?.dropPoints || []).find((item) => item.id === selectedId)
+                        if (d) {
+                          const meta = resolveStopLocation(d.name, journey.to)
+                          setStops(
+                            boarding,
+                            formatDropDisplay(d),
+                            pickupSnapshot,
+                            {
+                              pointId: d.id,
+                              name: d.name,
+                              mapUrl: d.mapUrl || meta?.mapUrl,
+                              ...(d.lat !== undefined ? { lat: d.lat, lng: d.lng } : meta?.lat !== undefined ? { lat: meta.lat, lng: meta.lng } : {}),
+                            }
+                          )
+                        } else {
+                          setStops(boarding, '', pickupSnapshot, null)
                         }
-                      })}
-                    onChange={(selectedId) => {
-                      const p = (routeData?.pickupPoints || []).find((item) => item.id === selectedId)
-                      if (p) {
-                        const routeBase = routeData?.pickupPoints?.[0]?.pickupTime
-                        const adjusted = getAdjustedPickupTime(
-                          p.pickupTime,
-                          journey.departure,
-                          routeBase
-                        )
-                        setStops(
-                          formatPickupDisplay(p, journey.departure, routeBase),
-                          dropping,
-                          { pointId: p.id, name: p.name, pickupTime: adjusted },
-                          dropSnapshot
-                        )
-                      } else {
-                        setStops('', dropping, null, dropSnapshot)
-                      }
-                    }}
-                  />
-
-                  <ThemedDropdown
-                    id="drop-select"
-                    label={isMr ? `उतरण्याचे ठिकाण (${cityLabel(journey.to, lang)})` : `Drop point (${journey.to})`}
-                    placeholder={isMr ? 'उतरण्याचा स्टॉप निवडा' : 'Select drop point'}
-                    value={dropSnapshot?.pointId || ''}
-                    required
-                    options={(routeData?.dropPoints || [])
-                      .filter((d) => d.active !== false)
-                      .sort((a, b) => a.sequence - b.sequence)
-                      .map((point) => ({
-                        value: point.id,
-                        label: point.name,
-                      }))}
-                    onChange={(selectedId) => {
-                      const d = (routeData?.dropPoints || []).find((item) => item.id === selectedId)
-                      if (d) {
-                        setStops(
-                          boarding,
-                          formatDropDisplay(d),
-                          pickupSnapshot,
-                          { pointId: d.id, name: d.name }
-                        )
-                      } else {
-                        setStops(boarding, '', pickupSnapshot, null)
-                      }
-                    }}
-                  />
+                      }}
+                    />
+                    {dropSnapshot?.name && (() => {
+                      const dObj = (routeData?.dropPoints || []).find((item) => item.id === dropSnapshot.pointId)
+                      const meta = resolveStopLocation(dropSnapshot.name, journey.to)
+                      const mapHref = getStopMapUrl(dropSnapshot.name, journey.to, dropSnapshot.mapUrl || dObj?.mapUrl)
+                      const landmarkText = dObj?.landmark || meta?.landmark
+                      return (
+                        <div className="mt-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
+                          <span className="text-slate-600 font-medium truncate">
+                            {landmarkText || dropSnapshot.name}
+                          </span>
+                          <a
+                            href={mapHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-slate-800 font-bold shrink-0 hover:underline"
+                          >
+                            <MapPin size={12} />
+                            <span>{isMr ? 'नकाशा' : 'View Map'}</span>
+                            <ExternalLink size={11} />
+                          </a>
+                        </div>
+                      )
+                    })()}
+                  </div>
                 </div>
               )}
             </section>

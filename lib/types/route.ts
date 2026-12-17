@@ -17,6 +17,10 @@ export const PickupPointSchema = z.object({
     message: 'pickupTime must be in HH:mm 24-hour format',
   }),
   active: z.boolean().default(true),
+  mapUrl: z.string().optional(),
+  lat: z.number().optional(),
+  lng: z.number().optional(),
+  landmark: z.string().optional(),
 })
 
 export type PickupPoint = z.infer<typeof PickupPointSchema>
@@ -26,6 +30,10 @@ export const DropPointSchema = z.object({
   name: z.string().min(1),
   sequence: z.number().int().positive(),
   active: z.boolean().default(true),
+  mapUrl: z.string().optional(),
+  lat: z.number().optional(),
+  lng: z.number().optional(),
+  landmark: z.string().optional(),
 })
 
 export type DropPoint = z.infer<typeof DropPointSchema>
@@ -48,6 +56,9 @@ export const BookingPickupPointSchema = z.object({
   pointId: z.string().min(1),
   name: z.string().min(1),
   pickupTime: z.string().min(1),
+  mapUrl: z.string().optional(),
+  lat: z.number().optional(),
+  lng: z.number().optional(),
 })
 
 export type BookingPickupPoint = z.infer<typeof BookingPickupPointSchema>
@@ -55,6 +66,9 @@ export type BookingPickupPoint = z.infer<typeof BookingPickupPointSchema>
 export const BookingDropPointSchema = z.object({
   pointId: z.string().min(1),
   name: z.string().min(1),
+  mapUrl: z.string().optional(),
+  lat: z.number().optional(),
+  lng: z.number().optional(),
 })
 
 export type BookingDropPoint = z.infer<typeof BookingDropPointSchema>

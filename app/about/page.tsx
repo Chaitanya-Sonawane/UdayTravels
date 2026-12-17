@@ -92,11 +92,11 @@ export default function AboutPage() {
     {
       id: '02',
       title: 'Convenient Pick-Up and Drop-Off Locations',
-      subtitle: '20 Stops across Ahilyanagar & 12 Stops across Pune',
+      subtitle: '20 Stops across Ahilyanagar & 11 Stops across Pune',
       content: (
         <div className="space-y-4 text-neutral-300 text-sm md:text-base leading-relaxed">
           <p>
-            We understand that convenience begins close to home. That&apos;s why our coaches connect <strong>20 pick-up points across Ahilyanagar</strong>, including Ekvira Chowk, Delhigate, Nepti Naka and Ambika Nagar, with <strong>12 drop-off locations across Pune</strong>, including Wakadewadi, Yerwada, Viman Nagar, Kharadi Bye Pass and Wagholi.
+            We understand that convenience begins close to home. That&apos;s why our coaches connect <strong>20 pick-up points across Ahilyanagar</strong>, including Office, Ekveera Chowk, Delhi Gate, Nepti Naka Chowk and Ambika Nagar Stop, with <strong>11 drop-off locations across Pune</strong>, including Wakadewadi, Sangamwadi, Yerwada, Four Points, Kharadi Byepass and Wagholi.
           </p>
           <p className="text-xs md:text-sm text-neutral-400">
             Our extensive route network helps passengers travel closer to their homes, workplaces and destinations.
@@ -112,7 +112,7 @@ export default function AboutPage() {
                 <span className="px-2 py-0.5 rounded-full bg-[#F8B018]/15 text-[#F8B018] text-[10px] font-mono font-bold">20 STOPS</span>
               </div>
               <div className="flex flex-wrap gap-1.5 text-xs">
-                {['Ekvira Chowk', 'Delhigate', 'Nepti Naka', 'Ambika Nagar', 'Savedi', 'Maliwada', 'Swastik Chowk', 'Market Yard', 'DSP Chowk', 'Tarakpur', 'Kotla', 'Bhingar'].map((stop) => (
+                {['Office', 'Ekveera Chowk', 'Yashoda Nagar', 'Bhistbagh', 'Sonanagar', 'Professor Chowk', 'Premdan Chowk', 'Delhi Gate', 'Nepti Naka Chowk', 'Swastik Chowk', 'Kinetic Chowk', 'Ambika Nagar Stop'].map((stop) => (
                   <span key={stop} className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-neutral-200">
                     {stop}
                   </span>
@@ -127,19 +127,16 @@ export default function AboutPage() {
               <div className="flex items-center justify-between">
                 <h4 className="font-bold text-white text-sm md:text-base flex items-center gap-2">
                   <MapPin size={16} className="text-[#F8B018]" />
-                  12 Drop-Off Locations in Pune
+                  11 Drop-Off Locations in Pune
                 </h4>
-                <span className="px-2 py-0.5 rounded-full bg-[#F8B018]/15 text-[#F8B018] text-[10px] font-mono font-bold">12 STOPS</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#F8B018]/15 text-[#F8B018] text-[10px] font-mono font-bold">11 STOPS</span>
               </div>
               <div className="flex flex-wrap gap-1.5 text-xs">
-                {['Wakadewadi', 'Yerwada', 'Viman Nagar', 'Kharadi Bye Pass', 'Wagholi', 'Chandan Nagar', 'Shastri Nagar', 'Shivajinagar', 'Sangamwadi'].map((stop) => (
+                {['Wakadewadi', 'Sangamwadi', 'Yerwada', 'Shastri Nagar', 'Ramwadi', 'Four Points', 'Wadgaonsheri', 'Chandan Nagar', 'Tata Guard Room', 'Kharadi Byepass', 'Wagholi'].map((stop) => (
                   <span key={stop} className="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-neutral-200">
                     {stop}
                   </span>
                 ))}
-                <span className="px-2.5 py-1 rounded-lg bg-[#F8B018]/10 text-[#F8B018] font-bold text-xs">
-                  + 3 more drop stops
-                </span>
               </div>
             </div>
           </div>

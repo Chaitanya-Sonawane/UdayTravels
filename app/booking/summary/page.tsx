@@ -285,7 +285,8 @@ function BookingSummaryContent() {
       place: journey.from || (isToPune ? 'Ahilyanagar' : 'Pune'),
       boardingPoint:
         cleanPointName(pickupSnapshot?.name || boarding) ||
-        (isFromPune ? 'Sangamwadi' : 'Office Bus Stand'),
+        (isFromPune ? 'Sangamwadi' : 'Office'),
+      boardingMapUrl: pickupSnapshot?.mapUrl,
     },
     arrival: {
       time: formatDisplayTime(journey.arrival, '11:00 AM'),
@@ -293,7 +294,8 @@ function BookingSummaryContent() {
       place: journey.to || (isFromPune ? 'Ahilyanagar' : 'Pune'),
       dropPoint:
         cleanPointName(dropSnapshot?.name || dropping) ||
-        (isToPune ? 'Shivajinagar' : 'Ekvira Chowk'),
+        (isToPune ? 'Wakadewadi' : 'Ekveera Chowk'),
+      dropMapUrl: dropSnapshot?.mapUrl,
     },
     duration: journey.duration || computeTripDuration(journey.departure, journey.arrival, '2h 45m'),
   }

@@ -8,6 +8,29 @@ import {
   createPointId,
 } from '../types/route'
 import { getSeedRoute, getAllSeedRoutes } from '../routes/seed-data'
+import { resolveStopLocation } from '../routes/stop-locations'
+
+function enrichRouteWithStopLocations(route: Route): Route {
+  const enrichPoint = <T extends { name: string; mapUrl?: string; lat?: number; lng?: number; landmark?: string }>(
+    point: T,
+    cityHint?: string
+  ): T => {
+    const meta = resolveStopLocation(point.name, cityHint)
+    if (!meta) return point
+    return {
+      ...point,
+      mapUrl: point.mapUrl || meta.mapUrl,
+      ...(point.lat !== undefined ? {} : meta.lat !== undefined ? { lat: meta.lat, lng: meta.lng } : {}),
+      ...(point.landmark ? {} : meta.landmark ? { landmark: meta.landmark } : {}),
+    }
+  }
+
+  return {
+    ...route,
+    pickupPoints: (route.pickupPoints || []).map((p) => enrichPoint(p, route.fromCity)),
+    dropPoints: (route.dropPoints || []).map((d) => enrichPoint(d, route.toCity)),
+  }
+}
 
 const ROUTES_CACHE_TTL_MS = 15_000
 let cachedAllRoutes: { data: Route[]; ts: number } | null = null
@@ -50,7 +73,7 @@ export class RoutesRepository {
           const data = doc.data() as Route
           // Ignore duplicate legacy aliases in general list
           if (['ahilyanagar_to_pune', 'pune_to_ahilyanagar', 'nagar_to_pune', 'pune_to_nagar'].includes(doc.id)) {
-            list.push({ ...data, routeId: doc.id as any })
+            list.push(enrichRouteWithStopLocations({ ...data, routeId: doc.id as any }))
           }
         })
         const resolved = list.length === 0 ? getAllSeedRoutes() : list.sort((a, b) => a.label.localeCompare(b.label))
@@ -105,7 +128,7 @@ export class RoutesRepository {
           ),
         ])
         if (doc.exists) {
-          const data = doc.data() as Route
+          const data = enrichRouteWithStopLocations(doc.data() as Route)
           cachedRouteById.set(canonicalId, { data, ts: Date.now() })
           return data
         }
@@ -118,7 +141,7 @@ export class RoutesRepository {
             ),
           ])
           if (rawDoc.exists) {
-            const data = rawDoc.data() as Route
+            const data = enrichRouteWithStopLocations(rawDoc.data() as Route)
             cachedRouteById.set(canonicalId, { data, ts: Date.now() })
             return data
           }

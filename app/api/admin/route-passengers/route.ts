@@ -14,6 +14,7 @@ import {
   PUNE_DROP_RAW,
   PUNE_PICKUP_RAW,
 } from '@/lib/routes/seed-data'
+import { findStopSequenceIndex, normalizeStopKey } from '@/lib/routes/stop-locations'
 import { TicketDoc } from '@/lib/schemas/ticket.schema'
 
 export interface RoutePassengerRecord {
@@ -88,39 +89,21 @@ export interface StopCountBreakdown {
 
 // Canonical route sequence lookup helpers
 function getStopSequence(stopName: string, isAhmPun: boolean): { sequence: number; time: string } {
-  const clean = (stopName || '').toLowerCase().trim()
   const pickupList = isAhmPun ? AHILYANAGAR_PICKUP_RAW : PUNE_PICKUP_RAW
-
-  // 1. Exact match
-  const exactIdx = pickupList.findIndex((p) => p.name.toLowerCase() === clean)
-  if (exactIdx >= 0) {
-    return { sequence: exactIdx + 1, time: pickupList[exactIdx]!.time }
-  }
-
-  // 2. Substring match
-  const subIdx = pickupList.findIndex(
-    (p) => clean.includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(clean)
+  const idx = findStopSequenceIndex(
+    stopName,
+    pickupList.map((p) => p.name)
   )
-  if (subIdx >= 0) {
-    return { sequence: subIdx + 1, time: pickupList[subIdx]!.time }
+  if (idx >= 0) {
+    return { sequence: idx + 1, time: pickupList[idx]!.time }
   }
-
   return { sequence: 999, time: '06:30' }
 }
 
 function getDropSequence(dropName: string, isAhmPun: boolean): number {
-  const clean = (dropName || '').toLowerCase().trim()
   const dropList = isAhmPun ? PUNE_DROP_RAW : AHILYANAGAR_PICKUP_RAW.map((p) => p.name)
-
-  const exactIdx = dropList.findIndex((d) => d.toLowerCase() === clean)
-  if (exactIdx >= 0) return exactIdx + 1
-
-  const subIdx = dropList.findIndex(
-    (d) => clean.includes(d.toLowerCase()) || d.toLowerCase().includes(clean)
-  )
-  if (subIdx >= 0) return subIdx + 1
-
-  return 999
+  const idx = findStopSequenceIndex(dropName, dropList)
+  return idx >= 0 ? idx + 1 : 999
 }
 
 const CreateRoutePassengerSchema = z.object({
@@ -337,7 +320,12 @@ export const GET = withApiGateway(
     const canonicalStops = isAhmPun ? AHILYANAGAR_PICKUP_RAW : PUNE_PICKUP_RAW
     const stopCountMap: Record<string, number> = {}
     comingPassengers.forEach((p) => {
-      stopCountMap[p.pickupStop] = (stopCountMap[p.pickupStop] || 0) + 1
+      const idx = findStopSequenceIndex(
+        p.pickupStop,
+        canonicalStops.map((s) => s.name)
+      )
+      const key = idx >= 0 ? canonicalStops[idx]!.name : normalizeStopKey(p.pickupStop) || p.pickupStop
+      stopCountMap[key] = (stopCountMap[key] || 0) + 1
     })
 
     const stopBreakdown: StopCountBreakdown[] = canonicalStops

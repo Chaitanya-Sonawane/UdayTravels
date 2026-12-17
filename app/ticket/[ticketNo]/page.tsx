@@ -16,6 +16,7 @@ import {
   ExternalLink,
   Home,
   Loader2,
+  MapPin,
   Menu,
   MessageCircle,
   Pencil,
@@ -40,6 +41,7 @@ import { User } from 'firebase/auth'
 import NavDrawer from '@/components/navigation/NavDrawer'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage, cityLabel, dateLabel } from '@/lib/i18n/user-language'
+import { getStopMapUrl } from '@/lib/routes/stop-locations'
 
 function addMinutesToTimeStr(timeStr: string, minutesToAdd: number): string {
   const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i)
@@ -579,9 +581,23 @@ export default function TicketPage() {
                         <div className="text-2xl sm:text-[28px] font-black text-gray-950 font-mono leading-tight mt-0.5">
                           {pickupTimeHhMm}
                         </div>
-                        <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FEF3C7] text-[#78350F] text-[10px] sm:text-[11px] font-semibold leading-snug">
-                          <Clock size={12} className="shrink-0" />
-                          <span>{isMr ? `${reportByTimeHhMm} पर्यंत स्टॉपवर पोहोचा` : `Be at the stop by ${reportByTimeHhMm}`}</span>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#FEF3C7] text-[#78350F] text-[10px] sm:text-[11px] font-semibold leading-snug">
+                            <Clock size={12} className="shrink-0" />
+                            <span>{isMr ? `${reportByTimeHhMm} पर्यंत स्टॉपवर पोहोचा` : `Be at the stop by ${reportByTimeHhMm}`}</span>
+                          </div>
+                          {ticket.pickup?.name && (
+                            <a
+                              href={getStopMapUrl(ticket.pickup.name, ticket.route?.from, ticket.pickup?.mapUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-gray-300 hover:bg-amber-50 text-gray-900 text-[10px] sm:text-[11px] font-bold no-underline transition"
+                            >
+                              <MapPin size={11} className="text-amber-700 shrink-0" />
+                              <span>{isMr ? 'नकाशा' : 'View Map'}</span>
+                              <ExternalLink size={10} />
+                            </a>
+                          )}
                         </div>
                       </div>
 
@@ -596,6 +612,20 @@ export default function TicketPage() {
                         <div className="text-2xl sm:text-[28px] font-black text-gray-950 font-mono leading-tight mt-0.5">
                           {dropTimeHhMm}
                         </div>
+                        {ticket.drop?.name && (
+                          <div className="mt-2.5">
+                            <a
+                              href={getStopMapUrl(ticket.drop.name, ticket.route?.to, ticket.drop?.mapUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-gray-300 hover:bg-gray-100 text-gray-900 text-[10px] sm:text-[11px] font-bold no-underline transition"
+                            >
+                              <MapPin size={11} className="text-amber-700 shrink-0" />
+                              <span>{isMr ? 'नकाशा' : 'View Map'}</span>
+                              <ExternalLink size={10} />
+                            </a>
+                          </div>
+                        )}
                       </div>
                     </div>
 

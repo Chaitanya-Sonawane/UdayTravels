@@ -470,7 +470,7 @@ function normalizeTicketData(ticketDoc: TicketDoc | MockTicket | any): Normalize
     busNumber: ticketDoc.busNumber || 'MH 16 DP 4951',
     seatLayout: ticketDoc.busType || ticketDoc.seatLayout || '3+2 Seater',
     pickup: {
-      name: ticketDoc.pickup?.name || 'Ekvira Chowk',
+      name: ticketDoc.pickup?.name || 'Ekveera Chowk',
       time: ticketDoc.pickup?.time || '06:30',
     },
     drop: {

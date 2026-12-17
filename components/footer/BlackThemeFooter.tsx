@@ -17,6 +17,7 @@ import {
   useSiteSettings,
 } from '@/lib/client/site-settings'
 import { useUserLanguage } from '@/lib/i18n/user-language'
+import { OFFICE_MAP_URL } from '@/lib/routes/stop-locations'
 
 export default function BlackThemeFooter() {
   const s = useSiteSettings()
@@ -104,7 +105,7 @@ export default function BlackThemeFooter() {
 
               {/* Maps Location */}
               <a
-                href="https://maps.google.com/?q=Shop+No.+13,+Santachaya+Apartment,+Opposite+Kohinoor+Maangal+Karyalaya,+Gulmohar+Road,+Savedi,+Ahilyanagar,+Maharashtra"
+                href={OFFICE_MAP_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-9 h-9 rounded-full bg-white/5 border border-white/10 text-slate-300 hover:text-[#F8B018] hover:border-[#F8B018]/50 hover:bg-[#F8B018]/10 transition-all flex items-center justify-center shadow-xs group"
@@ -190,7 +191,7 @@ export default function BlackThemeFooter() {
                 {/* Office Location */}
                 <li>
                   <a
-                    href="https://maps.google.com/?q=Shop+No.+13,+Santachaya+Apartment,+Opposite+Kohinoor+Maangal+Karyalaya,+Gulmohar+Road,+Savedi,+Ahilyanagar,+Maharashtra"
+                    href={OFFICE_MAP_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-start gap-3 text-slate-300 hover:text-[#F8B018] transition-colors group"

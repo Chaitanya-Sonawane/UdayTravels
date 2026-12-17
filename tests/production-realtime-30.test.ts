@@ -122,11 +122,11 @@ describe('Uday Travels Production 30 Full-Process Scenarios (Admin & User Panels
     expect(route?.destination).toBe('Pune')
 
     // 2. Stop Selection from 20 Pickup Points
-    const selectedPickup = AHILYANAGAR_PICKUP_RAW.find((p) => p.name === 'Delhigate')
+    const selectedPickup = AHILYANAGAR_PICKUP_RAW.find((p) => p.name === 'Delhi Gate')
     expect(selectedPickup).toBeDefined()
     expect(selectedPickup?.time).toBe('06:45')
 
-    // 3. Drop Selection from 12 Pune Points
+    // 3. Drop Selection from 11 Pune Points
     const selectedDrop = PUNE_DROP_RAW.find((d) => d === 'Wakadewadi')
     expect(selectedDrop).toBe('Wakadewadi')
 
@@ -355,12 +355,12 @@ describe('Uday Travels Production 30 Full-Process Scenarios (Admin & User Panels
     expect(formatDisplayMobile(null)).toBe('—')
   })
 
-  it('Task 13: Detailed Boarding Point Timing & Departure Sync - Mapping 06:45 Delhigate pickup to 06:00 route departure', () => {
+  it('Task 13: Detailed Boarding Point Timing & Departure Sync - Mapping 06:45 Delhi Gate pickup to 06:00 route departure', () => {
     const route = getRoute('AHM_PUN')
     expect(route?.origin).toBe('Ahilyanagar')
 
     // Find pickup with offset
-    const stop = AHILYANAGAR_PICKUP_RAW.find((s) => s.name === 'Delhigate')
+    const stop = AHILYANAGAR_PICKUP_RAW.find((s) => s.name === 'Delhi Gate')
     expect(stop?.time).toBe('06:45')
 
     const ticketPass = {
@@ -371,7 +371,7 @@ describe('Uday Travels Production 30 Full-Process Scenarios (Admin & User Panels
       busNo: 'MH 16 DP 4951',
     }
 
-    expect(ticketPass.pickupLocation).toBe('Delhigate')
+    expect(ticketPass.pickupLocation).toBe('Delhi Gate')
     expect(ticketPass.pickupTimeFormatted).toBe('06:45 AM')
   })
 
@@ -676,7 +676,7 @@ describe('Uday Travels Production 30 Full-Process Scenarios (Admin & User Panels
     expect(publicSeatDoc.held.B1.gender).toBe(busSeatsDoc.seats.B1.gender)
   })
 
-  it('Task 28: Admin Route Stop Optimization & Sequence Verification - Ensuring 20 pickup and 12 drop stops are sequential', () => {
+  it('Task 28: Admin Route Stop Optimization & Sequence Verification - Ensuring 20 pickup and 11 drop stops are sequential', () => {
     // Ahilyanagar: 20 sequential pickups
     const ahmednagarStops = buildPickupPoints(AHILYANAGAR_PICKUP_RAW)
     expect(ahmednagarStops).toHaveLength(20)
@@ -684,8 +684,8 @@ describe('Uday Travels Production 30 Full-Process Scenarios (Admin & User Panels
       expect(ahmednagarStops[i]!.sequence).toBe(i + 1)
     }
 
-    // Pune: 12 drops
-    expect(PUNE_DROP_RAW).toHaveLength(12)
+    // Pune: 11 drops
+    expect(PUNE_DROP_RAW).toHaveLength(11)
     expect(PUNE_DROP_RAW[0]).toBe('Wakadewadi')
     expect(PUNE_DROP_RAW[PUNE_DROP_RAW.length - 1]).toBe('Wagholi')
   })

@@ -4,6 +4,7 @@ import { TicketsRepository } from '@/lib/data/tickets.repo'
 import { SeatsRepository } from '@/lib/data/seats.repo'
 import { TripsRepository } from '@/lib/data/trips.repo'
 import { AHILYANAGAR_PICKUP_RAW, PUNE_PICKUP_RAW } from '@/lib/routes/seed-data'
+import { findStopSequenceIndex } from '@/lib/routes/stop-locations'
 import { RouteId } from '@/lib/config/routes'
 
 export interface ManifestPassenger {
@@ -59,9 +60,9 @@ export interface TripManifestResult {
 
 function getStopOrderIndex(stopName: string, routeId: RouteId): number {
   const list = routeId === 'PUN_AHM' ? PUNE_PICKUP_RAW : AHILYANAGAR_PICKUP_RAW
-  const clean = (stopName || '').toLowerCase()
-  const idx = list.findIndex(
-    (s) => clean.includes(s.name.toLowerCase()) || s.name.toLowerCase().includes(clean)
+  const idx = findStopSequenceIndex(
+    stopName,
+    list.map((s) => s.name)
   )
   return idx >= 0 ? idx : 999
 }

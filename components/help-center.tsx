@@ -61,7 +61,7 @@ const questions: HelpItem[] = [
     category: 'travel',
     question: 'Where can I find my pickup and drop-off points?',
     questionMr: 'बसमध्ये चढण्याचा आणि उतरण्याचा स्टॉप कुठे दिसेल?',
-    answer: 'Your e-ticket shows your selected pickup and drop-off locations, timings, and directions. Ahilyanagar pickup hubs include Ekvira Chowk, Delhigate, Nepti Naka, and Ambika Nagar; Pune drop-offs include Wakadewadi, Yerwada, Viman Nagar, Kharadi Bypass, and Wagholi.',
+    answer: 'Your e-ticket shows your selected pickup and drop-off locations, timings, and Google Maps pin links. Ahilyanagar pickup hubs include Office, Ekveera Chowk, Delhi Gate, Nepti Naka Chowk, and Ambika Nagar Stop; Pune drop-offs include Wakadewadi, Sangamwadi, Yerwada, Four Points, Kharadi Byepass, and Wagholi.',
     answerMr: 'तुमच्या डिजिटल तिकिटावर चढण्याचा व उतरण्याचा स्टॉप, वेळ आणि गुगल मॅपची लिंक दिलेली असते.',
   },
   {

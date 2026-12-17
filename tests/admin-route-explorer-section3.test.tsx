@@ -136,7 +136,9 @@ describe('Admin Section 3: Any Date / Any Route Explorer, Money Audit & Quick Ca
     expect(paxJson.routeSummary.boardedCount).toBe(1)
     expect(paxJson.routeSummary.pendingCount).toBe(1)
 
-    const ekviraStop = paxJson.stopBreakdown.find((s: any) => s.stopName === 'Ekvira Chowk')
+    const ekviraStop = paxJson.stopBreakdown.find(
+      (s: any) => s.stopName === 'Ekveera Chowk' || s.stopName === 'Ekvira Chowk'
+    )
     expect(ekviraStop?.count).toBe(2)
   })
 })

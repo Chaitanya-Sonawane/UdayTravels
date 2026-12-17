@@ -191,14 +191,15 @@ describe('50 Full Process QA Test Suite — Uday Travels Complete Verification',
   // ==========================================
   it('21. Ahilyanagar Pickup Points: configures exactly 20 pickup points with scheduled times', () => {
     expect(AHILYANAGAR_PICKUP_RAW.length).toBe(20)
-    expect(AHILYANAGAR_PICKUP_RAW.some((p) => p.name.includes('Ekvira Chowk'))).toBe(true)
+    expect(AHILYANAGAR_PICKUP_RAW.some((p) => p.name.includes('Ekveera Chowk'))).toBe(true)
     expect(AHILYANAGAR_PICKUP_RAW.some((p) => p.name.includes('Nepti Naka'))).toBe(true)
   })
 
-  it('22. Pune Drop Points: configures exactly 12 drop points across key hubs', () => {
-    expect(PUNE_DROP_RAW.length).toBe(12)
+  it('22. Pune Drop Points: configures exactly 11 drop points across key hubs', () => {
+    expect(PUNE_DROP_RAW.length).toBe(11)
     expect(PUNE_DROP_RAW.some((p) => p.includes('Wakadewadi'))).toBe(true)
     expect(PUNE_DROP_RAW.some((p) => p.includes('Yerwada'))).toBe(true)
+    expect(PUNE_DROP_RAW.some((p) => p.includes('Kharadi Byepass'))).toBe(true)
   })
 
   it('23. Passenger Detail Validation: validates passenger schema with name, gender, age', () => {

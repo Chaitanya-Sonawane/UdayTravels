@@ -3,6 +3,7 @@
 import React from 'react'
 import { MapPin, Clock, Zap, ExternalLink, ChevronRight } from 'lucide-react'
 import { useUserLanguage, cityLabel } from '@/lib/i18n/user-language'
+import { getStopMapUrl, resolveStopLocation } from '@/lib/routes/stop-locations'
 
 export type TripTimelineProps = {
   passengerCount: number
@@ -14,6 +15,7 @@ export type TripTimelineProps = {
       place: string
       boardingPoint: string
       boardingLandmark?: string
+      boardingMapUrl?: string
     }
     arrival: {
       time: string
@@ -21,6 +23,7 @@ export type TripTimelineProps = {
       place: string
       dropPoint: string
       dropLandmark?: string
+      dropMapUrl?: string
     }
     duration: string
   }
@@ -158,6 +161,11 @@ export function resolveLandmark(
   const cleanName = cleanPointName(stopName).toLowerCase()
   const city = (cityName || '').toLowerCase()
 
+  const resolvedMeta = resolveStopLocation(cleanName, cityName)
+  if (resolvedMeta?.landmark) {
+    return resolvedMeta.landmark
+  }
+
   for (const [key, landmark] of Object.entries(LANDMARK_DICTIONARY)) {
     if (cleanName.includes(key)) {
       return landmark
@@ -201,11 +209,17 @@ export function TripTimeline({ passengerCount, trip }: TripTimelineProps) {
     false
   )
 
-  const boardingMapQuery = encodeURIComponent(`${cleanBoardingTitle}, ${trip.departure.place}`)
-  const boardingMapUrl = `https://www.google.com/maps/search/?api=1&query=${boardingMapQuery}`
+  const boardingMapUrl = getStopMapUrl(
+    cleanBoardingTitle,
+    trip.departure.place,
+    trip.departure.boardingMapUrl
+  )
 
-  const dropMapQuery = encodeURIComponent(`${cleanDropTitle}, ${trip.arrival.place}`)
-  const dropMapUrl = `https://www.google.com/maps/search/?api=1&query=${dropMapQuery}`
+  const dropMapUrl = getStopMapUrl(
+    cleanDropTitle,
+    trip.arrival.place,
+    trip.arrival.dropMapUrl
+  )
 
   return (
     <section className="pt-1 pb-4 sm:pb-5 font-jakarta">

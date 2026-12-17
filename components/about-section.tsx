@@ -9,7 +9,7 @@ const aboutTopics = [
   },
   {
     question: 'What pick-up and drop-off locations do you serve?',
-    answer: 'We connect 20 pick-up points across Ahilyanagar, including Ekvira Chowk, Delhigate, Nepti Naka and Ambika Nagar, with 12 drop-off locations across Pune, including Wakadewadi, Yerwada, Viman Nagar, Kharadi Bye Pass and Wagholi.',
+    answer: 'We connect 20 pick-up points across Ahilyanagar, including Office, Ekveera Chowk, Delhi Gate, Nepti Naka Chowk and Ambika Nagar Stop, with 11 drop-off locations across Pune, including Wakadewadi, Sangamwadi, Yerwada, Four Points, Kharadi Byepass and Wagholi.',
   },
   {
     question: 'How much does a ticket cost?',

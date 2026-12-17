@@ -283,9 +283,20 @@ function TrackContent() {
               <Clock size={12} /> {isMr ? 'शेवटची माहिती:' : 'Last updated:'}{' '}
               {tracking?.updatedAt ? new Date(tracking.updatedAt).toLocaleTimeString() : (isMr ? 'आत्ताच' : 'Just now')}
             </span>
-            <span className="font-mono text-[10px] text-gray-500">
-              GPS: {tracking?.latitude?.toFixed(4)}, {tracking?.longitude?.toFixed(4)}
-            </span>
+            {tracking?.latitude && tracking?.longitude ? (
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${tracking.latitude},${tracking.longitude}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono text-[10px] text-amber-700 font-bold hover:underline"
+              >
+                GPS: {tracking.latitude.toFixed(4)}, {tracking.longitude.toFixed(4)}
+              </a>
+            ) : (
+              <span className="font-mono text-[10px] text-gray-500">
+                GPS: {tracking?.latitude?.toFixed(4)}, {tracking?.longitude?.toFixed(4)}
+              </span>
+            )}
           </div>
         </div>
 
