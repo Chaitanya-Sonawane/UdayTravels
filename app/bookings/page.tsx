@@ -31,6 +31,7 @@ import {
 import { todayIST } from '@/lib/time/ist'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile, waitForClientAuthReady, isUserLoggedIn } from '@/lib/auth/client-auth'
+import { recoverPendingPaymentsClient } from '@/lib/payments/recovery'
 import { CancellationModal } from '@/components/cancellation/CancellationModal'
 import NavDrawer from '@/components/navigation/NavDrawer'
 import { EmptyBookingsState } from '@/components/bookings/EmptyBookingsState'
@@ -139,6 +140,7 @@ export default function BookingsPage() {
     setLoading(true)
     let fetchedTickets: any[] = []
     try {
+      await recoverPendingPaymentsClient().catch(() => null)
       const headers = await getApiAuthHeaders()
       const res = await fetch('/api/bookings', { headers })
       if (res.ok) {

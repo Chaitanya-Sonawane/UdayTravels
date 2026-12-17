@@ -24,6 +24,19 @@ export class OrdersRepository {
     return snap.docs[0].data() as OrderDoc
   }
 
+  static async listUserOrders(uid: string): Promise<OrderDoc[]> {
+    if (!uid) return []
+    firestoreMeter.recordRead('orders', `uid_${uid}`)
+    const db = getAdminDb()
+    const snap = await db.collection('orders').where('uid', '==', uid).get()
+    const list: OrderDoc[] = []
+    snap.forEach((doc) => {
+      const data = doc.data() as OrderDoc
+      if (data && data.grp) list.push(data)
+    })
+    return list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+  }
+
   static async updateOrder(grp: string, updates: Partial<OrderDoc>): Promise<void> {
     firestoreMeter.recordWrite('orders', grp)
     const db = getAdminDb()

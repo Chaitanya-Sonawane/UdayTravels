@@ -48,6 +48,7 @@ import {
 import { User } from 'firebase/auth'
 import { UserProfile, SavedPassenger } from '@/lib/schema/account'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
+import { recoverPendingPaymentsClient } from '@/lib/payments/recovery'
 import { parseAuthError, UdayAuthError, type FormattedAuthError } from '@/lib/auth/auth-errors'
 import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { ThemedDropdown } from '@/components/ui/ThemedDropdown'
@@ -407,6 +408,7 @@ export function AccountPageContent({
     setLoadingBookings(true)
     let fetched: any[] = []
     try {
+      await recoverPendingPaymentsClient().catch(() => null)
       const headers = await getApiAuthHeaders()
       const res = await fetch('/api/bookings', { headers })
       if (res.ok) {

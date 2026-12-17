@@ -642,6 +642,8 @@ export async function signOutUser(): Promise<void> {
         'uday_user_mobile',
         'uday_user_name',
         'uday_session_epoch',
+        'uday_pending_payment_order',
+        'uday_pending_payment_verify',
       ]
       for (const k of explicitKeys) {
         localStorage.removeItem(k)

@@ -160,6 +160,41 @@ export async function captureRazorpayPayment(
   }
 }
 
+export async function fetchRazorpayOrderPayments(
+  orderId: string
+): Promise<RazorpayPaymentDetails[]> {
+  if (!orderId || orderId.startsWith('order_dev_') || orderId === 'INTERNAL_WALLET_ONLY') {
+    return []
+  }
+  const { authHeader } = getRazorpayAuth()
+
+  try {
+    const res = await fetch(
+      `https://api.razorpay.com/v1/orders/${encodeURIComponent(orderId)}/payments`,
+      {
+        method: 'GET',
+        headers: { Authorization: authHeader },
+        signal: AbortSignal.timeout(4000),
+      }
+    )
+    if (!res.ok) return []
+    const data = await res.json().catch(() => null)
+    const items = Array.isArray(data?.items) ? data.items : []
+    return items.map((p: any) => ({
+      id: String(p.id || ''),
+      order_id: String(p.order_id || orderId),
+      amount: Number(p.amount || 0),
+      currency: String(p.currency || 'INR'),
+      status: String(p.status || ''),
+      method: p.method,
+      email: p.email,
+      contact: p.contact,
+    }))
+  } catch {
+    return []
+  }
+}
+
 export async function fetchRazorpayPayment(
   paymentId: string,
   expectedAmountPaise?: number,

@@ -13,7 +13,12 @@ import { OrderDoc } from '../schemas/booking.schema'
 import { TicketDoc } from '../schemas/ticket.schema'
 import { PaymentDoc } from '../schemas/payment.schema'
 import { generateQrToken } from './signature'
-import { fetchRazorpayPayment, captureRazorpayPayment, issueRazorpayRefund } from './razorpay'
+import {
+  fetchRazorpayPayment,
+  fetchRazorpayOrderPayments,
+  captureRazorpayPayment,
+  issueRazorpayRefund,
+} from './razorpay'
 import { notifySeatChartUpdate } from '../server/realtime-bus'
 import { getRoute } from '../config/routes'
 import { isProductionRuntime } from '../server/env'
@@ -23,7 +28,7 @@ import { sendBookingConfirmedPush } from '../notifications/push'
 export interface ConfirmBookingParams {
   grp: string
   paymentId?: string
-  source: 'VERIFY_API' | 'WEBHOOK' | 'WALLET_ONLY'
+  source: 'VERIFY_API' | 'WEBHOOK' | 'WALLET_ONLY' | 'RECOVERY'
 }
 
 export interface ConfirmBookingResult {
@@ -214,10 +219,25 @@ export async function confirmBooking(
         ? (busSeatsSnap.data() as BusSeatsDoc).seats || {}
         : {}
 
+      const hasCapturedOnlinePayment = Boolean(
+        orderRazorpayPaise > 0 && paymentDetails && paymentDetails.status === 'captured'
+      )
+
       for (const seatId of order.seatIds) {
         const seat = busSeatsData[seatId]
         // If seat was already marked confirmed for this order/ticket, allow idempotent continuation
         if (seat && seat.state === 'CONFIRMED' && (seat.grp === grp || seat.ticketNo === existingOrder.ticketNo)) {
+          continue
+        }
+        // Reject if another user already confirmed this seat
+        if (seat && seat.state === 'CONFIRMED') {
+          throw new AppError(
+            ErrorCodes.SEAT_OWNERSHIP_FAILED,
+            `Seat ${seatId} is already booked by another passenger`
+          )
+        }
+        // Allow claiming unlocked ('AVAILABLE'/missing) seats when payment was genuinely captured (e.g. user went back mid-flow)
+        if (hasCapturedOnlinePayment && (!seat || seat.state === 'AVAILABLE')) {
           continue
         }
         if (!seat || seat.state !== 'HELD' || seat.grp !== grp) {
@@ -454,5 +474,81 @@ export async function confirmBooking(
       }
     }
     throw err
+  }
+}
+
+const RECENT_ORDER_RECONCILE_WINDOW_MS = 72 * 3600 * 1000
+
+/**
+ * Checks whether a pending ('CREATED') order was actually paid on Razorpay (or already holds a paymentId),
+ * and idempotently generates the confirmed ticket + booking history record if captured.
+ */
+export async function reconcilePaidOrder(order: OrderDoc): Promise<TicketDoc | null> {
+  if (!order) return null
+
+  if (order.status === 'CONFIRMED' && order.ticketNo) {
+    return (await TicketsRepository.getTicket(order.ticketNo)) || (await TicketsRepository.getTicketByGrp(order.grp))
+  }
+
+  if (order.status !== 'CREATED') {
+    return null
+  }
+
+  const onlinePaise = getOnlinePaymentPaise(order)
+  if (onlinePaise <= 0) {
+    return null
+  }
+
+  let matchedPaymentId = order.razorpayPaymentId
+
+  if (!matchedPaymentId && order.razorpayOrderId) {
+    const payments = await fetchRazorpayOrderPayments(order.razorpayOrderId)
+    const paid = payments.find(
+      (p) =>
+        (p.status === 'captured' || p.status === 'authorized') &&
+        p.amount >= onlinePaise &&
+        p.id
+    )
+    if (paid) {
+      matchedPaymentId = paid.id
+    }
+  }
+
+  if (!matchedPaymentId) {
+    return null
+  }
+
+  try {
+    const res = await confirmBooking({
+      grp: order.grp,
+      paymentId: matchedPaymentId,
+      source: 'RECOVERY',
+    })
+    return res.ticket ?? (await TicketsRepository.getTicket(res.ticketNo))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Scans recent unconfirmed orders for a user and generates tickets for any paid orders
+ * (e.g. when user closed checkout or navigated back before client verification completed).
+ */
+export async function reconcileUserPendingOrders(uid: string): Promise<void> {
+  if (!uid) return
+  try {
+    const orders = await OrdersRepository.listUserOrders(uid)
+    const cutoff = Date.now() - RECENT_ORDER_RECONCILE_WINDOW_MS
+    const candidates = orders.filter((o) => {
+      if (o.status !== 'CREATED') return false
+      if (!o.razorpayOrderId && !o.razorpayPaymentId) return false
+      const createdMs = new Date(o.createdAt || 0).getTime()
+      return Number.isNaN(createdMs) || createdMs >= cutoff
+    })
+
+    if (candidates.length === 0) return
+    await Promise.allSettled(candidates.slice(0, 5).map((order) => reconcilePaidOrder(order)))
+  } catch {
+    // Non-fatal: normal ticket history still returns all confirmed tickets
   }
 }

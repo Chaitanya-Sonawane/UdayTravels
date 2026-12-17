@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { withApiGateway } from '@/lib/server/gateway'
 import { TicketsRepository } from '@/lib/data/tickets.repo'
 import { OrdersRepository } from '@/lib/data/orders.repo'
+import { reconcilePaidOrder, reconcileUserPendingOrders } from '@/lib/payments/confirm'
 import { AppError } from '@/lib/errors/app-error'
 import { canAccessTicket } from '@/lib/server/ticket-access'
 
@@ -29,6 +30,7 @@ export const GET = withApiGateway(
         }
       }
       // Scoped search only within this user's own tickets
+      await reconcileUserPendingOrders(uid)
       const myTickets = await TicketsRepository.listUserTickets(uid)
       const matched = myTickets.filter((t) => {
         const noMatch = String(t.ticketNo || '').toUpperCase().includes(cleanTicket)
@@ -40,9 +42,15 @@ export const GET = withApiGateway(
       return NextResponse.json({ tickets: matched }, { status: 200 })
     }
 
-    // Group ID lookup strictly scoped to owning user
+    // Group ID lookup strictly scoped to owning user (auto-reconciles paid pending orders)
     if (grp) {
       const order = await OrdersRepository.getOrder(grp)
+      if (order && order.uid === uid && order.status === 'CREATED') {
+        const reconciledTicket = await reconcilePaidOrder(order).catch(() => null)
+        if (reconciledTicket) {
+          return NextResponse.json({ tickets: [reconciledTicket] }, { status: 200 })
+        }
+      }
       if (order?.ticketNo) {
         const ticket = await TicketsRepository.getTicket(order.ticketNo)
         if (ticket) {
@@ -64,8 +72,9 @@ export const GET = withApiGateway(
       return NextResponse.json({ tickets: [] }, { status: 200 })
     }
 
-    // Default: return only this authenticated user's bookings
+    // Default: reconcile any captured Razorpay orders first so tickets always appear in booking history
     try {
+      await reconcileUserPendingOrders(uid)
       const tickets = await TicketsRepository.listUserTickets(uid)
       return NextResponse.json({ tickets }, { status: 200 })
     } catch (err: unknown) {

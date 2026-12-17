@@ -13,6 +13,7 @@ import {
   type UdayAppRole,
 } from '@/lib/native/capacitor-bridge'
 import { subscribeToAuth, ensurePersistentSession } from '@/lib/auth/client-auth'
+import { recoverPendingPaymentsClient } from '@/lib/payments/recovery'
 import {
   NativeCustomerBottomNav,
   shouldShowCustomerBottomNav,
@@ -54,7 +55,9 @@ export function CapacitorAppBootstrap() {
   }, [pathname])
 
   useEffect(() => {
-    void ensurePersistentSession()
+    void ensurePersistentSession().then(() => {
+      void recoverPendingPaymentsClient()
+    })
   }, [])
 
   useEffect(() => {

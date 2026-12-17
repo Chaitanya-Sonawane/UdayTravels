@@ -27,6 +27,13 @@ import { User } from 'firebase/auth'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { openCheckout } from '@/lib/razorpay-client'
 import { paymentReducer } from '@/lib/payment-machine'
+import {
+  savePendingPaymentOrder,
+  savePendingPaymentVerify,
+  clearPendingPaymentState,
+  persistTicketLocally,
+  recoverPendingPaymentsClient,
+} from '@/lib/payments/recovery'
 import type { Passenger as ComponentPassenger } from '@/components/booking/PassengerList'
 import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { LoadingSplash } from '@/components/ui/LoadingSplash'
@@ -211,6 +218,7 @@ function BookingSummaryContent() {
     async function checkConfirmed() {
       if (!currentGrp) return
       try {
+        await recoverPendingPaymentsClient().catch(() => null)
         const headers = await getApiAuthHeaders()
         const res = await fetch(`/api/bookings?grp=${encodeURIComponent(currentGrp)}`, { headers })
         if (res.ok) {
@@ -222,6 +230,8 @@ function BookingSummaryContent() {
             if (ticketUid && (!currentUser || ticketUid !== currentUser.uid)) {
               return
             }
+            persistTicketLocally(matched)
+            clearPendingPaymentState(currentGrp)
             redirectingToTicketRef.current = true
             useBookingStore.getState().clear()
             router.replace(`/ticket/${encodeURIComponent(matched.ticketNo)}`)
@@ -328,19 +338,18 @@ function BookingSummaryContent() {
     if (typeof window !== 'undefined') {
       try {
         if (verifyPayload?.ticket) {
-          localStorage.setItem(`uday_ticket_${destTicket}`, JSON.stringify(verifyPayload.ticket))
+          persistTicketLocally(verifyPayload.ticket)
+        } else {
+          persistTicketLocally({ ticketNo: destTicket, grp: verifyPayload?.grp })
         }
-        const existingMyTickets = JSON.parse(localStorage.getItem('uday_my_tickets') || '[]')
-        const item = verifyPayload?.ticket || { ticketNo: destTicket }
-        const updated = [item, ...existingMyTickets.filter((t: any) => t.ticketNo !== destTicket)]
-        localStorage.setItem('uday_my_tickets', JSON.stringify(updated))
+        clearPendingPaymentState(verifyPayload?.grp || grp)
       } catch {}
     }
     useBookingStore.getState().clear()
     if (typeof window !== 'undefined') {
       router.replace(`/ticket/${encodeURIComponent(destTicket)}`)
     }
-  }, [router])
+  }, [router, grp])
 
   const handleProceed = async () => {
     if (expired) {
@@ -397,9 +406,11 @@ function BookingSummaryContent() {
       // If fully covered by wallet (payablePaise === 0)
       if (orderData.razorpayPaise === 0 || orderData.orderId === 'INTERNAL_WALLET_ONLY') {
         dispatch({ type: 'VERIFY' })
+        savePendingPaymentOrder({ grp: currentGrp, orderId: 'INTERNAL_WALLET_ONLY', uid: currentUser?.uid })
         const verifyRes = await fetch('/api/payments/verify', {
           method: 'POST',
           headers,
+          keepalive: true,
           body: JSON.stringify({ grp: currentGrp }),
         })
         const verifyData = await verifyRes.json()
@@ -409,6 +420,13 @@ function BookingSummaryContent() {
         redirectToConfirmedTicket(verifyData)
         return
       }
+
+      // Persist pending order before launching Razorpay so navigating back still allows automatic ticket reconciliation
+      savePendingPaymentOrder({
+        grp: currentGrp,
+        orderId: orderData.orderId,
+        uid: currentUser?.uid,
+      })
 
       // External Razorpay Checkout
       dispatch({ type: 'CHECKOUT' })
@@ -426,14 +444,37 @@ function BookingSummaryContent() {
         },
         theme: { color: '#F8B018' },
         modal: {
-          ondismiss: () => {
+          ondismiss: async () => {
+            // Before assuming user cancelled, verify if Razorpay captured payment before dismissal/back gesture
+            try {
+              const recovered = await recoverPendingPaymentsClient()
+              if (recovered?.ticketNo) {
+                redirectToConfirmedTicket(recovered)
+                return
+              }
+              const headers = await getApiAuthHeaders()
+              const chk = await fetch(`/api/bookings?grp=${encodeURIComponent(currentGrp)}`, { headers })
+              if (chk.ok) {
+                const chkData = await chk.json().catch(() => null)
+                const confirmedTicket = (chkData?.tickets || []).find(
+                  (t: any) => t?.grp === currentGrp && t?.ticketNo
+                )
+                if (confirmedTicket) {
+                  redirectToConfirmedTicket({ ticketNo: confirmedTicket.ticketNo, ticket: confirmedTicket, grp: currentGrp })
+                  return
+                }
+              }
+            } catch {}
+
             dispatch({ type: 'DISMISS' })
+            clearPendingPaymentState(currentGrp)
             setStatusMessage('Payment cancelled. Your seats are still held.')
             // Release temporary wallet hold so balance is immediately available
             getApiAuthHeaders().then((headers) => {
               fetch('/api/wallet/release-hold', {
                 method: 'POST',
                 headers,
+                keepalive: true,
                 body: JSON.stringify({ grp: currentGrp }),
               }).catch(() => {})
             })
@@ -441,6 +482,7 @@ function BookingSummaryContent() {
         },
         onPaymentFailed: (errRes) => {
           dispatch({ type: 'FAILED' })
+          clearPendingPaymentState(currentGrp)
           const errorMsg =
             errRes.error?.description || 'Payment was declined by gateway.'
           setStatusMessage(errorMsg)
@@ -448,6 +490,7 @@ function BookingSummaryContent() {
             fetch('/api/wallet/release-hold', {
               method: 'POST',
               headers,
+              keepalive: true,
               body: JSON.stringify({ grp: currentGrp }),
             }).catch(() => {})
           })
@@ -455,11 +498,18 @@ function BookingSummaryContent() {
         handler: async (response) => {
           dispatch({ type: 'VERIFY' })
           setStatusMessage(null)
+          savePendingPaymentVerify({
+            grp: currentGrp,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_signature: response.razorpay_signature,
+          })
           try {
             const verifyHeaders = await getApiAuthHeaders()
             const verifyRes = await fetch('/api/payments/verify', {
               method: 'POST',
               headers: verifyHeaders,
+              keepalive: true,
               body: JSON.stringify({
                 grp: currentGrp,
                 ...response,
