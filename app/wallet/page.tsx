@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { User as FirebaseUser } from 'firebase/auth'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
-import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
+import { subscribeToAuth, signOutUser, fetchCurrentProfile, waitForClientAuthReady, isUserLoggedIn } from '@/lib/auth/client-auth'
 import NavDrawer from '@/components/navigation/NavDrawer'
 import { LoadingSplash } from '@/components/ui/LoadingSplash'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
@@ -77,12 +77,18 @@ export function WalletPageContent({
     if (initialUser && !initialLoadingAuth) return
 
     let active = true
-    const timer = setTimeout(() => {
-      if (active) setLoadingAuth(false)
-    }, 900)
+    let authResolved = false
+
+    void waitForClientAuthReady().then((restored) => {
+      authResolved = true
+      if (!active) return
+      if (!restored && !isUserLoggedIn(null)) {
+        setLoadingAuth(false)
+        router.replace('/account?mode=login&redirect=%2Fwallet')
+      }
+    })
 
     const unsub = subscribeToAuth(async (user) => {
-      clearTimeout(timer)
       if (!active) return
       if (user && !user.isAnonymous) {
         setCurrentUser(user)
@@ -98,7 +104,7 @@ export function WalletPageContent({
             .catch(() => {}),
           fetchWalletData(),
         ])
-      } else {
+      } else if (authResolved && !isUserLoggedIn(null)) {
         setCurrentUser(null)
         setWallet(null)
         setLoadingAuth(false)
@@ -108,7 +114,6 @@ export function WalletPageContent({
 
     return () => {
       active = false
-      clearTimeout(timer)
       unsub()
     }
   }, [initialUser, initialLoadingAuth])

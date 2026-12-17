@@ -26,7 +26,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { useBookingStore, type RiderGender, type PassengerPrefs, type Passenger } from '@/lib/booking-store'
 import { todayIST } from '@/lib/time/ist'
 import { formatTitleCaseWhileTyping, formatTitleCaseClean } from '@/lib/format/text'
-import { fetchCurrentProfile, subscribeToAuth, signOutUser, isUserLoggedIn } from '@/lib/auth/client-auth'
+import { fetchCurrentProfile, subscribeToAuth, signOutUser, isUserLoggedIn, waitForClientAuthReady } from '@/lib/auth/client-auth'
 import { SavedPassenger, UserProfile } from '@/lib/schema/account'
 import { BookingProgress } from '@/components/booking/BookingProgress'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
@@ -460,30 +460,33 @@ export default function PassengersPage() {
 
   useEffect(() => {
     let active = true
-    const timer = setTimeout(() => {
+    let authResolved = false
+
+    const redirectLogin = () => {
+      const dest =
+        typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/passengers'
+      router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+    }
+
+    void waitForClientAuthReady().then((restored) => {
+      authResolved = true
       if (!active) return
-      if (!isUserLoggedIn()) {
-        const dest =
-          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/passengers'
-        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+      if (restored && !restored.isAnonymous) {
+        setCurrentUser(restored)
+      } else if (!isUserLoggedIn(restored)) {
+        redirectLogin()
       }
-    }, 900)
+    })
 
     const unsub = subscribeToAuth((user) => {
       if (!active) return
       setCurrentUser(user)
-      if (user && !user.isAnonymous) {
-        clearTimeout(timer)
-      } else if (user === null && !isUserLoggedIn(null)) {
-        clearTimeout(timer)
-        const dest =
-          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/passengers'
-        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+      if (user === null && authResolved && !isUserLoggedIn(null)) {
+        redirectLogin()
       }
     })
     return () => {
       active = false
-      clearTimeout(timer)
       unsub()
     }
   }, [router])

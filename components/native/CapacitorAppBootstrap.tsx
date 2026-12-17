@@ -12,7 +12,7 @@ import {
   registerNativePushNotifications,
   type UdayAppRole,
 } from '@/lib/native/capacitor-bridge'
-import { subscribeToAuth } from '@/lib/auth/client-auth'
+import { subscribeToAuth, ensurePersistentSession } from '@/lib/auth/client-auth'
 import {
   NativeCustomerBottomNav,
   shouldShowCustomerBottomNav,
@@ -52,6 +52,10 @@ export function CapacitorAppBootstrap() {
       setAppRole('customer')
     }
   }, [pathname])
+
+  useEffect(() => {
+    void ensurePersistentSession()
+  }, [])
 
   useEffect(() => {
     if (!isNativeCapacitor()) return

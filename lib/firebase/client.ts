@@ -1,5 +1,13 @@
 import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app'
-import { getAuth, signInAnonymously, connectAuthEmulator, Auth, User } from 'firebase/auth'
+import {
+  getAuth,
+  signInAnonymously,
+  connectAuthEmulator,
+  setPersistence,
+  browserLocalPersistence,
+  Auth,
+  User,
+} from 'firebase/auth'
 import {
   getFirestore,
   initializeFirestore,
@@ -54,6 +62,10 @@ export function getClientAuth(): Auth {
   if (!auth) {
     const firebaseApp = getClientApp()
     auth = getAuth(firebaseApp)
+
+    if (typeof window !== 'undefined') {
+      void setPersistence(auth, browserLocalPersistence).catch(() => {})
+    }
 
     const authEmulatorHost =
       process.env.NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST ||

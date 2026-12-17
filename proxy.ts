@@ -107,9 +107,21 @@ function applySecurityHeaders(response: NextResponse, noStore = false): NextResp
 
 function redirectToLogin(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl
+  const hadStaleSession = Boolean(
+    request.cookies.get('uday_session')?.value?.trim() ||
+      request.cookies.get('uday_auth_token')?.value?.trim()
+  )
   const loginUrl = new URL('/login', request.url)
   loginUrl.searchParams.set('redirect', `${pathname}${search}`)
-  return applySecurityHeaders(NextResponse.redirect(loginUrl), true)
+  if (hadStaleSession) {
+    loginUrl.searchParams.set('reauth', '1')
+  }
+  const res = applySecurityHeaders(NextResponse.redirect(loginUrl), true)
+  if (hadStaleSession) {
+    res.cookies.set('uday_session', '', { path: '/', maxAge: 0, httpOnly: true, sameSite: 'lax' })
+    res.cookies.set('uday_auth_token', '', { path: '/', maxAge: 0, sameSite: 'lax' })
+  }
+  return res
 }
 
 export function proxy(request: NextRequest) {

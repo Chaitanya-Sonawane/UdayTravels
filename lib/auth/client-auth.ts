@@ -33,15 +33,16 @@ export function sanitizeRedirectPath(raw?: string | null): string | null {
   }
 }
 
-export async function syncServerSessionCookie(user: User | null): Promise<void> {
+export async function syncServerSessionCookie(user: User | null, force = false): Promise<void> {
   if (typeof window === 'undefined' || !user || user.isAnonymous) return
-  if (lastSyncedSessionUid === user.uid) return
+  if (!force && lastSyncedSessionUid === user.uid) return
   if (inFlightSessionSync) return inFlightSessionSync
 
   inFlightSessionSync = (async () => {
     try {
       const idToken = await user.getIdToken()
       if (!idToken) return
+      const storedEpoch = localStorage.getItem('uday_session_epoch') || ''
       const res = await fetch('/api/auth/session', {
         method: 'POST',
         credentials: 'include',
@@ -49,9 +50,18 @@ export async function syncServerSessionCookie(user: User | null): Promise<void> 
           Authorization: `Bearer ${idToken}`,
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ epoch: storedEpoch }),
       })
+      const data = await res.json().catch(() => null)
+      if (res.status === 401 && data?.forceReauth) {
+        await signOutUser()
+        return
+      }
       if (res.ok) {
         lastSyncedSessionUid = user.uid
+        if (data?.epoch) {
+          localStorage.setItem('uday_session_epoch', String(data.epoch))
+        }
       }
     } catch {
       // Ignore transient network errors during session cookie sync
@@ -61,6 +71,104 @@ export async function syncServerSessionCookie(user: User | null): Promise<void> 
   })()
 
   return inFlightSessionSync
+}
+
+let sessionCheckDone = false
+let inFlightSessionCheck: Promise<void> | null = null
+
+/**
+ * Waits for Firebase IndexedDB restoration or local persistent session before
+ * concluding that a visitor is logged out. Eliminates false redirects on page loads.
+ */
+export async function waitForClientAuthReady(timeoutMs = 2500): Promise<User | null> {
+  if (typeof window === 'undefined') return null
+
+  const token = localStorage.getItem('uday_auth_token')
+  const uid = localStorage.getItem('uday_current_uid')
+  if (token && uid) {
+    const profileStr = localStorage.getItem('uday_user_profile')
+    let profile: any = null
+    try {
+      profile = profileStr ? JSON.parse(profileStr) : null
+    } catch {}
+    return createSyntheticUser(
+      {
+        uid,
+        email: profile?.email || `${profile?.mobile || uid}@udaytravel.in`,
+        displayName: profile?.name || 'Passenger',
+        phoneNumber: profile?.mobile ? `+91${profile.mobile}` : null,
+      },
+      token
+    )
+  }
+
+  const auth = getConfiguredAccountAuth()
+  if (!auth) return null
+
+  try {
+    if (typeof auth.authStateReady === 'function') {
+      await Promise.race([
+        auth.authStateReady(),
+        new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+      ])
+    }
+    if (auth.currentUser && !auth.currentUser.isAnonymous) {
+      return auth.currentUser
+    }
+  } catch {}
+
+  return null
+}
+
+/**
+ * Silently checks rolling 30-day server session status once per browser session,
+ * renews Firebase -> cookie session seamlessly, and handles major-refresh reauth bumps.
+ */
+export async function ensurePersistentSession(): Promise<void> {
+  if (typeof window === 'undefined') return
+  if (sessionCheckDone) return
+  if (inFlightSessionCheck) return inFlightSessionCheck
+
+  inFlightSessionCheck = (async () => {
+    try {
+      const storedEpoch = localStorage.getItem('uday_session_epoch') || ''
+      const headers: Record<string, string> = {}
+      const storedToken = localStorage.getItem('uday_auth_token')
+      if (storedToken) {
+        headers.Authorization = `Bearer ${storedToken}`
+      }
+      const query = storedEpoch ? `?epoch=${encodeURIComponent(storedEpoch)}` : ''
+      const res = await fetch(`/api/auth/session${query}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers,
+      })
+      const data = await res.json().catch(() => null)
+      if (data?.forceReauth) {
+        await signOutUser()
+        sessionCheckDone = true
+        return
+      }
+      if (data?.epoch && (data.authenticated || !storedEpoch)) {
+        // Persist initial/current epoch cleanly if signed in or fresh
+        if (data.authenticated) {
+          localStorage.setItem('uday_session_epoch', String(data.epoch))
+        }
+      }
+
+      const restoredUser = await waitForClientAuthReady()
+      if (restoredUser && !restoredUser.isAnonymous) {
+        await syncServerSessionCookie(restoredUser, !data?.authenticated)
+      }
+      sessionCheckDone = true
+    } catch {
+      // Transient offline / network error must NOT sign user out
+    } finally {
+      inFlightSessionCheck = null
+    }
+  })()
+
+  return inFlightSessionCheck
 }
 
 export function syncAccountToBookingStore(
@@ -346,6 +454,7 @@ export async function signUpUser(
       try {
         localStorage.setItem('uday_auth_token', data.token)
         localStorage.setItem('uday_current_uid', data.user.uid)
+        if (data.epoch) localStorage.setItem('uday_session_epoch', String(data.epoch))
         localStorage.removeItem('uday_guest_token')
         document.cookie = `uday_auth_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`
         window.dispatchEvent(new CustomEvent('uday_auth_changed', { detail: data.user }))
@@ -497,6 +606,7 @@ export async function signInUser(
       try {
         localStorage.setItem('uday_auth_token', data.token)
         localStorage.setItem('uday_current_uid', data.user.uid)
+        if (data.epoch) localStorage.setItem('uday_session_epoch', String(data.epoch))
         localStorage.removeItem('uday_guest_token')
         document.cookie = `uday_auth_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`
         window.dispatchEvent(new CustomEvent('uday_auth_changed', { detail: data.user }))
@@ -512,6 +622,8 @@ export async function signOutUser(): Promise<void> {
   invalidateProfileCache()
   lastSyncedSessionUid = null
   inFlightSessionSync = null
+  sessionCheckDone = false
+  inFlightSessionCheck = null
 
   const clearLocalAuthData = () => {
     if (typeof window === 'undefined') return
@@ -529,6 +641,7 @@ export async function signOutUser(): Promise<void> {
         'uday_has_account',
         'uday_user_mobile',
         'uday_user_name',
+        'uday_session_epoch',
       ]
       for (const k of explicitKeys) {
         localStorage.removeItem(k)
@@ -610,37 +723,64 @@ export function subscribeToAuth(callback: (user: User | null) => void): () => vo
     }
   }
 
-  // 2. Firebase onAuthStateChanged
-  const unsubFb = auth ? onAuthStateChanged(auth, (user) => {
-    if (user) {
-      if (!user.isAnonymous) {
-        void syncServerSessionCookie(user)
+  // 2. Wait for Firebase Auth state restoration before emitting null so IndexedDB users never get kicked out
+  let fbHydrated = !auth
+  let unsubFb: (() => void) | undefined
+  if (auth) {
+    if (typeof auth.authStateReady === 'function') {
+      void auth
+        .authStateReady()
+        .then(() => {
+          fbHydrated = true
+        })
+        .catch(() => {
+          fbHydrated = true
+        })
+    } else {
+      fbHydrated = true
+    }
+
+    unsubFb = onAuthStateChanged(auth, async (user) => {
+      if (!fbHydrated && !user && typeof auth.authStateReady === 'function') {
+        try {
+          await auth.authStateReady()
+        } catch {}
+        fbHydrated = true
+        if (auth.currentUser) {
+          user = auth.currentUser
+        }
       }
-      callback(user)
-    } else if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('uday_auth_token')
-      const uid = localStorage.getItem('uday_current_uid')
-      if (token && uid) {
-        const profileStr = localStorage.getItem('uday_user_profile')
-        const profile = profileStr ? JSON.parse(profileStr) : null
-        callback(
-          createSyntheticUser(
-            {
-              uid,
-              email: profile?.email || `${profile?.mobile || uid}@udaytravel.in`,
-              displayName: profile?.name || 'Passenger',
-              phoneNumber: profile?.mobile ? `+91${profile.mobile}` : null,
-            },
-            token
+
+      if (user && !user.isAnonymous) {
+        void syncServerSessionCookie(user)
+        callback(user)
+      } else if (user) {
+        callback(user)
+      } else if (typeof window !== 'undefined') {
+        const token = localStorage.getItem('uday_auth_token')
+        const uid = localStorage.getItem('uday_current_uid')
+        if (token && uid) {
+          const profileStr = localStorage.getItem('uday_user_profile')
+          const profile = profileStr ? JSON.parse(profileStr) : null
+          callback(
+            createSyntheticUser(
+              {
+                uid,
+                email: profile?.email || `${profile?.mobile || uid}@udaytravel.in`,
+                displayName: profile?.name || 'Passenger',
+                phoneNumber: profile?.mobile ? `+91${profile.mobile}` : null,
+              },
+              token
+            )
           )
-        )
+        } else {
+          callback(null)
+        }
       } else {
         callback(null)
       }
-    } else {
-      callback(null)
-    }
-  }) : undefined
+    })
+  }
 
   // 3. Listen for local auth changes
   const handleLocalChange = (e: any) => {
@@ -734,8 +874,8 @@ export async function fetchCurrentProfile(forceRefresh = false): Promise<{
   const fetched = await inFlightProfilePromise
   if (fetched.profile) return fetched
 
-  // Robust fallback to active client session stored profile
-  if (typeof window !== 'undefined') {
+  // Fallback to locally stored profile ONLY while an active logged-in session exists
+  if (typeof window !== 'undefined' && isUserLoggedIn()) {
     try {
       const localProfileStr = localStorage.getItem('uday_user_profile')
       if (localProfileStr) {

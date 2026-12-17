@@ -77,6 +77,12 @@ export function verifyPassword(password: string, storedHash?: string): boolean {
   }
 }
 
+export const SESSION_TTL_SECONDS = 30 * 24 * 3600 // 30-day persistent rolling session window
+
+export function getSessionEpoch(): string {
+  return process.env.SESSION_EPOCH?.trim() || 'v2'
+}
+
 export interface LocalSessionClaims {
   uid: string
   user_id: string
@@ -86,13 +92,14 @@ export interface LocalSessionClaims {
   iat: number
   auth_time: number
   exp: number
+  sv?: string
   iss: string
   aud: string
   firebase: { identities: Record<string, unknown>; sign_in_provider: string }
 }
 
 /**
- * Creates an HMAC-SHA256 signed short-lived session token (24h).
+ * Creates an HMAC-SHA256 signed persistent session token (30-day rolling TTL, epoch-scoped).
  */
 export function createLocalSessionToken(
   uid: string,
@@ -109,7 +116,8 @@ export function createLocalSessionToken(
       phone_number: details?.mobile || '',
       iat: now,
       auth_time: now,
-      exp: now + 24 * 3600, // 24-hour rotating session window
+      exp: now + SESSION_TTL_SECONDS,
+      sv: getSessionEpoch(),
       iss: 'uday-travels-auth',
       aud: 'uday-travels-web',
       firebase: { identities: {}, sign_in_provider: 'password' },
@@ -126,7 +134,7 @@ export function createLocalSessionToken(
 }
 
 /**
- * Verifies an HMAC-SHA256 local session token strictly (rejects alg:none, tampered payloads, expired tokens).
+ * Verifies an HMAC-SHA256 local session token strictly (rejects alg:none, tampered payloads, expired or stale-epoch tokens).
  */
 export function verifyLocalSessionToken(token: string): LocalSessionClaims | null {
   try {
@@ -151,7 +159,13 @@ export function verifyLocalSessionToken(token: string): LocalSessionClaims | nul
 
     const claims = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as LocalSessionClaims
     const now = Math.floor(Date.now() / 1000)
-    if (!claims?.uid || claims.iss !== 'uday-travels-auth' || !claims.exp || claims.exp <= now) {
+    if (
+      !claims?.uid ||
+      claims.iss !== 'uday-travels-auth' ||
+      !claims.exp ||
+      claims.exp <= now ||
+      claims.sv !== getSessionEpoch()
+    ) {
       return null
     }
 

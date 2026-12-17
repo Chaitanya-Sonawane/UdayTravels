@@ -4,7 +4,12 @@ import { z } from 'zod'
 import { withApiGateway } from '@/lib/server/gateway'
 import { UsersRepository } from '@/lib/data/users.repo'
 import { WalletsRepository } from '@/lib/data/wallets.repo'
-import { verifyPassword, createLocalSessionToken } from '@/lib/auth/password'
+import {
+  verifyPassword,
+  createLocalSessionToken,
+  SESSION_TTL_SECONDS,
+  getSessionEpoch,
+} from '@/lib/auth/password'
 import { getAdminAuth } from '@/lib/firebase/admin'
 import { checkDistributedRateLimit, getClientIp, sanitizeUserProfile } from '@/lib/server/rate-limit'
 import type { UserProfile } from '@/lib/schema/account'
@@ -172,7 +177,7 @@ export const POST = withApiGateway(
       }
     }
 
-    // 4. Generate HMAC-SHA256 session token (24h TTL) & strip passwordHash
+    // 4. Generate HMAC-SHA256 persistent session token (30d rolling TTL) & strip passwordHash
     const token = createLocalSessionToken(matchedUser.uid, {
       email: matchedUser.email,
       mobile: matchedUser.mobile,
@@ -182,6 +187,7 @@ export const POST = withApiGateway(
     const response = NextResponse.json({
       success: true,
       token,
+      epoch: getSessionEpoch(),
       ...(customToken ? { customToken } : {}),
       user: {
         uid: matchedUser.uid,
@@ -199,7 +205,7 @@ export const POST = withApiGateway(
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 24 * 3600,
+      maxAge: SESSION_TTL_SECONDS,
     })
 
     return response

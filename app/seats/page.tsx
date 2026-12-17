@@ -24,7 +24,7 @@ import { useBookingStore, type Passenger } from '@/lib/booking-store'
 import { getClientDb, getApiAuthHeaders, isClientOfflineMode } from '@/lib/firebase/client'
 import { subscribeToTripSeats } from '@/lib/firebase/rtdb-client'
 import { todayIST } from '@/lib/time/ist'
-import { subscribeToAuth, signOutUser, fetchCurrentProfile, isUserLoggedIn } from '@/lib/auth/client-auth'
+import { subscribeToAuth, signOutUser, fetchCurrentProfile, isUserLoggedIn, waitForClientAuthReady } from '@/lib/auth/client-auth'
 import NavDrawer from '@/components/navigation/NavDrawer'
 import { BookingProgress } from '@/components/booking/BookingProgress'
 import {
@@ -219,35 +219,39 @@ export default function SeatsPage() {
 
   useEffect(() => {
     let active = true
-    const timer = setTimeout(() => {
+    let authResolved = false
+
+    const redirectLogin = () => {
+      const dest =
+        typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/seats'
+      router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+    }
+
+    void waitForClientAuthReady().then((restored) => {
+      authResolved = true
       if (!active) return
-      if (!isUserLoggedIn()) {
-        const dest =
-          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/seats'
-        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+      if (restored && !restored.isAnonymous) {
+        setCurrentUser(restored)
+      } else if (!isUserLoggedIn(restored)) {
+        redirectLogin()
       }
-    }, 900)
+    })
 
     const unsub = subscribeToAuth(async (user) => {
       if (!active) return
       setCurrentUser(user)
       if (user && !user.isAnonymous) {
-        clearTimeout(timer)
         try {
           const { profile } = await fetchCurrentProfile()
           if (active && profile?.name) setUserName(profile.name)
           if (active && profile?.mobile) setUserPhone(profile.mobile)
         } catch {}
-      } else if (user === null && !isUserLoggedIn()) {
-        clearTimeout(timer)
-        const dest =
-          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/seats'
-        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+      } else if (user === null && authResolved && !isUserLoggedIn()) {
+        redirectLogin()
       }
     })
     return () => {
       active = false
-      clearTimeout(timer)
       unsub()
     }
   }, [router])

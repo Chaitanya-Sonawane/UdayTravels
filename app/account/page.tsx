@@ -206,6 +206,7 @@ export function AccountPageContent({
   const router = useRouter()
   const redirectUrl = sanitizeRedirectPath(searchParams.get('redirect'))
   const modeParam = searchParams.get('mode')
+  const reauthRequired = searchParams.get('reauth') === '1'
   const tabParam = searchParams.get('tab') as AccountSection | null
 
   const [currentUser, setCurrentUser] = useState<User | null>(initialUser)
@@ -261,9 +262,23 @@ export function AccountPageContent({
     }
   }, [modeParam])
 
-  // If already authenticated and redirected here, sync session cookie & continue safely
+  // If a major refresh / expired session required re-auth (?reauth=1), force sign out cleanly instead of bouncing back;
+  // otherwise if already authenticated and redirected here, sync session cookie & continue safely
   useEffect(() => {
-    if (!loadingAuth && currentUser && !currentUser.isAnonymous && redirectUrl) {
+    if (reauthRequired && currentUser && !currentUser.isAnonymous) {
+      let active = true
+      void signOutUser().finally(() => {
+        if (!active) return
+        setCurrentUser(null)
+        setProfile(null)
+        setAuthMode('login')
+        setErrorMessage('Session refreshed. Please sign in to continue.')
+      })
+      return () => {
+        active = false
+      }
+    }
+    if (!reauthRequired && !loadingAuth && currentUser && !currentUser.isAnonymous && redirectUrl) {
       let active = true
       void syncServerSessionCookie(currentUser).finally(() => {
         if (active) router.push(redirectUrl)
@@ -272,7 +287,7 @@ export function AccountPageContent({
         active = false
       }
     }
-  }, [loadingAuth, currentUser, redirectUrl, router])
+  }, [reauthRequired, loadingAuth, currentUser, redirectUrl, router])
 
   // Register form fields
   const [regName, setRegName] = useState('')

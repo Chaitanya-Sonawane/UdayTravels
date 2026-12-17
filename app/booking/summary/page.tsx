@@ -22,7 +22,7 @@ import { BookingSummary } from '@/components/booking/BookingSummary'
 import { BookingProgress } from '@/components/booking/BookingProgress'
 import { formatDisplayTime, cleanPointName } from '@/components/booking/TripTimeline'
 import { useBookingStore } from '@/lib/booking-store'
-import { subscribeToAuth, fetchCurrentProfile, signOutUser, isUserLoggedIn } from '@/lib/auth/client-auth'
+import { subscribeToAuth, fetchCurrentProfile, signOutUser, isUserLoggedIn, waitForClientAuthReady } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
 import { openCheckout } from '@/lib/razorpay-client'
@@ -116,20 +116,27 @@ function BookingSummaryContent() {
       }
     }
 
-    const authTimer = setTimeout(() => {
+    let authResolved = false
+    const redirectLogin = () => {
+      const dest =
+        typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/booking/summary'
+      router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+    }
+
+    void waitForClientAuthReady().then((restored) => {
+      authResolved = true
       if (!active) return
-      if (!isUserLoggedIn()) {
-        const dest =
-          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/booking/summary'
-        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+      if (restored && !restored.isAnonymous) {
+        setCurrentUser(restored)
+      } else if (!isUserLoggedIn(restored)) {
+        redirectLogin()
       }
-    }, 900)
+    })
 
     const unsub = subscribeToAuth(async (u) => {
       if (!active) return
       setCurrentUser(u)
       if (u && !u.isAnonymous) {
-        clearTimeout(authTimer)
         if (u.phoneNumber) setUserPhone(u.phoneNumber)
         if (u.email) setUserEmail(u.email)
         try {
@@ -140,16 +147,12 @@ function BookingSummaryContent() {
             if (profileRes.profile.email) setUserEmail(profileRes.profile.email)
           }
         } catch {}
-      } else if (u === null && !isUserLoggedIn()) {
-        clearTimeout(authTimer)
-        const dest =
-          typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/booking/summary'
-        router.replace(`/login?redirect=${encodeURIComponent(dest)}`)
+      } else if (u === null && authResolved && !isUserLoggedIn()) {
+        redirectLogin()
       }
     })
     return () => {
       active = false
-      clearTimeout(authTimer)
       unsub()
     }
   }, [router])

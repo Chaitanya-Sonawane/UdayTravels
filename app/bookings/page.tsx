@@ -30,7 +30,7 @@ import {
 } from '@/lib/time/cancellation-format'
 import { todayIST } from '@/lib/time/ist'
 import { getApiAuthHeaders } from '@/lib/firebase/client'
-import { subscribeToAuth, signOutUser, fetchCurrentProfile } from '@/lib/auth/client-auth'
+import { subscribeToAuth, signOutUser, fetchCurrentProfile, waitForClientAuthReady, isUserLoggedIn } from '@/lib/auth/client-auth'
 import { CancellationModal } from '@/components/cancellation/CancellationModal'
 import NavDrawer from '@/components/navigation/NavDrawer'
 import { EmptyBookingsState } from '@/components/bookings/EmptyBookingsState'
@@ -184,6 +184,17 @@ export default function BookingsPage() {
   // Load user's bookings from API in parallel with profile fetch and reconcile with local storage
   useEffect(() => {
     let active = true
+    let authResolved = false
+
+    void waitForClientAuthReady().then((restored) => {
+      authResolved = true
+      if (!active) return
+      if (!restored && !isUserLoggedIn(null)) {
+        setLoading(false)
+        router.replace('/account?mode=login&redirect=%2Fbookings')
+      }
+    })
+
     const unsub = subscribeToAuth(async (user) => {
       if (!active) return
       if (user && !user.isAnonymous) {
@@ -196,7 +207,7 @@ export default function BookingsPage() {
             .catch(() => {}),
           loadAllUserBookings(user),
         ])
-      } else {
+      } else if (authResolved && !isUserLoggedIn(null)) {
         setCurrentUser(null)
         setUserName('')
         setTickets([])

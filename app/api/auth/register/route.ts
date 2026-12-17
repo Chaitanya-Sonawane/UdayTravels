@@ -4,7 +4,12 @@ import { z } from 'zod'
 import { withApiGateway } from '@/lib/server/gateway'
 import { UsersRepository } from '@/lib/data/users.repo'
 import { WalletsRepository } from '@/lib/data/wallets.repo'
-import { hashPassword, createLocalSessionToken } from '@/lib/auth/password'
+import {
+  hashPassword,
+  createLocalSessionToken,
+  SESSION_TTL_SECONDS,
+  getSessionEpoch,
+} from '@/lib/auth/password'
 import { getAdminAuth } from '@/lib/firebase/admin'
 import { sanitizeUserProfile } from '@/lib/server/rate-limit'
 import { GenderEnum } from '@/lib/schema/account'
@@ -123,6 +128,7 @@ export const POST = withApiGateway(
     const response = NextResponse.json({
       success: true,
       token,
+      epoch: getSessionEpoch(),
       ...(customToken ? { customToken } : {}),
       user: {
         uid,
@@ -140,7 +146,7 @@ export const POST = withApiGateway(
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 24 * 3600,
+      maxAge: SESSION_TTL_SECONDS,
     })
 
     return response
