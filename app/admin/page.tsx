@@ -7,6 +7,7 @@ import {
   BusFront,
   History,
   LayoutGrid,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Ticket as TicketIcon,
@@ -19,6 +20,7 @@ import { PassengerHistorySection } from '@/components/admin/PassengerHistorySect
 import { BusHiringSection } from '@/components/admin/BusHiringSection'
 import { DriverAccessSection } from '@/components/admin/DriverAccessSection'
 import { SiteSettingsEditorSection } from '@/components/admin/SiteSettingsEditorSection'
+import { SecurityAlertsSection } from '@/components/admin/SecurityAlertsSection'
 import {
   QuickOperationsDrawer,
   type QuickDrawerMode,
@@ -33,6 +35,7 @@ type AdminSection =
   | 'hire'
   | 'driver'
   | 'settings'
+  | 'security'
 
 const SECTIONS: Array<{
   id: AdminSection
@@ -82,6 +85,12 @@ const SECTIONS: Array<{
     hint: 'Edit phone numbers, WhatsApp, email, address & hero text',
     icon: SlidersHorizontal,
   },
+  {
+    id: 'security',
+    label: '8. Security Barrier',
+    hint: 'Live intrusion alerts, threat blocking & IP quarantine',
+    icon: ShieldAlert,
+  },
 ]
 
 export default function AdminPage() {
@@ -90,6 +99,8 @@ export default function AdminPage() {
   const [drawerMode, setDrawerMode] = useState<QuickDrawerMode>(null)
   const [hireBadgeCount, setHireBadgeCount] = useState<number>(0)
   const [pendingRefundCount, setPendingRefundCount] = useState<number>(0)
+  const [securityAlertsCount, setSecurityAlertsCount] = useState<number>(0)
+  const [securityCriticalCount, setSecurityCriticalCount] = useState<number>(0)
 
   const refreshBadges = useCallback(async () => {
     try {
@@ -106,6 +117,8 @@ export default function AdminPage() {
       if (ovRes.status === 'fulfilled' && ovRes.value.ok) {
         const j = await ovRes.value.json()
         setPendingRefundCount(Number(j?.totals?.pendingRefundsCount || 0))
+        setSecurityAlertsCount(Number(j?.totals?.securityOpenAlertsCount || 0))
+        setSecurityCriticalCount(Number(j?.totals?.securityCriticalAlertsCount || 0))
       }
     } catch {
       // Best-effort header badges
@@ -114,6 +127,10 @@ export default function AdminPage() {
 
   useEffect(() => {
     refreshBadges()
+    const iv = setInterval(() => {
+      void refreshBadges()
+    }, 20_000)
+    return () => clearInterval(iv)
   }, [refreshBadges])
 
   const activeMeta = SECTIONS.find((s) => s.id === section) || SECTIONS[0]!
@@ -167,6 +184,35 @@ export default function AdminPage() {
 
               <button
                 type="button"
+                onClick={() => setSection('security')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  section === 'security'
+                    ? 'border-rose-600 bg-rose-600 text-white shadow-xs'
+                    : securityAlertsCount > 0
+                    ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
+                    : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                <ShieldAlert
+                  size={13}
+                  className={
+                    section === 'security'
+                      ? 'text-white'
+                      : securityAlertsCount > 0
+                      ? 'text-rose-600'
+                      : 'text-emerald-600'
+                  }
+                />
+                <span>Security</span>
+                {securityAlertsCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none">
+                    {securityAlertsCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setSection('driver')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
                   section === 'driver'
@@ -209,6 +255,28 @@ export default function AdminPage() {
         </div>
       </header>
 
+      {/* Persistent Live Security Barrier Threat Alert Banner */}
+      {securityAlertsCount > 0 && section !== 'security' && (
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="rounded-2xl bg-rose-50 border border-rose-300 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-2.5 text-rose-900">
+              <ShieldAlert size={18} className="text-rose-600 shrink-0" />
+              <div className="text-xs sm:text-sm font-extrabold">
+                Security Barrier Alert: {securityAlertsCount} external threat attempt(s) blocked
+                {securityCriticalCount > 0 ? ` (${securityCriticalCount} critical/high)` : ''}.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSection('security')}
+              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer transition"
+            >
+              Inspect Security Alerts
+            </button>
+          </div>
+        </div>
+      )}
+
       {section === 'manual' ? (
         <OfficeManualBookingConsole key={defaultsVersion} embedded />
       ) : section === 'routes' ? (
@@ -226,6 +294,8 @@ export default function AdminPage() {
         <BusHiringSection onBadgeRefresh={refreshBadges} />
       ) : section === 'driver' ? (
         <DriverAccessSection />
+      ) : section === 'security' ? (
+        <SecurityAlertsSection onCountsChanged={refreshBadges} />
       ) : (
         <SiteSettingsEditorSection />
       )}

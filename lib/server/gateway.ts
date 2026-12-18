@@ -8,6 +8,8 @@ import { verifyDriverToken, type DriverDispatchPayload } from '@/lib/driver/driv
 import { verifyWebhookSignature } from '@/lib/payments/signature'
 import { isProductionRuntime } from './env'
 import { recordSecurityAudit } from './audit'
+import { inspectRequestForThreat, isIpQuarantined } from '@/lib/security/barrier'
+import { recordSecurityAlert } from './security-alerts'
 
 export type GatewayAuthTier =
   | 'PUBLIC_READ'
@@ -157,6 +159,33 @@ export function withApiGateway<
       })
 
     try {
+    // 0. Perimeter IP Quarantine check (blocks auto-banned/admin-blocked IPs before touching handlers)
+    const quarantined = isIpQuarantined(ip)
+    if (quarantined) {
+      void recordSecurityAlert({
+        severity: 'HIGH',
+        category: 'BARRIER_QUARANTINED',
+        title: 'Quarantined IP Blocked by API Barrier',
+        message: `Blocked IP (${quarantined.reason}) attempted ${method} on ${policy.name}`,
+        route: policy.name,
+        method,
+        ip,
+        statusCode: 403,
+        blocked: true,
+      })
+      return finalize(
+        NextResponse.json(
+          {
+            error: {
+              code: 'SECURITY_BARRIER_BLOCKED',
+              message: 'Access blocked by perimeter security barrier.',
+            },
+          },
+          { status: 403 }
+        )
+      )
+    }
+
     // 1. Environment lock: block dev/test-only routes in production
     if (policy.auth === 'DEV_ONLY' && isProductionRuntime()) {
       void recordSecurityAudit({
@@ -257,6 +286,35 @@ export function withApiGateway<
       } catch {
         // Non-readable or empty body stream
       }
+    }
+
+    // 3.5 Perimeter Threat Inspection (header spoofing, injection payloads, scanner probes)
+    const detectedThreat = inspectRequestForThreat(req, rawBody)
+    if (detectedThreat) {
+      void recordSecurityAlert({
+        severity: detectedThreat.severity,
+        category: detectedThreat.category,
+        title: detectedThreat.title,
+        message: detectedThreat.reason,
+        route: policy.name,
+        method,
+        ip,
+        userAgent: detectedThreat.userAgent,
+        statusCode: 403,
+        blocked: true,
+        quarantineImmediately: detectedThreat.quarantineImmediately,
+      })
+      return finalize(
+        NextResponse.json(
+          {
+            error: {
+              code: 'SECURITY_BARRIER_BLOCKED',
+              message: 'Request blocked by security barrier.',
+            },
+          },
+          { status: 403 }
+        )
+      )
     }
 
     // 4. Pre-auth IP rate limit check (protects auth/admin/public routes from brute-force)

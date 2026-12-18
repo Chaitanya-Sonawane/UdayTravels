@@ -3,6 +3,12 @@ import type { NextRequest } from 'next/server'
 import { verifyLocalSessionToken, safeConstantTimeEqual } from '@/lib/auth/password'
 import { getExpectedAdminToken, isValidAdminSecret } from '@/lib/server/admin-guard'
 import { verifyDriverToken } from '@/lib/driver/driver-token'
+import {
+  extractBarrierClientIp,
+  inspectRequestForThreat,
+  isIpQuarantined,
+} from '@/lib/security/barrier'
+import { recordSecurityAlert } from '@/lib/server/security-alerts'
 
 const MAX_API_BODY_BYTES = 1024 * 1024 // 1 MB ceiling for API requests
 
@@ -99,6 +105,7 @@ function applySecurityHeaders(response: NextResponse, noStore = false): NextResp
   response.headers.set('X-Content-Type-Options', 'nosniff')
   response.headers.set('X-Frame-Options', 'DENY')
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+  response.headers.set('X-Security-Barrier', 'active')
   if (noStore) {
     response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate')
   }
@@ -124,9 +131,76 @@ function redirectToLogin(request: NextRequest): NextResponse {
   return res
 }
 
+function buildBarrierBlockedResponse(isApi: boolean, reason: string): NextResponse {
+  if (isApi) {
+    return applySecurityHeaders(
+      NextResponse.json(
+        {
+          error: {
+            code: 'SECURITY_BARRIER_BLOCKED',
+            message: 'Access blocked by perimeter security barrier.',
+            reason,
+          },
+        },
+        { status: 403 }
+      ),
+      true
+    )
+  }
+  return applySecurityHeaders(
+    new NextResponse('Forbidden: Blocked by Uday Travels Security Barrier', { status: 403 }),
+    true
+  )
+}
+
 export function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl
   const isProd = process.env.NODE_ENV === 'production'
+  const ip = extractBarrierClientIp(request)
+  const isApiPath = pathname.startsWith('/api/')
+  const isAdminSession = hasValidAdminSessionCookie(request)
+
+  // 0. Perimeter Security Barrier: Block quarantined attacker IPs & inspect external threats BEFORE touching the system
+  // Allow authenticated Admins on /admin and /api/admin/security-alerts so an admin can inspect & unblock IPs cleanly
+  const isAdminManagementPath =
+    isAdminSession && (pathname.startsWith('/admin') || pathname.startsWith('/api/admin/'))
+
+  if (!isAdminManagementPath) {
+    const quarantined = isIpQuarantined(ip)
+    if (quarantined) {
+      void recordSecurityAlert({
+        severity: 'HIGH',
+        category: 'BARRIER_QUARANTINED',
+        title: 'Quarantined IP Stopped at Security Barrier',
+        message: `Blocked IP attempted ${request.method} "${pathname}" (${quarantined.reason})`,
+        route: pathname,
+        method: request.method.toUpperCase(),
+        ip,
+        userAgent: (request.headers.get('user-agent') || '').slice(0, 200),
+        statusCode: 403,
+        blocked: true,
+      })
+      return buildBarrierBlockedResponse(isApiPath, quarantined.reason)
+    }
+
+    const threat = inspectRequestForThreat(request)
+    if (threat) {
+      void recordSecurityAlert({
+        severity: threat.severity,
+        category: threat.category,
+        title: threat.title,
+        message: threat.reason,
+        route: threat.path,
+        method: threat.method,
+        ip: threat.ip,
+        userAgent: threat.userAgent,
+        statusCode: 403,
+        blocked: true,
+        quarantineImmediately: threat.quarantineImmediately,
+      })
+      return buildBarrierBlockedResponse(isApiPath, threat.reason)
+    }
+  }
 
   // 1. Minimize attack surface: block debug/test routes & standalone payment test APIs in production
   if (
@@ -135,11 +209,23 @@ export function proxy(request: NextRequest) {
       pathname.startsWith('/api/create-order') ||
       pathname.startsWith('/api/verify-payment'))
   ) {
+    void recordSecurityAlert({
+      severity: 'MEDIUM',
+      category: 'DEV_ROUTE_PROBE',
+      title: 'Blocked Probe to Production-Disabled Test Route',
+      message: `External request tried to access disabled endpoint "${pathname}"`,
+      route: pathname,
+      method: request.method.toUpperCase(),
+      ip,
+      userAgent: (request.headers.get('user-agent') || '').slice(0, 200),
+      statusCode: 404,
+      blocked: true,
+    })
     return new NextResponse('Not Found', { status: 404 })
   }
 
   // 2. Request size guard & strict CORS enforcement for /api/*
-  if (pathname.startsWith('/api/')) {
+  if (isApiPath) {
     const contentLength = Number(request.headers.get('content-length') || 0)
     if (contentLength > MAX_API_BODY_BYTES) {
       return NextResponse.json(
@@ -150,6 +236,18 @@ export function proxy(request: NextRequest) {
 
     const origin = request.headers.get('origin')
     if (origin && !isOriginAllowed(origin, request)) {
+      void recordSecurityAlert({
+        severity: 'HIGH',
+        category: 'CSRF_VIOLATION',
+        title: 'Disallowed External Origin Blocked by API Barrier',
+        message: `Blocked origin "${origin}" on ${pathname}`,
+        route: pathname,
+        method: request.method.toUpperCase(),
+        ip,
+        userAgent: (request.headers.get('user-agent') || '').slice(0, 200),
+        statusCode: 403,
+        blocked: true,
+      })
       return NextResponse.json(
         { error: { code: 'CORS_FORBIDDEN', message: 'Origin not allowed' } },
         { status: 403 }
@@ -185,6 +283,7 @@ export function proxy(request: NextRequest) {
     })
     response.headers.set('X-Request-Id', requestId)
     response.headers.set('X-Content-Type-Options', 'nosniff')
+    response.headers.set('X-Security-Barrier', 'active')
 
     if (NO_STORE_API_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
       response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate')
@@ -208,7 +307,7 @@ export function proxy(request: NextRequest) {
     return applySecurityHeaders(NextResponse.redirect(new URL('/driver', request.url)), true)
   }
 
-  const isAdmin = hasValidAdminSessionCookie(request)
+  const isAdmin = isAdminSession
   const isUser = isAdmin || hasValidUserSessionCookie(request)
 
   if (pathname.startsWith('/razorpay-test')) {
@@ -227,6 +326,17 @@ export function proxy(request: NextRequest) {
       validDriverToken = false
     }
     if (!isAdmin && !validDriverToken) {
+      void recordSecurityAlert({
+        severity: 'HIGH',
+        category: 'DRIVER_PROBE',
+        title: 'Invalid Driver Portal Direct Link Blocked',
+        message: `Unauthorized attempt to open ${pathname}`,
+        route: pathname,
+        method: request.method.toUpperCase(),
+        ip,
+        statusCode: 307,
+        blocked: true,
+      })
       return applySecurityHeaders(NextResponse.redirect(new URL('/driver', request.url)), true)
     }
     return applySecurityHeaders(NextResponse.next(), true)
@@ -261,18 +371,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/api/:path*',
-    '/razorpay-test/:path*',
-    '/bookings/:path*',
-    '/wallet/:path*',
-    '/profile/:path*',
-    '/passengers/:path*',
-    '/seats/:path*',
-    '/booking/:path*',
-    '/review/:path*',
-    '/payment/:path*',
-    '/ticket/:path*',
-    '/driver/:path*',
-    '/admin/:path*',
+    '/((?!_next/static|_next/image|favicon\\.ico|images/|icons/|manifest\\.webmanifest|sw\\.js|\\.well-known/).*)',
   ],
 }

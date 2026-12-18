@@ -9,6 +9,7 @@ import { TicketsRepository } from '@/lib/data/tickets.repo'
 import { AvailabilityRepository } from '@/lib/data/availability.repo'
 import { todayIST } from '@/lib/time/ist'
 import { TicketDoc } from '@/lib/schemas/ticket.schema'
+import { listSecurityAlertsDashboard } from '@/lib/server/security-alerts'
 
 export interface OverviewTripSummary {
   tripId: string
@@ -233,9 +234,10 @@ export const GET = withApiGateway(
       }
     }
 
-    const [ahmSummary, punSummary] = await Promise.all([
+    const [ahmSummary, punSummary, secDashboard] = await Promise.all([
       buildRouteSummary('AHM_PUN', availAhm, tripsAhm),
       buildRouteSummary('PUN_AHM', availPun, tripsPun),
+      listSecurityAlertsDashboard().catch(() => null),
     ])
 
     return NextResponse.json(
@@ -260,6 +262,9 @@ export const GET = withApiGateway(
             ahmSummary.cancelledTicketsCount + punSummary.cancelledTicketsCount,
           totalCancellationsAllTime: allCancelledTickets.length,
           pendingRefundsCount,
+          securityOpenAlertsCount: secDashboard?.summary.openCount ?? 0,
+          securityCriticalAlertsCount: secDashboard?.summary.criticalCount ?? 0,
+          blockedIpCount: secDashboard?.summary.blockedIpCount ?? 0,
         },
       },
       {
