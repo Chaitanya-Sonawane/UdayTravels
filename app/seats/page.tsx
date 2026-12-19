@@ -1325,6 +1325,7 @@ export default function SeatsPage() {
       </section>
 
       <section className="booking-shell">
+        <div data-tour="seat-selection">
 
         {/* Suggestion Banner — Yellow-Orange (Amber) Theme */}
         {topSuggestion && !dismissedSuggestion && (
@@ -1579,6 +1580,7 @@ export default function SeatsPage() {
             </div>
           )}
         </section>
+        </div>
       </section>
 
       {/* Toast Notification */}

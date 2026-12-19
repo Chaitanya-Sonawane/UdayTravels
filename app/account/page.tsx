@@ -1256,7 +1256,7 @@ export function AccountPageContent({
                 {activeSection === 'overview' && (
                   <>
                     {/* 1. User Greeting & Edit Profile Card */}
-                    <section className="profile-card !p-4 sm:!p-5 md:!p-6 bg-white border border-gray-200/90 shadow-sm rounded-2xl">
+                    <section data-tour="create-account" className="profile-card !p-4 sm:!p-5 md:!p-6 bg-white border border-gray-200/90 shadow-sm rounded-2xl">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="flex items-center gap-4 min-w-0">
                           <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#FEF3C7] text-gray-950 font-black text-xl sm:text-2xl flex items-center justify-center shrink-0 border border-amber-200/80 shadow-2xs">
@@ -2367,7 +2367,7 @@ export function AccountPageContent({
             </div>
 
             {/* Right side (Mobile: 100%, Laptop/Desktop: Full Right Half): Mode Tabs + Auth Form */}
-            <div className={`w-full md:col-span-6 lg:col-span-6 ${nativeAppMode ? 'space-y-3' : 'space-y-3.5'}`}>
+            <div data-tour="create-account" className={`w-full md:col-span-6 lg:col-span-6 ${nativeAppMode ? 'space-y-3' : 'space-y-3.5'}`}>
               {redirectUrl && (
                 <div className="rounded-xl border border-[#F8B018]/40 bg-[#F8B018]/10 p-3 text-xs text-[#8c5900] flex items-center gap-2.5">
                   <Sparkles className="w-5 h-5 flex-shrink-0 text-[#F8B018]" />

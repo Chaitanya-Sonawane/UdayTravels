@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { UserLanguageProvider } from '@/lib/i18n/user-language'
 import { SmoothScrollProvider } from '@/components/animations/SmoothScrollProvider'
 import { CapacitorAppBootstrap } from '@/components/native/CapacitorAppBootstrap'
+import { OnboardingTourProvider } from '@/components/onboarding/OnboardingTourProvider'
 import { getPublicAppUrl } from '@/lib/config/site-url'
 import './globals.css'
 
@@ -79,7 +80,7 @@ export default function RootLayout({
         <UserLanguageProvider>
           <CapacitorAppBootstrap />
           <SmoothScrollProvider preloadImages={PRELOAD_VISUAL_ASSETS}>
-            {children}
+            <OnboardingTourProvider>{children}</OnboardingTourProvider>
           </SmoothScrollProvider>
         </UserLanguageProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}

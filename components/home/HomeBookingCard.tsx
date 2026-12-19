@@ -148,7 +148,7 @@ export function HomeBookingCard() {
       {/* ------------------------------------------------------------- */}
       {/* CLEAN SEARCH CARD (HEADER REMOVED, BUS DROPDOWN ON CLICK)     */}
       {/* ------------------------------------------------------------- */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_-15px_rgba(0,0,0,0.18)] border border-stone-200/90 p-3 sm:p-6 md:p-7">
+      <div data-tour="find-bus" className="bg-white rounded-2xl sm:rounded-3xl shadow-[0_20px_50px_-15px_rgba(0,0,0,0.18)] border border-stone-200/90 p-3 sm:p-6 md:p-7">
         {/* SEARCH FORM */}
         <div>
           <div className="flex flex-col lg:flex-row items-stretch lg:items-end gap-2 sm:gap-3.5">

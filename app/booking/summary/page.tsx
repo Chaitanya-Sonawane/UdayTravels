@@ -773,6 +773,7 @@ function BookingSummaryContent() {
         )}
 
         {/* Main Booking Summary Card Component */}
+        <div data-tour="payment-section">
         <BookingSummary
           holdSeconds={secondsLeft}
           pricePerSeat={pricePerSeat}
@@ -889,6 +890,7 @@ function BookingSummaryContent() {
             </div>
           </section>
         </BookingSummary>
+        </div>
 
         {/* Support & Help Link */}
         <div className="mt-6 text-center text-xs text-gray-500 pb-6">

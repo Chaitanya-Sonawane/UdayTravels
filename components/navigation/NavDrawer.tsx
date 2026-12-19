@@ -17,10 +17,12 @@ import {
   LogOut,
   ChevronRight,
   Bus,
+  Compass,
 } from 'lucide-react'
 import { User } from 'firebase/auth'
 import { LanguageToggle } from '@/components/ui/LanguageToggle'
 import { useUserLanguage } from '@/lib/i18n/user-language'
+import { useOnboardingTour } from '@/components/onboarding/OnboardingTourProvider'
 
 interface NavDrawerProps {
   open: boolean
@@ -30,6 +32,43 @@ interface NavDrawerProps {
   userPhone?: string
   onLogout: () => Promise<void> | void
   theme?: 'light' | 'dark'
+}
+
+function NavReplayTourItem({
+  isLight,
+  isMr,
+  onClose,
+}: {
+  isLight: boolean
+  isMr: boolean
+  onClose: () => void
+}) {
+  const { startTour } = useOnboardingTour()
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onClose()
+        window.setTimeout(() => startTour(0), 120)
+      }}
+      className={`w-full px-4 py-3 rounded-2xl flex items-center justify-between border transition-all group cursor-pointer ${
+        isLight
+          ? 'bg-purple-50/70 hover:bg-purple-100/70 border-purple-200/80 text-purple-950 font-medium'
+          : 'bg-purple-500/10 hover:bg-purple-500/20 border-purple-400/25 text-white/90 font-medium'
+      }`}
+    >
+      <div className="flex items-center gap-3.5">
+        <Compass size={18} className={isLight ? 'text-[#6D28D9]' : 'text-[#C4B5FD]'} />
+        <span className="text-sm font-medium">
+          {isMr ? 'बुकिंग मार्गदर्शक पुन्हा पहा' : 'Replay Booking Guide'}
+        </span>
+      </div>
+      <ChevronRight
+        size={18}
+        className={`${isLight ? 'text-purple-500' : 'text-purple-300/70'} group-hover:translate-x-1 transition-transform`}
+      />
+    </button>
+  )
 }
 
 function NavLinkItem({
@@ -446,6 +485,9 @@ function NavDrawerInner({
               isLight={isLight}
               onClick={onClose}
             />
+
+            {/* Replay Guided Booking Tour */}
+            <NavReplayTourItem isLight={isLight} isMr={isMr} onClose={onClose} />
           </div>
         </div>
 

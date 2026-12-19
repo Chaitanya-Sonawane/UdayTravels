@@ -154,7 +154,7 @@ describe('Uday Travels Mobile App Complete UI Refinement', () => {
     expect(bootstrapSrc).toContain("colorScheme = 'light'")
     expect(bootstrapSrc).toContain('compact-offline-banner')
     expect(bootstrapSrc).toContain('scrollIntoView')
-    expect(accountSrc).toContain('!nativeAppMode && (')
+    expect(accountSrc).not.toContain('Passenger details')
     expect(accountSrc).toContain('pb-28')
   })
 })

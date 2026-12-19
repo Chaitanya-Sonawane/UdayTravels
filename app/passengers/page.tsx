@@ -954,7 +954,7 @@ export default function PassengersPage() {
             }}
           >
             {/* STOPS SELECTION */}
-            <section className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
+            <section data-tour="pickup-drop" className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
               <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
                 <div className="flex items-center gap-2 text-slate-900">
                   <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center">

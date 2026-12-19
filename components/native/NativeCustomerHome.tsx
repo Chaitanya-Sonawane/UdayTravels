@@ -191,6 +191,7 @@ export function NativeCustomerHome({
 
         {/* 2. BOOKING COMPONENT DIRECTLY BELOW HEADER (COMPACT UBER LAYOUT) */}
         <section
+          data-tour="find-bus"
           aria-label={isMr ? 'बस शोध फॉर्म' : 'Bus search'}
           className="rounded-2xl bg-white border border-stone-200 p-3.5 space-y-2.5"
         >

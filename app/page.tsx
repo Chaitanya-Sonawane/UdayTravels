@@ -19,7 +19,9 @@ import {
   Wallet,
   RotateCcw,
   Bus,
+  Compass,
 } from 'lucide-react'
+import { useOnboardingTour } from '@/components/onboarding/OnboardingTourProvider'
 import { subscribeToAuth, signOutUser, fetchCurrentProfile, hasDeviceAccount, isUserLoggedIn } from '@/lib/auth/client-auth'
 import { User } from 'firebase/auth'
 import { todayIST, getNextDate } from '@/lib/time/ist'
@@ -40,6 +42,7 @@ const heroImage =
 export default function Page() {
   const router = useRouter()
   const { isMr } = useUserLanguage()
+  const { startTour } = useOnboardingTour()
   const siteSettings = useSiteSettings()
   const [isPending, startTransition] = useTransition()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -464,6 +467,23 @@ export default function Page() {
                     </div>
                     <ChevronRight size={18} className="text-white/40 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
                   </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      window.setTimeout(() => startTour(0), 120)
+                    }}
+                    className="w-full px-4 py-3 rounded-2xl flex items-center justify-between bg-purple-500/10 hover:bg-purple-500/20 border border-purple-400/25 text-white/90 font-medium transition-all group cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <Compass size={18} className="text-[#C4B5FD]" />
+                      <span className="text-sm font-medium text-white/90 group-hover:text-white transition-colors">
+                        {isMr ? 'बुकिंग मार्गदर्शक पहा' : 'Booking Guide Tour'}
+                      </span>
+                    </div>
+                    <ChevronRight size={18} className="text-purple-300/70 group-hover:text-[#F8B018] group-hover:translate-x-1 transition-transform" />
+                  </button>
                 </div>
               </div>
 
