@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { UserLanguageProvider } from '@/lib/i18n/user-language'
 import { SmoothScrollProvider } from '@/components/animations/SmoothScrollProvider'
 import { CapacitorAppBootstrap } from '@/components/native/CapacitorAppBootstrap'
+import { getPublicAppUrl } from '@/lib/config/site-url'
 import './globals.css'
 
 const PRELOAD_VISUAL_ASSETS = [
@@ -18,9 +19,25 @@ const PRELOAD_VISUAL_ASSETS = [
 ]
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getPublicAppUrl()),
   title: 'Uday Travels — Make the road yours',
   description: 'Thoughtfully timed travel from Pune to Ahilyanagar. Book your next journey with Uday Travels.',
-  generator: 'v0.app',
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    title: 'Uday Travels — Make the road yours',
+    description: 'Thoughtfully timed travel between Ahilyanagar and Pune. Book confirmed seats online with Uday Travels.',
+    url: '/',
+    siteName: 'Uday Travels',
+    type: 'website',
+    locale: 'en_IN',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Uday Travels — Make the road yours',
+    description: 'Book daily Ahilyanagar ⇄ Pune bus seats with Uday Travels.',
+  },
   other: {
     google: 'notranslate',
   },

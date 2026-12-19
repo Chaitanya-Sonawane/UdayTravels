@@ -78,6 +78,14 @@
                 <data android:scheme="https" android:host="uday-travels.vercel.app" android:pathPrefix="/bookings" />
                 <data android:scheme="https" android:host="uday-travels.vercel.app" android:pathPrefix="/availability" />
                 <data android:scheme="https" android:host="uday-travels.vercel.app" android:pathPrefix="/track" />
+                <data android:scheme="https" android:host="udaytravels.com" android:pathPrefix="/ticket" />
+                <data android:scheme="https" android:host="udaytravels.com" android:pathPrefix="/bookings" />
+                <data android:scheme="https" android:host="udaytravels.com" android:pathPrefix="/availability" />
+                <data android:scheme="https" android:host="udaytravels.com" android:pathPrefix="/track" />
+                <data android:scheme="https" android:host="www.udaytravels.com" android:pathPrefix="/ticket" />
+                <data android:scheme="https" android:host="www.udaytravels.com" android:pathPrefix="/bookings" />
+                <data android:scheme="https" android:host="www.udaytravels.com" android:pathPrefix="/availability" />
+                <data android:scheme="https" android:host="www.udaytravels.com" android:pathPrefix="/track" />
             </intent-filter>
 
         </activity>

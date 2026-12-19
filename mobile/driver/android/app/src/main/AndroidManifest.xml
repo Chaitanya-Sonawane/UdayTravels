@@ -64,6 +64,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="uday-travels.vercel.app" android:pathPrefix="/driver" />
+                <data android:scheme="https" android:host="udaytravels.com" android:pathPrefix="/driver" />
+                <data android:scheme="https" android:host="www.udaytravels.com" android:pathPrefix="/driver" />
             </intent-filter>
 
         </activity>

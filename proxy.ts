@@ -371,6 +371,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon\\.ico|images/|icons/|manifest\\.webmanifest|sw\\.js|\\.well-known/).*)',
+    '/((?!_next/static|_next/image|favicon\\.ico|robots\\.txt|sitemap\\.xml|images/|icons/|manifest\\.webmanifest|sw\\.js|\\.well-known/).*)',
   ],
 }
