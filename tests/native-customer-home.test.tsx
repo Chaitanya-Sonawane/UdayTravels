@@ -118,9 +118,10 @@ describe('Uday Travels Mobile App Complete UI Refinement', () => {
     expect(shouldApplyCustomerAppUi('/driver/tok')).toBe(false)
     expect(shouldApplyCustomerAppUi('/admin')).toBe(false)
 
+    const layoutTsx = fs.readFileSync(path.join(process.cwd(), 'app/layout.tsx'), 'utf-8')
+    expect(layoutTsx).toContain('Noto_Sans_Devanagari')
     const globalsCss = fs.readFileSync(path.join(process.cwd(), 'app/globals.css'), 'utf-8')
-    expect(globalsCss).toContain('Noto+Sans+Devanagari')
-    expect(globalsCss).toContain("'Inter', 'Noto Sans Devanagari'")
+    expect(globalsCss).toContain('var(--next-font-inter), var(--next-font-devanagari)')
     expect(globalsCss).toContain('min-height: 50px')
   })
 

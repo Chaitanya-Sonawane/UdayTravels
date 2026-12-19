@@ -111,16 +111,49 @@ export const DEFAULT_TRIPS_BY_ROUTE: Record<'AHM_PUN' | 'PUN_AHM', TripAvailabil
   ],
 }
 
+const AVAILABILITY_CACHE_TTL_MS = 25000
+const availabilityCache = new Map<
+  string,
+  { trips: TripAvailabilityItem[]; updatedAt: number }
+>()
+
+export function getCachedAvailabilityTrips(
+  targetRoute: 'AHM_PUN' | 'PUN_AHM',
+  targetDate: string
+): TripAvailabilityItem[] | null {
+  const key = `${targetRoute}:${targetDate}`
+  const hit = availabilityCache.get(key)
+  if (!hit) return null
+  if (Date.now() - hit.updatedAt > AVAILABILITY_CACHE_TTL_MS) {
+    availabilityCache.delete(key)
+    return null
+  }
+  return hit.trips
+}
+
+export function setCachedAvailabilityTrips(
+  targetRoute: 'AHM_PUN' | 'PUN_AHM',
+  targetDate: string,
+  trips: TripAvailabilityItem[]
+): void {
+  availabilityCache.set(`${targetRoute}:${targetDate}`, {
+    trips,
+    updatedAt: Date.now(),
+  })
+}
+
 export async function fetchAvailabilityTrips(
   targetRoute: 'AHM_PUN' | 'PUN_AHM',
   targetDate: string
 ): Promise<TripAvailabilityItem[]> {
   try {
-    const res = await fetch(`/api/availability?route=${targetRoute}&date=${targetDate}&t=${Date.now()}`)
+    const res = await fetch(`/api/availability?route=${targetRoute}&date=${targetDate}`, {
+      cache: 'no-store',
+    })
     if (res.ok) {
       const data = await res.json()
       if (Array.isArray(data.trips) && data.trips.length > 0) {
-        return data.trips.map((t: any) => ({
+        const mapped = data.trips.map((t: any) => ({
           tripId: t.tripId || t.id,
           busName: t.busName || 'Uday Express',
           busType: t.busType || (t.layoutType === '2+2' ? '44-seater coach' : '50-seater coach'),
@@ -141,10 +174,12 @@ export async function fetchAvailabilityTrips(
           fare: t.fare || 200,
           layoutType: t.layoutType || '2+2',
         }))
+        setCachedAvailabilityTrips(targetRoute, targetDate, mapped)
+        return mapped
       }
     }
   } catch {
     // Fallback cleanly to default schedule when offline or aborted
   }
-  return DEFAULT_TRIPS_BY_ROUTE[targetRoute]
+  return getCachedAvailabilityTrips(targetRoute, targetDate) || DEFAULT_TRIPS_BY_ROUTE[targetRoute]
 }

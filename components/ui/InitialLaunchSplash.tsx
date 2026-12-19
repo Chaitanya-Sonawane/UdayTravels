@@ -18,7 +18,7 @@ export function InitialLaunchSplash() {
     setFading(true)
     hideTimerRef.current = window.setTimeout(() => {
       setVisible(false)
-    }, 300)
+    }, 200)
   }, [])
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export function InitialLaunchSplash() {
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-    const fallbackDelayMs = reducedMotion ? 350 : 3200
+    const fallbackDelayMs = reducedMotion ? 250 : 1800
     const safetyTimer = window.setTimeout(dismiss, fallbackDelayMs)
 
     return () => {

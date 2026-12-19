@@ -21,10 +21,28 @@ const nextConfig = {
   productionBrowserSourceMaps: false,
   serverExternalPackages: ['firebase-admin'],
   compiler: {
-    removeConsole: isProd ? { exclude: ['error'] } : false,
+    removeConsole: isProd ? true : false,
   },
   async headers() {
     return [
+      {
+        source: '/uday-travels-loading.mp4',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
+        source: '/images/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
       {
         source: '/:path*',
         headers: [
@@ -46,7 +64,7 @@ const nextConfig = {
           },
           {
             key: 'Permissions-Policy',
-            value: 'camera=(self), microphone=(), geolocation=(self), interest-cohort=()',
+            value: 'camera=(self), microphone=(), geolocation=(self)',
           },
           {
             key: 'Cross-Origin-Opener-Policy',

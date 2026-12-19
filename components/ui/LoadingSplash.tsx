@@ -17,7 +17,7 @@ export function LoadingSplash({
       aria-live="polite"
       aria-label={message}
       style={{ backgroundColor: '#ffffff' }}
-      className={`fixed inset-0 z-[200] w-screen h-screen bg-white flex items-center justify-center overflow-hidden p-6 transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[200] w-screen h-screen bg-white flex items-center justify-center overflow-hidden p-6 transition-opacity duration-200 ${
         fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >

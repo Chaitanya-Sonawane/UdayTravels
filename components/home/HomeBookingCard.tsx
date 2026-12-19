@@ -87,10 +87,20 @@ export function HomeBookingCard() {
     }
   }
 
-  // Fetch when route or date changes
+  // Fetch when route or date changes & warm primary next-step routes for instant transitions
   useEffect(() => {
     fetchBuses(route, selectedDate)
   }, [route, selectedDate])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      router.prefetch(`/availability?route=${route}&date=${selectedDate}`)
+      router.prefetch('/seats')
+      router.prefetch('/passengers')
+      router.prefetch('/account')
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [router, route, selectedDate])
 
   // Handle Find a bus button click - navigates directly to the availability page
   const handleSearchClick = () => {

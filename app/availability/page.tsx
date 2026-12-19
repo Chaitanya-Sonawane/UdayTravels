@@ -39,6 +39,10 @@ import { ThemedErrorBanner } from '@/components/ui/ThemedErrorBanner'
 import { ThemedDatePickerModal } from '@/components/ui/ThemedDatePickerModal'
 import { LoadingSplash } from '@/components/ui/LoadingSplash'
 import NavDrawer from '@/components/navigation/NavDrawer'
+import {
+  getCachedAvailabilityTrips,
+  setCachedAvailabilityTrips,
+} from '@/lib/client/availability-client'
 
 type UserRoute = 'AHM_PUN' | 'PUN_AHM'
 
@@ -135,7 +139,13 @@ function AvailabilityContent() {
     if (!ready || !route || !date) return
     let active = true
     const controller = new AbortController()
-    setLoading(true)
+    const cachedTrips = getCachedAvailabilityTrips(route, date)
+    if (cachedTrips && cachedTrips.length > 0) {
+      setBuses(cachedTrips as unknown as TripAvailabilityItem[])
+      setLoading(false)
+    } else {
+      setLoading(true)
+    }
     setError(false)
 
     async function loadBuses(background = false) {
@@ -144,6 +154,7 @@ function AvailabilityContent() {
       }
       try {
         let res = await fetch(`/api/availability?route=${route}&date=${date}`, {
+          cache: 'no-store',
           signal: controller.signal,
         })
         if (!res.ok && res.status === 401) {
@@ -195,20 +206,24 @@ function AvailabilityContent() {
 
         const data: AvailabilityResponse = await res.json()
         if (active) {
-          setBuses(data.trips || [])
+          const nextTrips = data.trips || []
+          setBuses(nextTrips)
+          if (route && date && nextTrips.length > 0) {
+            setCachedAvailabilityTrips(route, date, nextTrips as any)
+          }
           setLoading(false)
         }
       } catch (err: any) {
         if (err?.name === 'AbortError') return
         // Safe catch for bus load
         if (active) {
-          setError(true)
+          if (buses.length === 0) setError(true)
           setLoading(false)
         }
       }
     }
 
-    loadBuses()
+    void loadBuses(Boolean(cachedTrips && cachedTrips.length > 0))
 
     // Realtime Server Stream listener: refreshes bus availability live when seats or schedules are updated
     let eventSource: EventSource | null = null

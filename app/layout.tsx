@@ -1,5 +1,12 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import {
+  Archivo_Black,
+  Chakra_Petch,
+  Inter,
+  Noto_Sans_Devanagari,
+  Plus_Jakarta_Sans,
+} from 'next/font/google'
 import { UserLanguageProvider } from '@/lib/i18n/user-language'
 import { SmoothScrollProvider } from '@/components/animations/SmoothScrollProvider'
 import { CapacitorAppBootstrap } from '@/components/native/CapacitorAppBootstrap'
@@ -7,17 +14,38 @@ import { OnboardingTourProvider } from '@/components/onboarding/OnboardingTourPr
 import { getPublicAppUrl } from '@/lib/config/site-url'
 import './globals.css'
 
-const PRELOAD_VISUAL_ASSETS = [
-  '/images/features/fleet-bus.jpg',
-  '/images/features/travel-companion.jpg',
-  '/images/features/in-bus-comfort.jpg',
-  '/images/features/gps-tracking.jpg',
-  '/images/features/women-safe-seating.jpg',
-  '/images/sections/about-bus-white-theme.png',
-  '/images/sections/support-passenger-white-theme.png',
-  '/images/sections/policy-refund-white-theme.png',
-  '/images/sections/contact-office-white-theme.png',
-]
+const interFont = Inter({
+  subsets: ['latin'],
+  variable: '--next-font-inter',
+  display: 'swap',
+})
+
+const jakartaFont = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  variable: '--next-font-jakarta',
+  display: 'swap',
+})
+
+const chakraFont = Chakra_Petch({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--next-font-chakra',
+  display: 'swap',
+})
+
+const archivoBlackFont = Archivo_Black({
+  subsets: ['latin'],
+  weight: '400',
+  variable: '--next-font-archivo',
+  display: 'swap',
+})
+
+const devanagariFont = Noto_Sans_Devanagari({
+  subsets: ['devanagari', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--next-font-devanagari',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   metadataBase: new URL(getPublicAppUrl()),
@@ -75,11 +103,15 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" translate="no" className="dark bg-[#0B0F19] notranslate">
+    <html
+      lang="en"
+      translate="no"
+      className={`${interFont.variable} ${jakartaFont.variable} ${chakraFont.variable} ${archivoBlackFont.variable} ${devanagariFont.variable} dark bg-[#0B0F19] notranslate`}
+    >
       <body className="antialiased bg-[#0B0F19] text-white overflow-x-clip min-h-screen">
         <UserLanguageProvider>
           <CapacitorAppBootstrap />
-          <SmoothScrollProvider preloadImages={PRELOAD_VISUAL_ASSETS}>
+          <SmoothScrollProvider>
             <OnboardingTourProvider>{children}</OnboardingTourProvider>
           </SmoothScrollProvider>
         </UserLanguageProvider>
