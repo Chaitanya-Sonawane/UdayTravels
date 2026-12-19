@@ -16,13 +16,19 @@ export const ONBOARDING_STORAGE_KEY = 'uday_onboarding_tour_v1'
 
 export const ONBOARDING_TOTAL_STEPS = 5
 
-export const ONBOARDING_TOUR_STEPS: readonly OnboardingTourStep[] = [
+export const ONBOARDING_TOUR_STEPS: readonly [
+  OnboardingTourStep,
+  OnboardingTourStep,
+  OnboardingTourStep,
+  OnboardingTourStep,
+  OnboardingTourStep,
+] = [
   {
     id: 'find-bus',
     stepNumber: 1,
-    title: 'Find Bus',
+    title: 'Welcome to Uday Travels!',
     dialogue:
-      'Hey Traveller! 👋 Enter your departure city, destination and travel date. Click Find Bus to discover available buses for your journey.',
+      'Welcome aboard Uday Travels — your smooth, reliable highway companion between Ahilyanagar & Pune! 🚌 Pick your departure city, destination and date, then tap Find Bus to explore rides.',
     route: '/',
     targetSelector: '[data-tour="find-bus"]',
     pose: 'greeting',
@@ -30,9 +36,9 @@ export const ONBOARDING_TOUR_STEPS: readonly OnboardingTourStep[] = [
   {
     id: 'create-account',
     stepNumber: 2,
-    title: 'Create Account',
+    title: 'Create Your Account',
     dialogue:
-      'Create your account or log in to continue your booking and easily manage your tickets.',
+      'Unlock express checkouts and instant ticket access! ✨ Sign up in seconds or log in here so every pass, refund and trip stays right at your fingertips.',
     route: '/account',
     targetSelector: '[data-tour="create-account"]',
     pose: 'guiding',
@@ -42,7 +48,7 @@ export const ONBOARDING_TOUR_STEPS: readonly OnboardingTourStep[] = [
     stepNumber: 3,
     title: 'Choose Pickup & Drop',
     dialogue:
-      'Choose your preferred boarding and dropping points for a convenient and comfortable journey.',
+      'Ride smoothly from start to finish! 📍 Pick your closest boarding stop and convenient drop point across Ahilyanagar & Pune — right where it suits you best.',
     route: '/passengers',
     targetSelector: '[data-tour="pickup-drop"]',
     pose: 'pointing',
@@ -51,9 +57,9 @@ export const ONBOARDING_TOUR_STEPS: readonly OnboardingTourStep[] = [
   {
     id: 'seat-selection',
     stepNumber: 4,
-    title: 'Choose Seat or Use Suggestion',
+    title: 'Pick Seat or Smart Suggest',
     dialogue:
-      'Choose your favourite available seat or use our Seat Suggestion feature to find a suitable seat for your journey.',
+      'Grab the best seat in the coach! 💺 Tap your favourite spot directly or let our Smart Seat Suggestion match you with fresh, comfy seats automatically.',
     route: '/seats',
     targetSelector: '[data-tour="seat-selection"]',
     pose: 'excited',
@@ -62,9 +68,9 @@ export const ONBOARDING_TOUR_STEPS: readonly OnboardingTourStep[] = [
   {
     id: 'payment',
     stepNumber: 5,
-    title: 'Payment',
+    title: 'Quick & Secure Payment',
     dialogue:
-      'Review your journey details, choose your preferred payment method and complete your payment to confirm your ticket.',
+      'Almost on the road! 🎉 Double-check your trip summary, pay safely via UPI, Card, NetBanking or Wallet, and lock in your confirmed e-ticket in seconds.',
     route: '/booking/summary',
     targetSelector: '[data-tour="payment-section"]',
     pose: 'thumbsUp',
@@ -72,20 +78,9 @@ export const ONBOARDING_TOUR_STEPS: readonly OnboardingTourStep[] = [
   },
 ]
 
-const FIRST_STEP: OnboardingTourStep = {
-  id: 'find-bus',
-  stepNumber: 1,
-  title: 'Find Bus',
-  dialogue:
-    'Hey Traveller! 👋 Enter your departure city, destination and travel date. Click Find Bus to discover available buses for your journey.',
-  route: '/',
-  targetSelector: '[data-tour="find-bus"]',
-  pose: 'greeting',
-}
-
 export function getTourStep(index: number): OnboardingTourStep {
   const clamped = Math.max(0, Math.min(ONBOARDING_TOUR_STEPS.length - 1, index))
-  return ONBOARDING_TOUR_STEPS[clamped] ?? ONBOARDING_TOUR_STEPS[0] ?? FIRST_STEP
+  return ONBOARDING_TOUR_STEPS[clamped] ?? ONBOARDING_TOUR_STEPS[0]
 }
 
 const TOUR_EXCLUDED_PREFIXES = ['/admin', '/driver', '/razorpay-test', '/ticket']

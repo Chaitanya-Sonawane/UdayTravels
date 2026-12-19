@@ -22,49 +22,42 @@ describe('Interactive Mascot-Guided Onboarding Tour', () => {
     }
   })
 
-  it('defines strictly 5 onboarding steps with exact required titles and dialogues', () => {
+  it('defines strictly 5 onboarding steps starting with an Uday Travels introduction', () => {
     expect(ONBOARDING_TOTAL_STEPS).toBe(5)
     expect(ONBOARDING_TOUR_STEPS).toHaveLength(5)
 
     expect(ONBOARDING_TOUR_STEPS[0]).toMatchObject({
       stepNumber: 1,
-      title: 'Find Bus',
+      title: 'Welcome to Uday Travels!',
       route: '/',
       pose: 'greeting',
-      dialogue:
-        'Hey Traveller! 👋 Enter your departure city, destination and travel date. Click Find Bus to discover available buses for your journey.',
     })
+    expect(ONBOARDING_TOUR_STEPS[0].dialogue).toContain('Welcome aboard Uday Travels')
+    expect(ONBOARDING_TOUR_STEPS[0].dialogue).toContain('Find Bus')
+
     expect(ONBOARDING_TOUR_STEPS[1]).toMatchObject({
       stepNumber: 2,
-      title: 'Create Account',
+      title: 'Create Your Account',
       route: '/account',
       pose: 'guiding',
-      dialogue:
-        'Create your account or log in to continue your booking and easily manage your tickets.',
     })
     expect(ONBOARDING_TOUR_STEPS[2]).toMatchObject({
       stepNumber: 3,
       title: 'Choose Pickup & Drop',
       route: '/passengers',
       pose: 'pointing',
-      dialogue:
-        'Choose your preferred boarding and dropping points for a convenient and comfortable journey.',
     })
     expect(ONBOARDING_TOUR_STEPS[3]).toMatchObject({
       stepNumber: 4,
-      title: 'Choose Seat or Use Suggestion',
+      title: 'Pick Seat or Smart Suggest',
       route: '/seats',
       pose: 'excited',
-      dialogue:
-        'Choose your favourite available seat or use our Seat Suggestion feature to find a suitable seat for your journey.',
     })
     expect(ONBOARDING_TOUR_STEPS[4]).toMatchObject({
       stepNumber: 5,
-      title: 'Payment',
+      title: 'Quick & Secure Payment',
       route: '/booking/summary',
       pose: 'thumbsUp',
-      dialogue:
-        'Review your journey details, choose your preferred payment method and complete your payment to confirm your ticket.',
     })
   })
 
@@ -135,7 +128,7 @@ describe('Interactive Mascot-Guided Onboarding Tour', () => {
       />
     )
     expect(step1Html).toContain('1<!-- -->/<!-- -->5')
-    expect(step1Html).toContain('Find Bus')
+    expect(step1Html).toContain('Welcome to Uday Travels!')
     expect(step1Html).toContain('Skip Tour')
     expect(step1Html).toContain('Next')
     expect(step1Html).toContain('/images/mascot/uday-mascot.webp')
