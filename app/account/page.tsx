@@ -2439,16 +2439,6 @@ export function AccountPageContent({
               {authMode === 'register' && (
                 <form onSubmit={handleRegister} noValidate className={nativeAppMode ? 'space-y-2.5' : 'space-y-3'}>
                   <section className={`profile-card ${nativeAppMode ? '!p-3.5 !gap-2.5' : ''}`}>
-                    {!nativeAppMode && (
-                      <div className="profile-card-title">
-                        <div>
-                          <UserRound size={18} />
-                          <h2>{isMr ? 'प्रवाशाची माहिती' : 'Passenger details'}</h2>
-                        </div>
-                        <span>{isMr ? '* आवश्यक' : '* Required'}</span>
-                      </div>
-                    )}
-
                     <div className={nativeAppMode ? 'space-y-2.5' : 'space-y-3'}>
                       <div>
                         <label htmlFor="regName" className="account-label">
@@ -2459,7 +2449,6 @@ export function AccountPageContent({
                           value={regName}
                           onChange={(e) => setRegName(formatTitleCaseWhileTyping(e.target.value))}
                           onBlur={() => setRegName(formatTitleCaseClean(regName))}
-                          placeholder={nativeAppMode ? '' : isMr ? 'ओळखपत्राप्रमाणे नाव' : 'As per ID proof'}
                           required
                         />
                       </div>
@@ -2494,7 +2483,7 @@ export function AccountPageContent({
                             max={100}
                             value={regAge}
                             onChange={(e) => setRegAge(e.target.value)}
-                            placeholder={nativeAppMode ? '' : isMr ? 'वय' : 'Age'}
+                            placeholder={isMr ? 'वय' : 'Age'}
                             required
                           />
                         </div>
@@ -2513,7 +2502,6 @@ export function AccountPageContent({
                             maxLength={10}
                             value={regMobile}
                             onChange={(e) => setRegMobile(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                            placeholder={nativeAppMode ? '10-digit number' : '98XXXXXXXX'}
                             required
                           />
                         </div>
@@ -2530,7 +2518,6 @@ export function AccountPageContent({
                           autoComplete="email"
                           value={regEmail}
                           onChange={(e) => setRegEmail(e.target.value)}
-                          placeholder={nativeAppMode ? 'name@example.com' : 'you@example.com'}
                         />
                       </div>
 
@@ -2545,7 +2532,6 @@ export function AccountPageContent({
                             autoComplete="new-password"
                             value={regPassword}
                             onChange={(e) => setRegPassword(e.target.value)}
-                            placeholder={isMr ? 'किमान ६ अक्षरे' : 'Min. 6 characters'}
                             style={{ paddingRight: '2.75rem' }}
                             required
                           />
@@ -2627,16 +2613,6 @@ export function AccountPageContent({
               {authMode === 'login' && (
                 <form onSubmit={handleLogin} noValidate className={nativeAppMode ? 'space-y-2.5' : 'space-y-3'}>
                   <section className={`profile-card ${nativeAppMode ? '!p-3.5 !gap-2.5' : ''}`}>
-                    {!nativeAppMode && (
-                      <div className="profile-card-title">
-                        <div>
-                          <LockKeyhole size={18} />
-                          <h2>{isMr ? 'खात्यात लॉगिन करा' : 'Account Login'}</h2>
-                        </div>
-                        <span>{isMr ? 'नोंदणीकृत प्रवासी' : 'Returning Traveller'}</span>
-                      </div>
-                    )}
-
                     <div className={nativeAppMode ? 'space-y-2.5' : 'space-y-3'}>
                       <div>
                         <label htmlFor="loginIdentifier" className="account-label">
@@ -2648,7 +2624,6 @@ export function AccountPageContent({
                           autoComplete="username"
                           value={loginIdentifier}
                           onChange={(e) => setLoginIdentifier(e.target.value)}
-                          placeholder={nativeAppMode ? '10-digit mobile or email' : isMr ? '९८XXXXXXXX किंवा ईमेल' : '98XXXXXXXX or email'}
                           required
                         />
                       </div>
@@ -2664,7 +2639,6 @@ export function AccountPageContent({
                             autoComplete="current-password"
                             value={loginPassword}
                             onChange={(e) => setLoginPassword(e.target.value)}
-                            placeholder={nativeAppMode ? '' : isMr ? 'तुमचा पासवर्ड लिहा' : 'Enter your password'}
                             style={{ paddingRight: '2.75rem' }}
                             required
                           />
