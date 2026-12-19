@@ -70,7 +70,7 @@ function hydrateEntry(
     routeId,
     departureTime: depTime,
     arrivalTime: raw.arrivalTime || addMinutesHhMm(depTime, 195),
-    fare: typeof raw.fare === 'number' && raw.fare >= 50 ? raw.fare : 200,
+    fare: typeof raw.fare === 'number' && raw.fare >= 1 ? raw.fare : 200,
     templateId: tplId,
     busId: raw.busId || tplMeta.busId,
     busNumber: raw.busNumber || tplMeta.busNumber,

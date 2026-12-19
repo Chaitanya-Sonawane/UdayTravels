@@ -30,7 +30,7 @@ const CreateScheduleSchema = z.object({
   arrivalTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, {
     message: 'Arrival time must be HH:mm (24h)',
   }),
-  fare: z.number().min(50).max(5000),
+  fare: z.number().min(1).max(5000),
   seatConfig: z.record(z.string(), z.enum(['available', 'blocked', 'female', 'male'])).optional(),
 })
 

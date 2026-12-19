@@ -117,7 +117,7 @@ const CreateRoutePassengerSchema = z.object({
   seatNo: z.string().optional(),
   age: z.coerce.number().min(1).max(120).default(30),
   gender: z.enum(['male', 'female']).default('male'),
-  fare: z.coerce.number().min(50).max(5000).default(200),
+  fare: z.coerce.number().min(1).max(5000).default(200),
 })
 
 /**

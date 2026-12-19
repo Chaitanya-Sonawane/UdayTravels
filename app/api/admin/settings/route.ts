@@ -22,7 +22,7 @@ const UpdateSettingsSchema = z.object({
   supportEmail: z.string().trim().email().max(120).optional(),
   address: z.string().trim().min(5).max(300).optional(),
   workingHours: z.string().trim().min(2).max(100).optional(),
-  farePerSeat: z.coerce.number().int().min(50).max(5000).optional(),
+  farePerSeat: z.coerce.number().int().min(1).max(5000).optional(),
   upiId: z.string().trim().max(100).optional(),
   emergencyHelpline: z.string().trim().max(40).optional(),
   heroTagline: z.string().trim().max(80).optional(),

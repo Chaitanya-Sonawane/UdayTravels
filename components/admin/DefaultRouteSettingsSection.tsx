@@ -222,8 +222,8 @@ export function DefaultRouteSettingsSection({
     const draft = drafts[route.key]
     if (!draft) return
     const fareNum = Number(draft.fare)
-    if (!Number.isFinite(fareNum) || fareNum < 50 || fareNum > 5000) {
-      setErrorMsg(`Enter a valid price between ₹50 and ₹5000 for ${draft.departureTime}.`)
+    if (!Number.isFinite(fareNum) || fareNum < 1 || fareNum > 5000) {
+      setErrorMsg(`Enter a valid price between ₹1 and ₹5000 for ${draft.departureTime}.`)
       return
     }
 
@@ -268,8 +268,8 @@ export function DefaultRouteSettingsSection({
     setSavedBanner(null)
 
     const fareNum = Number(newFare)
-    if (!Number.isFinite(fareNum) || fareNum < 50 || fareNum > 5000) {
-      setErrorMsg('Enter a valid price between ₹50 and ₹5000 for the new bus schedule.')
+    if (!Number.isFinite(fareNum) || fareNum < 1 || fareNum > 5000) {
+      setErrorMsg('Enter a valid price between ₹1 and ₹5000 for the new bus schedule.')
       return
     }
 
@@ -613,7 +613,7 @@ export function DefaultRouteSettingsSection({
               <input
                 id="new-schedule-fare"
                 type="number"
-                min={50}
+                min={1}
                 max={5000}
                 value={newFare}
                 onChange={(e) => setNewFare(e.target.value)}
@@ -822,7 +822,7 @@ export function DefaultRouteSettingsSection({
                           <input
                             id={`fare-${route.key}`}
                             type="number"
-                            min={50}
+                            min={1}
                             max={5000}
                             value={draft.fare}
                             onChange={(e) => updateDraft(route.key, { fare: e.target.value })}

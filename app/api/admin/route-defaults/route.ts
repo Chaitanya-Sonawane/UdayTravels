@@ -7,7 +7,7 @@ import { RouteDefaultsRepository } from '@/lib/data/route-defaults.repo'
 
 const UpdateDefaultRouteSchema = z.object({
   key: z.string().min(3).max(40),
-  fare: z.coerce.number().min(50, 'Minimum fare is ₹50').max(5000, 'Maximum fare is ₹5000').optional(),
+  fare: z.coerce.number().min(1, 'Minimum fare is ₹1').max(5000, 'Maximum fare is ₹5000').optional(),
   templateId: z.enum(['BUS_55', 'BUS_44', 'BUS_33']).optional(),
   departureTime: z
     .string()
@@ -30,7 +30,7 @@ const CreateRouteScheduleSchema = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Arrival time must be HH:mm (24h)')
     .optional(),
-  fare: z.coerce.number().min(50, 'Minimum fare is ₹50').max(5000, 'Maximum fare is ₹5000').default(200),
+  fare: z.coerce.number().min(1, 'Minimum fare is ₹1').max(5000, 'Maximum fare is ₹5000').default(200),
   templateId: z.enum(['BUS_55', 'BUS_44', 'BUS_33']).default('BUS_55'),
   busNumber: z.string().trim().min(4).max(30).optional(),
 })
