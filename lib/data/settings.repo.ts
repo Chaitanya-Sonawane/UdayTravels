@@ -40,9 +40,26 @@ export class SettingsRepository {
           return fallback
         }
         const raw = (snap.data() || {}) as Partial<BusinessSettings>
+        const legacyPhones = new Set(['+91 98900 66580', '9890066580', '+919890066580', '+91 98765 43210', '1800-209-8329'])
         const resolved: BusinessSettings = {
           ...DEFAULT_SETTINGS,
           ...raw,
+          contactPhone:
+            !raw.contactPhone || legacyPhones.has(raw.contactPhone.trim())
+              ? DEFAULT_SETTINGS.contactPhone
+              : raw.contactPhone,
+          secondaryPhone:
+            !raw.secondaryPhone || legacyPhones.has(raw.secondaryPhone.trim())
+              ? ''
+              : raw.secondaryPhone,
+          whatsappNumber:
+            !raw.whatsappNumber || legacyPhones.has(raw.whatsappNumber.trim())
+              ? DEFAULT_SETTINGS.whatsappNumber
+              : raw.whatsappNumber,
+          emergencyHelpline:
+            !raw.emergencyHelpline || legacyPhones.has(raw.emergencyHelpline.trim())
+              ? DEFAULT_SETTINGS.emergencyHelpline
+              : raw.emergencyHelpline,
           homeStats:
             Array.isArray(raw.homeStats) && raw.homeStats.length > 0
               ? raw.homeStats

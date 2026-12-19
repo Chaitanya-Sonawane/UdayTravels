@@ -41,7 +41,7 @@ export default function NotFound() {
         </div>
 
         <p className="text-[11px] text-slate-400 mt-6">
-          Need help? Call Uday Travels Helpdesk: <a href="tel:+919890066580" className="text-amber-700 font-bold hover:underline">+91 98900 66580</a>
+          Need help? Call Uday Travels Helpdesk: <a href="tel:+919403697061" className="text-amber-700 font-bold hover:underline">+91 94036 97061</a>
         </p>
       </div>
     </main>

@@ -360,7 +360,7 @@ export function AccountPageContent({
         document.getElementById('regName')?.focus()
       }, 100)
     } else if (authError.action.type === 'contact_support') {
-      window.location.href = 'tel:+919890066580'
+      window.location.href = 'tel:+919403697061'
     } else if (authError.action.type === 'retry') {
       setAuthError(null)
       setErrorMessage('')

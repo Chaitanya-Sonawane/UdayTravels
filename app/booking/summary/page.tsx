@@ -897,8 +897,8 @@ function BookingSummaryContent() {
           <p className="font-semibold text-gray-700">{isMr ? 'तिकीट बुकिंगमध्ये मदत हवी का?' : 'Need help with your booking?'}</p>
           <p className="mt-1 flex items-center justify-center gap-1.5 flex-wrap">
             <span>{isMr ? '२४ तास हेल्पलाईनवर कॉल करा:' : 'Call 24/7 Helpline:'}</span>
-            <a href="tel:+919890066580" className="font-bold text-amber-700 hover:underline">
-              +91 98900 66580
+            <a href="tel:+919403697061" className="font-bold text-amber-700 hover:underline">
+              +91 94036 97061
             </a>
             <span>·</span>
             <Link href="/help" className="font-bold text-amber-700 hover:underline">

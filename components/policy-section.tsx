@@ -17,7 +17,7 @@ const policies = [
   {
     id: 'privacy',
     title: 'Privacy Policy',
-    answer: 'For questions or requests about passenger information associated with a booking, contact our support team at udaytravels6787@gmail.com or +91 9890066580.',
+    answer: 'For questions or requests about passenger information associated with a booking, contact our support team at udaytravels6787@gmail.com or +91 94036 97061.',
   },
 ]
 

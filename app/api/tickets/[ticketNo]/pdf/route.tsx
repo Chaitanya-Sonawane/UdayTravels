@@ -715,7 +715,7 @@ export const GET = withApiGateway<unknown, unknown, { ticketNo: string }>(
 
           <View style={styles.footer}>
             <Text style={styles.footerText}>
-              Help: <Text style={styles.footerPhone}>+91 98900 66580</Text> · care@udaytravel.in
+              Help: <Text style={styles.footerPhone}>+91 94036 97061</Text> · care@udaytravel.in
             </Text>
             <Text style={styles.footerText}>Uday Travels · Travel with confidence</Text>
           </View>

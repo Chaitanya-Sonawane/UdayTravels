@@ -103,8 +103,8 @@ const questions: HelpItem[] = [
     category: 'other',
     question: 'How can I contact Uday Travels?',
     questionMr: 'उदय ट्रॅव्हल्सशी संपर्क कसा साधावा?',
-    answer: 'Call or WhatsApp our support team at +91 98900 66580, or email udaytravels6787@gmail.com. We’re here to help with booking questions and journey updates.',
-    answerMr: 'तुम्ही +91 98900 66580 वर फोन किंवा व्हॉट्सअ‍ॅप करू शकता, किंवा udaytravels6787@gmail.com वर ईमेल पाठवू शकता.',
+    answer: 'Call or WhatsApp our support team at +91 94036 97061, or email udaytravels6787@gmail.com. We’re here to help with booking questions and journey updates.',
+    answerMr: 'तुम्ही +91 94036 97061 वर फोन किंवा व्हॉट्सअ‍ॅप करू शकता, किंवा udaytravels6787@gmail.com वर ईमेल पाठवू शकता.',
   },
 ]
 
@@ -181,7 +181,7 @@ export default function HelpCenter() {
               ? 'सीट निवडण्यापासून बस ट्रॅकिंग आणि तिकीट रद्द करण्यापर्यंत सर्व प्रश्नांची सोपी माहिती.'
               : 'Quick help for every part of your trip, from picking a seat to reaching your destination.'}
           </p>
-          <a href="tel:+919890066580" className="help-hero-phone"><Phone size={16} aria-hidden="true" /><span><small>{isMr ? 'थेट बोलण्यासाठी' : 'NEED A PERSON?'}</small><strong>{isMr ? 'कॉल करा +91 98900 66580' : 'Call +91 98900 66580'}</strong></span><ArrowRight size={17} aria-hidden="true" /></a>
+          <a href="tel:+919403697061" className="help-hero-phone"><Phone size={16} aria-hidden="true" /><span><small>{isMr ? 'थेट बोलण्यासाठी' : 'NEED A PERSON?'}</small><strong>{isMr ? 'कॉल करा +91 94036 97061' : 'Call +91 94036 97061'}</strong></span><ArrowRight size={17} aria-hidden="true" /></a>
         </div>
         <div className="help-hero-art" aria-hidden="true"><span className="help-sun" /><span className="help-orbit help-orbit-one" /><span className="help-orbit help-orbit-two" /><span className="help-art-label">{isMr ? <>प्रवासात<br />तुमच्या सोबत</> : <>ON THE<br />ROAD, WITH YOU</>}</span><BusFront className="help-art-bus" strokeWidth={1.2} /><span className="help-art-route"><i /> {isMr ? 'अहिल्यानगर → पुणे' : 'AHILYANAGAR → PUNE'} <i /></span></div>
       </section>
@@ -196,7 +196,7 @@ export default function HelpCenter() {
               </button>
             ))}
           </nav>
-          <div className="help-sidebar-note"><span className="help-online-dot" /><span><strong>{isMr ? 'त्वरित मदत उपलब्ध' : 'Real people, ready to help'}</strong><small>{isMr ? 'कधीही कॉल किंवा मेसेज करा' : 'Call or message us any time'}</small><a href="https://wa.me/919890066580" target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> {isMr ? 'व्हॉट्सअ‍ॅपवर विचारा' : 'Chat on WhatsApp'}</a></span></div>
+          <div className="help-sidebar-note"><span className="help-online-dot" /><span><strong>{isMr ? 'त्वरित मदत उपलब्ध' : 'Real people, ready to help'}</strong><small>{isMr ? 'कधीही कॉल किंवा मेसेज करा' : 'Call or message us any time'}</small><a href="https://wa.me/919403697061" target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> {isMr ? 'व्हॉट्सअ‍ॅपवर विचारा' : 'Chat on WhatsApp'}</a></span></div>
         </aside>
 
         <div className="help-faq-panel">
@@ -219,15 +219,15 @@ export default function HelpCenter() {
                   <div className="help-faq-answer" id={answerId} hidden={!isOpen}><p>{isMr ? item.answerMr : item.answer}</p></div>
                 </div>
               </article>
-            }) : <div className="help-empty"><CircleHelp size={24} aria-hidden="true" /><strong>{isMr ? 'या विषयावर उत्तर सापडले नाही' : 'No matching answers yet'}</strong><p>{isMr ? 'दुसरा शब्द शोधून पहा किंवा थेट आम्हाला फोन करा.' : 'Try another search or reach our support team directly.'}</p><a href="tel:+919890066580">{isMr ? 'कॉल करा' : 'Call support'}</a></div>}
+            }) : <div className="help-empty"><CircleHelp size={24} aria-hidden="true" /><strong>{isMr ? 'या विषयावर उत्तर सापडले नाही' : 'No matching answers yet'}</strong><p>{isMr ? 'दुसरा शब्द शोधून पहा किंवा थेट आम्हाला फोन करा.' : 'Try another search or reach our support team directly.'}</p><a href="tel:+919403697061">{isMr ? 'कॉल करा' : 'Call support'}</a></div>}
           </div>
           <div className="help-bottom-note">
             <span>{isMr ? 'अजून मदत हवी आहे का?' : 'Still need a hand?'}</span>
             <div className="help-bottom-links">
-              <a href="https://wa.me/919890066580" target="_blank" rel="noreferrer" className="help-bottom-wa">
+              <a href="https://wa.me/919403697061" target="_blank" rel="noreferrer" className="help-bottom-wa">
                 <MessageCircle size={14} aria-hidden="true" /> {isMr ? 'व्हॉट्सअ‍ॅप मेसेज' : 'Chat on WhatsApp'}
               </a>
-              <a href="tel:+919890066580" className="help-bottom-phone">
+              <a href="tel:+919403697061" className="help-bottom-phone">
                 <Phone size={14} aria-hidden="true" /> {isMr ? 'फोन करा' : 'Call support'}
               </a>
               <a href="mailto:udaytravels6787@gmail.com" className="help-bottom-mail">

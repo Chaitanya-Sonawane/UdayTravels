@@ -25,7 +25,7 @@ const aboutTopics = [
   },
   {
     question: 'How can I contact the support team?',
-    answer: 'Call us at +91 98900 66580 or email udaytravels6787@gmail.com for booking questions and journey support.',
+    answer: 'Call us at +91 94036 97061 or email udaytravels6787@gmail.com for booking questions and journey support.',
   },
   {
     question: 'What happens if I cancel my ticket?',

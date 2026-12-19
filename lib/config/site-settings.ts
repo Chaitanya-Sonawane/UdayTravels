@@ -70,9 +70,9 @@ export const DEFAULT_HOME_STATS: HomeStatMetric[] = [
 
 export const DEFAULT_SETTINGS: BusinessSettings = {
   companyName: 'Uday Travels',
-  contactPhone: '+91 98900 66580',
-  secondaryPhone: '+91 98765 43210',
-  whatsappNumber: '9890066580',
+  contactPhone: '+91 94036 97061',
+  secondaryPhone: '',
+  whatsappNumber: '9403697061',
   supportEmail: 'udaytravels6787@gmail.com',
   address:
     'Shop No. 13, Santachaya Apartment, Opposite Kohinoor Maangal Karyalaya, Gulmohar Road, Savedi, Ahilyanagar, Maharashtra 414003',
@@ -83,7 +83,7 @@ export const DEFAULT_SETTINGS: BusinessSettings = {
     puneToAhmednagarSameDayAllowed: false,
   },
   upiId: 'udaytravels@upi',
-  emergencyHelpline: '1800-209-8329',
+  emergencyHelpline: '+91 94036 97061',
   heroTagline: 'PUNE ⇄ AHILYANAGAR',
   heroHeadline: 'MAKE THE ROAD YOURS.',
   heroSubtitle: 'Thoughtfully timed, quietly comfortable, always moving.',

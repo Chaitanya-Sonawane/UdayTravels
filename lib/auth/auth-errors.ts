@@ -96,7 +96,7 @@ export function parseAuthError(
       message: 'The mobile number or password entered does not match our passenger records.',
       suggestion: 'Please double-check your password. If you forgot your password, contact customer care.',
       action: {
-        label: 'Need Help? Call +91 98900 66580',
+        label: 'Need Help? Call +91 94036 97061',
         type: 'contact_support',
       },
     }
@@ -161,7 +161,7 @@ export function parseAuthError(
       code: 'auth/invalid-email',
       title: 'Invalid Mobile Number or Email',
       message: 'The provided mobile number or email format is invalid.',
-      suggestion: 'Please enter a valid 10-digit Indian mobile number (e.g. 9890066580).',
+      suggestion: 'Please enter a valid 10-digit Indian mobile number (e.g. 9403697061).',
     }
   }
 
@@ -176,7 +176,7 @@ export function parseAuthError(
       message: 'This passenger account has been deactivated.',
       suggestion: 'Please contact Uday Travels official support for assistance.',
       action: {
-        label: 'Call Support (+91 98900 66580)',
+        label: 'Call Support (+91 94036 97061)',
         type: 'contact_support',
       },
     }

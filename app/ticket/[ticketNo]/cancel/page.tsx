@@ -173,7 +173,7 @@ export default function CancelTicketPage() {
       </div>
 
       <footer className="text-center text-xs text-gray-400 py-6">
-        Need assistance? Call Uday Travels Helpdesk at <a href="tel:+919890066580" className="text-gray-600 font-semibold">+91 98900 66580</a>
+        Need assistance? Call Uday Travels Helpdesk at <a href="tel:+919403697061" className="text-gray-600 font-semibold">+91 94036 97061</a>
       </footer>
 
       <NavDrawer

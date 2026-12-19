@@ -444,7 +444,7 @@ function AvailabilityContent() {
 
       <footer className="availability-footer">
         {isMr ? 'मदत हवी आहे का? कॉल करा ' : 'Need help? Call '}
-        <a href="tel:+919890066580">+91 98900 66580</a>
+        <a href="tel:+919403697061">+91 94036 97061</a>
       </footer>
 
       {/* Navigation Drawer matching User's Mockup in Light Theme */}

@@ -17,7 +17,7 @@ export default function ContactSection() {
 
         <div className="contact-details">
           <h3>Get in touch</h3>
-          <a href="tel:+919890066580">+91 9890066580</a>
+          <a href="tel:+919403697061">+91 94036 97061</a>
           <a href="mailto:udaytravels6787@gmail.com">udaytravels6787@gmail.com</a>
           <p>For booking questions, cancellations and journey support.</p>
         </div>

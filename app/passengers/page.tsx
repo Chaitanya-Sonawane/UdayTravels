@@ -1309,8 +1309,8 @@ export default function PassengersPage() {
 
       <footer className="text-center text-xs text-gray-500 py-6">
         {isMr ? 'मदत हवी आहे का? उदय ट्रॅव्हल्स हेल्पलाईनवर कॉल करा: ' : 'Need help? Call Uday Travels Support at '}
-        <a href="tel:+919890066580" className="font-semibold text-amber-700 hover:underline">
-          +91 98900 66580
+        <a href="tel:+919403697061" className="font-semibold text-amber-700 hover:underline">
+          +91 94036 97061
         </a>
       </footer>
 

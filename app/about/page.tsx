@@ -274,8 +274,8 @@ export default function AboutPage() {
               <div className="flex items-center gap-2">
                 <Phone size={15} className="text-[#F8B018]" />
                 <span className="text-neutral-400">Phone:</span>
-                <a href="tel:+919890066580" className="text-white font-bold hover:text-[#F8B018] underline">
-                  +91 9890066580
+                <a href="tel:+919403697061" className="text-white font-bold hover:text-[#F8B018] underline">
+                  +91 94036 97061
                 </a>
               </div>
               <div className="flex items-center gap-2">
@@ -353,8 +353,8 @@ export default function AboutPage() {
             <div className="pt-3 border-t border-white/10 flex flex-wrap gap-6 font-mono text-xs md:text-sm">
               <div>
                 <span className="text-[10px] font-bold uppercase text-neutral-400 block font-sans">Helpline</span>
-                <a href="tel:+919890066580" className="font-bold text-white hover:text-[#F8B018] underline">
-                  +91 98900 66580
+                <a href="tel:+919403697061" className="font-bold text-white hover:text-[#F8B018] underline">
+                  +91 94036 97061
                 </a>
               </div>
               <div>

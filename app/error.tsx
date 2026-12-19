@@ -53,7 +53,7 @@ export default function ErrorBoundary({
         </div>
 
         <p className="text-[11px] text-slate-500 mt-6">
-          24/7 Helpline: <a href="tel:+919890066580" className="text-amber-400 hover:underline">+91 98900 66580</a>
+          24/7 Helpline: <a href="tel:+919403697061" className="text-amber-400 hover:underline">+91 94036 97061</a>
         </p>
       </div>
     </main>

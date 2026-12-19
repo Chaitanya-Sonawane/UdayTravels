@@ -49,7 +49,7 @@ export function buildCancellationNotification(
   const refundAmount = `₹${(refundAmountPaise / 100).toFixed(2)}`
   const walletCredit = `₹${(walletCreditPaise / 100).toFixed(2)}`
 
-  const smsText = `Uday Travels: Ticket ${ticket.ticketNo} for ${dateWithDay} at ${departureTime} (Bus ${busNumber}) has been cancelled. ${walletCredit} (75%) credited to your Uday Travels wallet; ${cancellationFee} (25% cancellation charge) is non-refundable. Support: +91 98900 66580`
+  const smsText = `Uday Travels: Ticket ${ticket.ticketNo} for ${dateWithDay} at ${departureTime} (Bus ${busNumber}) has been cancelled. ${walletCredit} (75%) credited to your Uday Travels wallet; ${cancellationFee} (25% cancellation charge) is non-refundable. Support: +91 94036 97061`
 
   const emailSubject = `Booking Cancelled: Ticket ${ticket.ticketNo} - Uday Travels`
   const emailBody = `Dear Passenger,
@@ -68,7 +68,7 @@ Refund Breakdown:
 - 25% Cancellation Charge (Non-Refundable): ${cancellationFee}
 - 75% Credited to Wallet: ${walletCredit}
 
-If you have any questions, please contact Uday Travels customer support at care@udaytravel.in or call +91 98900 66580.
+If you have any questions, please contact Uday Travels customer support at care@udaytravel.in or call +91 94036 97061.
 
 Safe travels,
 Uday Travels Team`

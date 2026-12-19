@@ -577,7 +577,7 @@ describe('Ticket PDF Generation', () => {
           <View style={styles.footer}>
             <View style={styles.footerLeft}>
               <Text style={styles.footerText}>Need help? </Text>
-              <Text style={styles.footerPhone}>+91 98900 66580</Text>
+              <Text style={styles.footerPhone}>+91 94036 97061</Text>
               <Text style={styles.footerText}>  ·  care@udaytravel.in</Text>
             </View>
             <Text style={styles.footerText}>Uday Travels  ·  Travel with confidence</Text>

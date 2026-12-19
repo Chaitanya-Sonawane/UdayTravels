@@ -8,7 +8,7 @@ let pendingFetch: Promise<BusinessSettings> | null = null
 
 export function normalizeTelHref(phone?: string): string {
   const digits = String(phone || '').replace(/[^\d+]/g, '')
-  if (!digits) return 'tel:+919890066580'
+  if (!digits) return 'tel:+919403697061'
   if (digits.startsWith('+')) return `tel:${digits}`
   const last10 = digits.slice(-10)
   return last10.length === 10 ? `tel:+91${last10}` : `tel:${digits}`
@@ -19,7 +19,7 @@ export function normalizeWhatsAppHref(phone?: string): string {
   if (digits.length >= 10) {
     return `https://wa.me/91${digits.slice(-10)}`
   }
-  return 'https://wa.me/919890066580'
+  return 'https://wa.me/919403697061'
 }
 
 export function clearSiteSettingsClientCache() {

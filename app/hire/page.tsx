@@ -201,11 +201,11 @@ export default function BusHirePage() {
               ? 'तुमच्या प्रवासाची तारीख, वेळ, मार्ग आणि थोडक्यात माहिती खाली भरा — आमची टीम तुम्हाला लगेच फोन करेल.'
               : 'Share your trip date, timing, route, and details below — our team will call you directly to confirm.'}
           </p>
-          <a href="tel:+919890066580" className="help-hero-phone">
+          <a href="tel:+919403697061" className="help-hero-phone">
             <Phone size={16} aria-hidden="true" />
             <span>
               <small>{isMr ? 'थेट बुकिंग नंबर' : 'DIRECT CHARTER DESK'}</small>
-              <strong>{isMr ? 'कॉल करा +91 98900 66580' : 'Call +91 98900 66580'}</strong>
+              <strong>{isMr ? 'कॉल करा +91 94036 97061' : 'Call +91 94036 97061'}</strong>
             </span>
             <ArrowRight size={17} aria-hidden="true" />
           </a>
@@ -270,7 +270,7 @@ export default function BusHirePage() {
             <span>
               <strong>{isMr ? 'थेट मदत' : 'Direct assistance'}</strong>
               <small>{isMr ? 'बस भाड्यासाठी फोन किंवा मेसेज करा' : 'Call or message for bus hire'}</small>
-              <a href="https://wa.me/919890066580" target="_blank" rel="noreferrer">
+              <a href="https://wa.me/919403697061" target="_blank" rel="noreferrer">
                 <MessageCircle size={14} aria-hidden="true" /> {isMr ? 'व्हॉट्सअ‍ॅपवर मेसेज करा' : 'Chat on WhatsApp'}
               </a>
             </span>
